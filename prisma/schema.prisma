@@ -77,15 +77,16 @@ model Session {
 }
 
 model Shop {
-  id            String    @id @default(cuid())
-  shopDomain    String    @unique
-  name          String    @default("")
-  currencyCode  String    @default("USD")
-  ianaTimezone  String    @default("UTC")
-  installedAt   DateTime  @default(now())
-  uninstalledAt DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  shopDomain       String    @unique
+  name             String    @default("")
+  currencyCode     String?
+  ianaTimezone     String?
+  metadataSyncedAt DateTime?
+  installedAt      DateTime  @default(now())
+  uninstalledAt    DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   customers     Customer[]
   shopifyOrders ShopifyOrder[]

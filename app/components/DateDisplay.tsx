@@ -5,7 +5,7 @@ export function DateDisplay({
   ianaTimezone,
 }: {
   value: string | Date | null | undefined;
-  ianaTimezone: string;
+  ianaTimezone: string | null | undefined;
 }) {
   return <s-text>{formatDate(value, ianaTimezone)}</s-text>;
 }

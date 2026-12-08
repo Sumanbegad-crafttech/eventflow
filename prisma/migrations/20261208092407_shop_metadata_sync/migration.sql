@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE "Shop" ADD COLUMN     "metadataSyncedAt" TIMESTAMP(3),
+ALTER COLUMN "currencyCode" DROP NOT NULL,
+ALTER COLUMN "currencyCode" DROP DEFAULT,
+ALTER COLUMN "ianaTimezone" DROP NOT NULL,
+ALTER COLUMN "ianaTimezone" DROP DEFAULT;

@@ -1,31 +1,41 @@
-export function formatMoney(amount: string | number, currencyCode = "USD"): string {
+export function formatMoney(
+  amount: string | number,
+  currencyCode: string | null | undefined,
+): string {
   const numeric = typeof amount === "number" ? amount : Number(amount);
   const safeAmount = Number.isFinite(numeric) ? numeric : 0;
+
+  if (!currencyCode) {
+    return `${safeAmount.toFixed(2)} (currency unavailable)`;
+  }
+
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: currencyCode || "USD",
+      currency: currencyCode,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(safeAmount);
   } catch {
-    return `${currencyCode || "USD"} ${safeAmount.toFixed(2)}`;
+    return `${currencyCode} ${safeAmount.toFixed(2)}`;
   }
 }
 
 export function formatDate(
   value: string | Date | null | undefined,
-  ianaTimezone = "UTC",
+  ianaTimezone: string | null | undefined,
 ): string {
   if (!value) return "Not set";
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "Invalid date";
+  if (!ianaTimezone) return date.toISOString().slice(0, 10);
+
   try {
     return new Intl.DateTimeFormat("en-US", {
       year: "numeric",
       month: "short",
       day: "numeric",
-      timeZone: ianaTimezone || "UTC",
+      timeZone: ianaTimezone,
     }).format(date);
   } catch {
     return date.toISOString().slice(0, 10);
@@ -36,14 +46,18 @@ export function formatDate(
  * Returns today's start-of-day UTC Date matching the calendar date in the shop's timezone,
  * used for consistent date-only comparisons (upcoming events, overdue tasks).
  */
-export function getShopTodayStartUtc(ianaTimezone = "UTC", now = new Date()): Date {
+export function getShopTodayStartUtc(
+  ianaTimezone: string | null | undefined,
+  now = new Date(),
+): Date {
   let ymd: string;
+  const tz = ianaTimezone || "UTC";
   try {
     const parts = new Intl.DateTimeFormat("en-CA", {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-      timeZone: ianaTimezone || "UTC",
+      timeZone: tz,
     }).formatToParts(now);
     const year = parts.find((p) => p.type === "year")?.value ?? "1970";
     const month = parts.find((p) => p.type === "month")?.value ?? "01";

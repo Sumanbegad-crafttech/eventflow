@@ -159,6 +159,12 @@ export default function DashboardPage() {
         View Bookings
       </s-button>
 
+      {!shop.metadataSyncedAt ? (
+        <s-banner tone="warning" heading="Store currency & timezone pending sync">
+          EventFlow could not fetch your store currency and timezone from Shopify Admin yet. Reload the page to retry.
+        </s-banner>
+      ) : null}
+
       <s-section heading="Business Overview">
         <s-grid gridTemplateColumns="repeat(auto-fit, minmax(190px, 1fr))" gap="base">
           <SummaryCard label="Total Bookings" value={stats.totalBookings} />

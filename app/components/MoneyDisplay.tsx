@@ -5,7 +5,7 @@ export function MoneyDisplay({
   currencyCode,
 }: {
   amount: string | number;
-  currencyCode: string;
+  currencyCode: string | null | undefined;
 }) {
   return <s-text>{formatMoney(amount, currencyCode)}</s-text>;
 }

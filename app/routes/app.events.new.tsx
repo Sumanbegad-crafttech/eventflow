@@ -50,14 +50,14 @@ export default function NewEventPage() {
           <s-money-field
             label="Selling Amount"
             name="sellingAmount"
-            currencyCode={shop.currencyCode as never}
+            currencyCode={(shop.currencyCode ?? "XXX") as never}
             defaultValue="0.00"
             required
           />
           <s-money-field
             label="Estimated Budget"
             name="estimatedBudget"
-            currencyCode={shop.currencyCode as never}
+            currencyCode={(shop.currencyCode ?? "XXX") as never}
             defaultValue="0.00"
             required
           />
