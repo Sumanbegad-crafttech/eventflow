@@ -52,10 +52,18 @@ export default defineConfig({
     reactRouter(),
     tsconfigPaths(),
   ],
+  resolve: {
+    dedupe: ["react", "react-dom"],
+  },
   build: {
     assetsInlineLimit: 0,
   },
   optimizeDeps: {
-    include: ["@shopify/app-bridge-react"],
+    include: [
+      "react",
+      "react-dom",
+      "react-router",
+      "@shopify/app-bridge-react",
+    ],
   },
 }) satisfies UserConfig;
