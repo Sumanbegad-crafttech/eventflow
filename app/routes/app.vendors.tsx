@@ -1,17 +1,31 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { useFetcher, useLoaderData, useNavigate } from "react-router";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { Prisma, VendorCategory } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { createVendor, deleteVendor, updateVendor } from "../models/vendor.server";
+import { parseFormWithSchema, vendorFormSchema } from "../lib/validation.server";
 import { VENDOR_CATEGORY_LABELS } from "../lib/format";
 import { ListFiltersBar } from "../components/ListFiltersBar";
 import { VendorCategoryBadge } from "../components/StatusBadge";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
+import { FormErrorBanner } from "../components/FormErrorBanner";
+import { ConfirmModal } from "../components/ConfirmModal";
 
 const PAGE_SIZE = 20;
 const VALID_CATEGORIES = new Set(Object.keys(VENDOR_CATEGORY_LABELS));
+
+interface ActionResponse {
+  ok: boolean;
+  intent?: string;
+  toast?: string;
+  formError?: string;
+  fieldErrors?: Record<string, string>;
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -59,10 +73,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       vendorName: v.vendorName,
       businessName: v.businessName,
       contactNumber: v.contactNumber,
-      email: v.email,
+      email: v.email ?? "",
       serviceCategory: v.serviceCategory,
       charges: v.charges.toFixed(2),
       currencyCode: v.currencyCode,
+      notes: v.notes ?? "",
       assignedEvents: v.eventVendors.map((ev) => ({
         id: ev.event.id,
         name: ev.event.name,
@@ -71,10 +86,199 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   };
 };
 
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { shop } = await requireAuthenticatedShop(request);
+  const formData = await request.formData();
+  const intent = String(formData.get("intent") ?? "");
+
+  if (intent === "delete") {
+    const vendorId = String(formData.get("vendorId") ?? "").trim();
+    if (!vendorId) {
+      return Response.json(
+        { ok: false, intent, formError: "Missing vendor ID." } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    const result = await deleteVendor(shop.id, vendorId);
+    if (result.status === "not_found") {
+      return Response.json(
+        { ok: false, intent, formError: "Vendor not found." } satisfies ActionResponse,
+        { status: 404 },
+      );
+    }
+    if (result.status === "assigned") {
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError: `Cannot delete this vendor because they are assigned to ${result.assignmentCount} event(s). Remove them from those events first.`,
+        } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Vendor deleted.",
+    } satisfies ActionResponse);
+  }
+
+  const parsed = parseFormWithSchema(formData, vendorFormSchema);
+  if (!parsed.ok) {
+    return Response.json(
+      {
+        ok: false,
+        intent,
+        formError: parsed.formError,
+        fieldErrors: parsed.fieldErrors,
+      } satisfies ActionResponse,
+      { status: 400 },
+    );
+  }
+
+  if (intent === "create") {
+    if (!shop.currencyCode) {
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError: "Store currency is not synced yet. Reload the page and try again.",
+        } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    await createVendor(shop.id, shop.currencyCode, parsed.data);
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Vendor added.",
+    } satisfies ActionResponse);
+  }
+
+  if (intent === "update") {
+    const vendorId = String(formData.get("vendorId") ?? "").trim();
+    if (!vendorId) {
+      return Response.json(
+        { ok: false, intent, formError: "Missing vendor ID." } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    const updated = await updateVendor(shop.id, vendorId, parsed.data);
+    if (!updated) {
+      return Response.json(
+        { ok: false, intent, formError: "Vendor not found." } satisfies ActionResponse,
+        { status: 404 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Vendor updated.",
+    } satisfies ActionResponse);
+  }
+
+  return Response.json(
+    { ok: false, formError: "Unsupported action." } satisfies ActionResponse,
+    { status: 400 },
+  );
+};
+
+interface VendorFormState {
+  id: string | null;
+  vendorName: string;
+  businessName: string;
+  contactNumber: string;
+  email: string;
+  serviceCategory: string;
+  charges: string;
+  notes: string;
+}
+
+const EMPTY_FORM: VendorFormState = {
+  id: null,
+  vendorName: "",
+  businessName: "",
+  contactNumber: "",
+  email: "",
+  serviceCategory: "PHOTOGRAPHER",
+  charges: "0.00",
+  notes: "",
+};
+
 export default function VendorsPage() {
-  const { filters, totalCount, hasNextPage, hasPreviousPage, vendors } =
+  const { shop, filters, totalCount, hasNextPage, hasPreviousPage, vendors } =
     useLoaderData<typeof loader>();
   const navigate = useNavigate();
+  const fetcher = useFetcher<ActionResponse>();
+  const shopify = useAppBridge();
+
+  const [categoryFilter, setCategoryFilter] = useState(filters.category);
+  const [showForm, setShowForm] = useState(false);
+  const [formState, setFormState] = useState<VendorFormState>(EMPTY_FORM);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+
+  useEffect(() => {
+    setCategoryFilter(filters.category);
+  }, [filters.category]);
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) {
+      if (fetcher.data.toast) {
+        shopify.toast.show(fetcher.data.toast);
+      }
+      if (fetcher.data.intent === "create" || fetcher.data.intent === "update") {
+        setShowForm(false);
+        setFormState(EMPTY_FORM);
+      }
+      if (fetcher.data.intent === "delete") {
+        setDeleteTarget(null);
+      }
+    }
+  }, [fetcher.state, fetcher.data, shopify]);
+
+  const isSubmitting = fetcher.state !== "idle";
+  const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
+
+  const openCreateForm = () => {
+    setFormState(EMPTY_FORM);
+    setShowForm(true);
+  };
+
+  const openEditForm = (v: (typeof vendors)[number]) => {
+    setFormState({
+      id: v.id,
+      vendorName: v.vendorName,
+      businessName: v.businessName,
+      contactNumber: v.contactNumber,
+      email: v.email,
+      serviceCategory: v.serviceCategory,
+      charges: v.charges,
+      notes: v.notes,
+    });
+    setShowForm(true);
+  };
+
+  const handleSaveVendor = () => {
+    const fd = new FormData();
+    fd.set("intent", formState.id ? "update" : "create");
+    if (formState.id) fd.set("vendorId", formState.id);
+    fd.set("vendorName", formState.vendorName);
+    fd.set("businessName", formState.businessName);
+    fd.set("contactNumber", formState.contactNumber);
+    fd.set("email", formState.email);
+    fd.set("serviceCategory", formState.serviceCategory);
+    fd.set("charges", formState.charges);
+    fd.set("notes", formState.notes);
+    fetcher.submit(fd, { method: "post" });
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+    const fd = new FormData();
+    fd.set("intent", "delete");
+    fd.set("vendorId", deleteTarget.id);
+    fetcher.submit(fd, { method: "post" });
+  };
 
   const goToPage = (targetPage: number) => {
     const params = new URLSearchParams();
@@ -88,6 +292,112 @@ export default function VendorsPage() {
 
   return (
     <s-page heading="Vendors" inlineSize="large">
+      <s-button slot="primary-action" variant="primary" onClick={openCreateForm}>
+        Add Vendor
+      </s-button>
+
+      {fetcher.data && !fetcher.data.ok ? (
+        <FormErrorBanner message={fetcher.data.formError} />
+      ) : null}
+
+      {showForm ? (
+        <s-section heading={formState.id ? "Edit Vendor" : "Add New Vendor"}>
+          <s-stack direction="block" gap="base">
+            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
+              <s-text-field
+                label="Vendor Name"
+                value={formState.vendorName}
+                onInput={(e) =>
+                  setFormState((s) => ({ ...s, vendorName: e.currentTarget.value ?? "" }))
+                }
+                error={fieldErrors?.vendorName}
+                required
+              />
+              <s-text-field
+                label="Business Name"
+                value={formState.businessName}
+                onInput={(e) =>
+                  setFormState((s) => ({ ...s, businessName: e.currentTarget.value ?? "" }))
+                }
+                error={fieldErrors?.businessName}
+                required
+              />
+              <s-text-field
+                label="Contact Number"
+                value={formState.contactNumber}
+                onInput={(e) =>
+                  setFormState((s) => ({ ...s, contactNumber: e.currentTarget.value ?? "" }))
+                }
+                error={fieldErrors?.contactNumber}
+                required
+              />
+              <s-email-field
+                label="Email"
+                value={formState.email}
+                onInput={(e) =>
+                  setFormState((s) => ({ ...s, email: e.currentTarget.value ?? "" }))
+                }
+                error={fieldErrors?.email}
+              />
+              <s-select
+                label="Service Category"
+                value={formState.serviceCategory}
+                onChange={(e) =>
+                  setFormState((s) => ({
+                    ...s,
+                    serviceCategory: e.currentTarget.value ?? "OTHER",
+                  }))
+                }
+                error={fieldErrors?.serviceCategory}
+              >
+                {Object.entries(VENDOR_CATEGORY_LABELS).map(([val, label]) => (
+                  <s-option key={val} value={val}>
+                    {label}
+                  </s-option>
+                ))}
+              </s-select>
+              <s-money-field
+                label="Standard Charges"
+                currencyCode={(shop.currencyCode ?? "XXX") as never}
+                value={formState.charges}
+                onInput={(e) =>
+                  setFormState((s) => ({ ...s, charges: e.currentTarget.value ?? "" }))
+                }
+                error={fieldErrors?.charges}
+                required
+              />
+            </s-grid>
+            <s-text-area
+              label="Notes"
+              value={formState.notes}
+              rows={2}
+              onInput={(e) =>
+                setFormState((s) => ({ ...s, notes: e.currentTarget.value ?? "" }))
+              }
+              error={fieldErrors?.notes}
+            />
+            <s-stack direction="inline" gap="base">
+              <s-button
+                variant="primary"
+                onClick={handleSaveVendor}
+                {...(isSubmitting ? { loading: true } : {})}
+              >
+                {formState.id ? "Save Changes" : "Create Vendor"}
+              </s-button>
+              <s-button
+                variant="tertiary"
+                onClick={() => {
+                  setShowForm(false);
+                  setFormState(EMPTY_FORM);
+                }}
+              >
+                Cancel
+              </s-button>
+            </s-stack>
+          </s-stack>
+        </s-section>
+      ) : null}
+
       <s-section>
         <s-stack direction="block" gap="base">
           <ListFiltersBar
@@ -97,7 +407,12 @@ export default function VendorsPage() {
             clearHref="/app/vendors"
             hasActiveFilters={hasActiveFilters}
           >
-            <s-select name="category" label="Service Category" value={filters.category}>
+            <input type="hidden" name="category" value={categoryFilter} />
+            <s-select
+              label="Service Category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.currentTarget.value ?? "")}
+            >
               <s-option value="">All categories</s-option>
               {Object.entries(VENDOR_CATEGORY_LABELS).map(([val, label]) => (
                 <s-option key={val} value={val}>
@@ -115,10 +430,11 @@ export default function VendorsPage() {
               subheading={
                 hasActiveFilters
                   ? "No vendors match your search or category filter."
-                  : "Vendor directory creation and editing will be activated in Phase 4."
+                  : "Add photographers, decorators, caterers, and other vendors you work with."
               }
-              actionLabel={hasActiveFilters ? "Clear filters" : undefined}
+              actionLabel={hasActiveFilters ? "Clear filters" : "Add Vendor"}
               actionHref={hasActiveFilters ? "/app/vendors" : undefined}
+              onAction={hasActiveFilters ? undefined : openCreateForm}
             />
           ) : (
             <s-table
@@ -136,6 +452,7 @@ export default function VendorsPage() {
                 <s-table-header>Contact</s-table-header>
                 <s-table-header>Standard Charges</s-table-header>
                 <s-table-header>Assigned Events</s-table-header>
+                <s-table-header>Actions</s-table-header>
               </s-table-header-row>
               <s-table-body>
                 {vendors.map((v) => (
@@ -167,6 +484,24 @@ export default function VendorsPage() {
                         </s-stack>
                       )}
                     </s-table-cell>
+                    <s-table-cell>
+                      <s-stack direction="inline" gap="small-100">
+                        <s-button variant="secondary" onClick={() => openEditForm(v)}>
+                          Edit
+                        </s-button>
+                        <s-button
+                          variant="tertiary"
+                          tone="critical"
+                          commandFor="delete-vendor-modal"
+                          command="--show"
+                          onClick={() =>
+                            setDeleteTarget({ id: v.id, name: `${v.vendorName} (${v.businessName})` })
+                          }
+                        >
+                          Delete
+                        </s-button>
+                      </s-stack>
+                    </s-table-cell>
                   </s-table-row>
                 ))}
               </s-table-body>
@@ -174,6 +509,19 @@ export default function VendorsPage() {
           )}
         </s-stack>
       </s-section>
+
+      <ConfirmModal
+        id="delete-vendor-modal"
+        heading="Delete Vendor"
+        body={
+          deleteTarget
+            ? `Are you sure you want to delete ${deleteTarget.name}? Vendors currently assigned to events cannot be deleted until unassigned.`
+            : "Are you sure you want to delete this vendor?"
+        }
+        confirmLabel="Delete Vendor"
+        loading={isSubmitting}
+        onConfirm={handleConfirmDelete}
+      />
     </s-page>
   );
 }

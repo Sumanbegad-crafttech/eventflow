@@ -1,15 +1,18 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { redirect, useFetcher, useLoaderData, useNavigate } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { BookingStatus, Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { createDevTestBooking } from "../models/booking.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
 import { ListFiltersBar } from "../components/ListFiltersBar";
 import { BookingStatusBadge, ShopifyPaymentBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
+import { FormErrorBanner } from "../components/FormErrorBanner";
 
 const PAGE_SIZE = 20;
 const VALID_STATUSES = new Set(["PENDING", "CONFIRMED", "CANCELLED"]);
@@ -62,13 +65,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return {
     shop,
+    isDevMode: process.env.NODE_ENV === "development",
     filters: { q, status: statusParam, eventType, from, to, page },
     totalCount,
     hasNextPage: page * PAGE_SIZE < totalCount,
     hasPreviousPage: page > 1,
     bookings: bookings.map((b) => ({
       id: b.id,
-      orderName: b.shopifyOrder?.orderName ?? "Manual",
+      orderName: b.shopifyOrder?.orderName ?? "Manual / Dev",
       financialStatus: b.shopifyOrder?.financialStatus ?? null,
       customerName: b.customerName,
       customerEmail: b.customerEmail,
@@ -84,10 +88,45 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   };
 };
 
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { shop } = await requireAuthenticatedShop(request);
+  const formData = await request.formData();
+  const intent = String(formData.get("intent") ?? "");
+
+  if (intent === "createDevTestBooking") {
+    if (process.env.NODE_ENV !== "development") {
+      throw new Response("Forbidden", { status: 403 });
+    }
+    if (!shop.currencyCode) {
+      return Response.json(
+        { ok: false, formError: "Store currency not synced yet. Reload first." },
+        { status: 400 },
+      );
+    }
+    const booking = await createDevTestBooking(shop.id, shop.currencyCode);
+    return redirect(`/app/bookings/${booking.id}`);
+  }
+
+  return Response.json({ ok: false, formError: "Unsupported action." }, { status: 400 });
+};
+
 export default function BookingsListPage() {
-  const { shop, filters, totalCount, hasNextPage, hasPreviousPage, bookings } =
+  const { shop, isDevMode, filters, totalCount, hasNextPage, hasPreviousPage, bookings } =
     useLoaderData<typeof loader>();
   const navigate = useNavigate();
+  const fetcher = useFetcher<{ ok?: boolean; formError?: string }>();
+
+  const [statusFilter, setStatusFilter] = useState(filters.status);
+  const [typeFilter, setTypeFilter] = useState(filters.eventType);
+  const [fromFilter, setFromFilter] = useState(filters.from);
+  const [toFilter, setToFilter] = useState(filters.to);
+
+  useEffect(() => {
+    setStatusFilter(filters.status);
+    setTypeFilter(filters.eventType);
+    setFromFilter(filters.from);
+    setToFilter(filters.to);
+  }, [filters.status, filters.eventType, filters.from, filters.to]);
 
   const goToPage = (targetPage: number) => {
     const params = new URLSearchParams();
@@ -106,6 +145,25 @@ export default function BookingsListPage() {
 
   return (
     <s-page heading="Bookings" inlineSize="large">
+      {isDevMode ? (
+        <s-button
+          slot="secondary-actions"
+          variant="secondary"
+          onClick={() => {
+            const fd = new FormData();
+            fd.set("intent", "createDevTestBooking");
+            fetcher.submit(fd, { method: "post" });
+          }}
+          {...(fetcher.state !== "idle" ? { loading: true } : {})}
+        >
+          Create Dev Test Booking
+        </s-button>
+      ) : null}
+
+      {fetcher.data && !fetcher.data.ok ? (
+        <FormErrorBanner message={fetcher.data.formError} />
+      ) : null}
+
       <s-section>
         <s-stack direction="block" gap="base">
           <ListFiltersBar
@@ -115,10 +173,14 @@ export default function BookingsListPage() {
             clearHref="/app/bookings"
             hasActiveFilters={hasActiveFilters}
           >
+            <input type="hidden" name="status" value={statusFilter} />
+            <input type="hidden" name="eventType" value={typeFilter} />
+            <input type="hidden" name="from" value={fromFilter} />
+            <input type="hidden" name="to" value={toFilter} />
             <s-select
-              name="status"
               label="Booking Status"
-              value={filters.status}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.currentTarget.value ?? "")}
             >
               <s-option value="">All statuses</s-option>
               {Object.entries(BOOKING_STATUS_LABELS).map(([val, label]) => (
@@ -128,20 +190,20 @@ export default function BookingsListPage() {
               ))}
             </s-select>
             <s-text-field
-              name="eventType"
               label="Event Type"
               placeholder="e.g. Wedding"
-              defaultValue={filters.eventType}
+              value={typeFilter}
+              onInput={(e) => setTypeFilter(e.currentTarget.value ?? "")}
             />
             <s-date-field
-              name="from"
               label="Event From"
-              defaultValue={filters.from}
+              value={fromFilter}
+              onChange={(e) => setFromFilter(e.currentTarget.value ?? "")}
             />
             <s-date-field
-              name="to"
               label="Event To"
-              defaultValue={filters.to}
+              value={toFilter}
+              onChange={(e) => setToFilter(e.currentTarget.value ?? "")}
             />
           </ListFiltersBar>
 

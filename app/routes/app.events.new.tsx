@@ -1,9 +1,19 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { useState } from "react";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { redirect, useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { createEvent } from "../models/event.server";
+import { createEventSchema, parseFormWithSchema } from "../lib/validation.server";
 import { EVENT_STATUS_LABELS } from "../lib/format";
+import { FormErrorBanner } from "../components/FormErrorBanner";
+
+interface ActionResponse {
+  ok: false;
+  formError: string;
+  fieldErrors?: Record<string, string>;
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -15,8 +25,75 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return { shop, customers };
 };
 
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { shop } = await requireAuthenticatedShop(request);
+  if (!shop.currencyCode) {
+    return Response.json(
+      {
+        ok: false,
+        formError: "Store currency is not synced yet. Reload and try again.",
+      } satisfies ActionResponse,
+      { status: 400 },
+    );
+  }
+
+  const formData = await request.formData();
+  const parsed = parseFormWithSchema(formData, createEventSchema);
+  if (!parsed.ok) {
+    return Response.json(
+      {
+        ok: false,
+        formError: parsed.formError,
+        fieldErrors: parsed.fieldErrors,
+      } satisfies ActionResponse,
+      { status: 400 },
+    );
+  }
+
+  const created = await createEvent(shop.id, shop.currencyCode, parsed.data);
+  return redirect(`/app/events/${created.id}`);
+};
+
 export default function NewEventPage() {
   const { shop, customers } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<ActionResponse>();
+
+  const [name, setName] = useState("");
+  const [customerId, setCustomerId] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [eventType, setEventType] = useState("Wedding");
+  const [eventDate, setEventDate] = useState("");
+  const [eventLocation, setEventLocation] = useState("");
+  const [guestCount, setGuestCount] = useState("50");
+  const [packageTitle, setPackageTitle] = useState("");
+  const [sellingAmount, setSellingAmount] = useState("0.00");
+  const [estimatedBudget, setEstimatedBudget] = useState("0.00");
+  const [status, setStatus] = useState("NEW");
+  const [notes, setNotes] = useState("");
+
+  const isSubmitting = fetcher.state !== "idle";
+  const fieldErrors = fetcher.data?.fieldErrors;
+
+  const handleSubmit = () => {
+    const fd = new FormData();
+    fd.set("name", name);
+    fd.set("customerId", customerId);
+    fd.set("customerName", customerName);
+    fd.set("customerEmail", customerEmail);
+    fd.set("customerPhone", customerPhone);
+    fd.set("eventType", eventType);
+    fd.set("eventDate", eventDate);
+    fd.set("eventLocation", eventLocation);
+    fd.set("guestCount", guestCount);
+    fd.set("packageTitle", packageTitle);
+    fd.set("sellingAmount", sellingAmount);
+    fd.set("estimatedBudget", estimatedBudget);
+    fd.set("status", status);
+    fd.set("notes", notes);
+    fetcher.submit(fd, { method: "post" });
+  };
 
   return (
     <s-page heading="Create Event" inlineSize="base">
@@ -24,14 +101,26 @@ export default function NewEventPage() {
         Back to Events
       </s-button>
 
-      <s-banner tone="info" heading="Form ready for Phase 4">
-        Event creation and customer inline-creation actions will be connected to PostgreSQL in Phase 4.
-      </s-banner>
+      {fetcher.data && !fetcher.data.ok ? (
+        <FormErrorBanner message={fetcher.data.formError} />
+      ) : null}
 
       <s-section heading="Event Details">
         <s-stack direction="block" gap="base">
-          <s-text-field label="Event Name" name="name" required placeholder="e.g. Sharma Wedding" />
-          <s-select label="Customer" name="customerId">
+          <s-text-field
+            label="Event Name"
+            value={name}
+            onInput={(e) => setName(e.currentTarget.value ?? "")}
+            error={fieldErrors?.name}
+            required
+            placeholder="e.g. Sharma Wedding"
+          />
+          <s-select
+            label="Customer"
+            value={customerId}
+            onChange={(e) => setCustomerId(e.currentTarget.value ?? "")}
+            error={fieldErrors?.customerId}
+          >
             <s-option value="">Create new customer below</s-option>
             {customers.map((c) => (
               <s-option key={c.id} value={c.id}>
@@ -39,37 +128,113 @@ export default function NewEventPage() {
               </s-option>
             ))}
           </s-select>
-          <s-text-field label="New Customer Full Name" name="customerName" placeholder="Full name if new customer" />
-          <s-email-field label="New Customer Email" name="customerEmail" placeholder="name@example.com" />
-          <s-text-field label="New Customer Phone" name="customerPhone" placeholder="+1 555 0100" />
-          <s-text-field label="Event Type" name="eventType" required placeholder="Wedding, Birthday, Corporate..." />
-          <s-date-field label="Event Date" name="eventDate" required />
-          <s-text-field label="Event Location" name="eventLocation" required placeholder="Venue / City" />
-          <s-number-field label="Guest Count" name="guestCount" min={1} defaultValue="50" required />
-          <s-text-field label="Selected Package" name="packageTitle" placeholder="Optional package name" />
+          {!customerId ? (
+            <s-stack direction="block" gap="base">
+              <s-text-field
+                label="New Customer Full Name"
+                value={customerName}
+                onInput={(e) => setCustomerName(e.currentTarget.value ?? "")}
+                error={fieldErrors?.customerName}
+                placeholder="Full name"
+                required
+              />
+              <s-email-field
+                label="New Customer Email"
+                value={customerEmail}
+                onInput={(e) => setCustomerEmail(e.currentTarget.value ?? "")}
+                error={fieldErrors?.customerEmail}
+                placeholder="name@example.com"
+              />
+              <s-text-field
+                label="New Customer Phone"
+                value={customerPhone}
+                onInput={(e) => setCustomerPhone(e.currentTarget.value ?? "")}
+                error={fieldErrors?.customerPhone}
+                placeholder="+91 98765 43210"
+              />
+            </s-stack>
+          ) : null}
+          <s-text-field
+            label="Event Type"
+            value={eventType}
+            onInput={(e) => setEventType(e.currentTarget.value ?? "")}
+            error={fieldErrors?.eventType}
+            required
+            placeholder="Wedding, Birthday, Corporate..."
+          />
+          <s-date-field
+            label="Event Date"
+            value={eventDate}
+            onChange={(e) => setEventDate(e.currentTarget.value ?? "")}
+            error={fieldErrors?.eventDate}
+            required
+          />
+          <s-text-field
+            label="Event Location"
+            value={eventLocation}
+            onInput={(e) => setEventLocation(e.currentTarget.value ?? "")}
+            error={fieldErrors?.eventLocation}
+            required
+            placeholder="Venue / City"
+          />
+          <s-number-field
+            label="Guest Count"
+            min={1}
+            value={guestCount}
+            onInput={(e) => setGuestCount(e.currentTarget.value ?? "")}
+            error={fieldErrors?.guestCount}
+            required
+          />
+          <s-text-field
+            label="Selected Package"
+            value={packageTitle}
+            onInput={(e) => setPackageTitle(e.currentTarget.value ?? "")}
+            error={fieldErrors?.packageTitle}
+            placeholder="Optional package name"
+          />
           <s-money-field
             label="Selling Amount"
-            name="sellingAmount"
             currencyCode={(shop.currencyCode ?? "XXX") as never}
-            defaultValue="0.00"
+            value={sellingAmount}
+            onInput={(e) => setSellingAmount(e.currentTarget.value ?? "")}
+            error={fieldErrors?.sellingAmount}
             required
           />
           <s-money-field
             label="Estimated Budget"
-            name="estimatedBudget"
             currencyCode={(shop.currencyCode ?? "XXX") as never}
-            defaultValue="0.00"
+            value={estimatedBudget}
+            onInput={(e) => setEstimatedBudget(e.currentTarget.value ?? "")}
+            error={fieldErrors?.estimatedBudget}
             required
           />
-          <s-select label="Status" name="status" value="NEW">
+          <s-select
+            label="Status"
+            value={status}
+            onChange={(e) => setStatus(e.currentTarget.value ?? "NEW")}
+            error={fieldErrors?.status}
+          >
             {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
               <s-option key={val} value={val}>
                 {label}
               </s-option>
             ))}
           </s-select>
-          <s-text-area label="Notes" name="notes" rows={3} />
+          <s-text-area
+            label="Notes"
+            value={notes}
+            onInput={(e) => setNotes(e.currentTarget.value ?? "")}
+            error={fieldErrors?.notes}
+            rows={3}
+          />
           <s-stack direction="inline" gap="base">
+            <s-button
+              variant="primary"
+              onClick={handleSubmit}
+              {...(isSubmitting ? { loading: true } : {})}
+            >
+              Create Event
+            </s-button>
             <s-button href="/app/events">Cancel</s-button>
           </s-stack>
         </s-stack>

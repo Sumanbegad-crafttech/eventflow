@@ -1,9 +1,13 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { useEffect, useState } from "react";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { Prisma, TaskPriority, TaskStatus } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { createTask, deleteTask, updateTask, updateTaskStatus } from "../models/task.server";
+import { parseFormWithSchema, taskFormSchema, taskStatusEnum } from "../lib/validation.server";
 import {
   getShopTodayStartUtc,
   TASK_PRIORITY_LABELS,
@@ -17,9 +21,19 @@ import {
 } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
+import { FormErrorBanner } from "../components/FormErrorBanner";
+import { ConfirmModal } from "../components/ConfirmModal";
 
 const VALID_STATUSES = new Set(Object.keys(TASK_STATUS_LABELS));
 const VALID_PRIORITIES = new Set(Object.keys(TASK_PRIORITY_LABELS));
+
+interface ActionResponse {
+  ok: boolean;
+  intent?: string;
+  toast?: string;
+  formError?: string;
+  fieldErrors?: Record<string, string>;
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -65,10 +79,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const serialized = tasks.map((t) => ({
     id: t.id,
     title: t.title,
-    description: t.description,
+    description: t.description ?? "",
     eventId: t.event.id,
     eventName: t.event.name,
     dueDate: t.dueDate.toISOString(),
+    dueDateYmd: t.dueDate.toISOString().slice(0, 10),
     priority: t.priority,
     status: t.status,
     isOverdue: t.status !== "COMPLETED" && t.dueDate < todayStart,
@@ -83,14 +98,330 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   };
 };
 
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { shop } = await requireAuthenticatedShop(request);
+  const formData = await request.formData();
+  const intent = String(formData.get("intent") ?? "");
+
+  if (intent === "delete") {
+    const taskId = String(formData.get("taskId") ?? "").trim();
+    const ok = await deleteTask(shop.id, taskId);
+    if (!ok) {
+      return Response.json(
+        { ok: false, intent, formError: "Task not found." } satisfies ActionResponse,
+        { status: 404 },
+      );
+    }
+    return Response.json({ ok: true, intent, toast: "Task deleted." } satisfies ActionResponse);
+  }
+
+  if (intent === "updateStatus") {
+    const taskId = String(formData.get("taskId") ?? "").trim();
+    const parsedStatus = taskStatusEnum.safeParse(String(formData.get("status") ?? ""));
+    if (!parsedStatus.success) {
+      return Response.json(
+        { ok: false, intent, formError: "Invalid task status." } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    const ok = await updateTaskStatus(shop.id, taskId, parsedStatus.data as TaskStatus);
+    if (!ok) {
+      return Response.json(
+        { ok: false, intent, formError: "Task not found." } satisfies ActionResponse,
+        { status: 404 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Task status updated.",
+    } satisfies ActionResponse);
+  }
+
+  const parsed = parseFormWithSchema(formData, taskFormSchema);
+  if (!parsed.ok) {
+    return Response.json(
+      {
+        ok: false,
+        intent,
+        formError: parsed.formError,
+        fieldErrors: parsed.fieldErrors,
+      } satisfies ActionResponse,
+      { status: 400 },
+    );
+  }
+
+  if (intent === "create") {
+    const created = await createTask(shop.id, parsed.data);
+    if (!created) {
+      return Response.json(
+        { ok: false, intent, formError: "Selected event not found." } satisfies ActionResponse,
+        { status: 404 },
+      );
+    }
+    return Response.json({ ok: true, intent, toast: "Task created." } satisfies ActionResponse);
+  }
+
+  if (intent === "update") {
+    const taskId = String(formData.get("taskId") ?? "").trim();
+    const updated = await updateTask(shop.id, taskId, parsed.data);
+    if (!updated) {
+      return Response.json(
+        { ok: false, intent, formError: "Task or selected event not found." } satisfies ActionResponse,
+        { status: 404 },
+      );
+    }
+    return Response.json({ ok: true, intent, toast: "Task updated." } satisfies ActionResponse);
+  }
+
+  return Response.json(
+    { ok: false, formError: "Unsupported action." } satisfies ActionResponse,
+    { status: 400 },
+  );
+};
+
 export default function TasksPage() {
   const { shop, events, filters, overdueTasks, tasks } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<ActionResponse>();
+  const shopify = useAppBridge();
+
+  const [eventFilter, setEventFilter] = useState(filters.eventId);
+  const [statusFilter, setStatusFilter] = useState(filters.status);
+  const [priorityFilter, setPriorityFilter] = useState(filters.priority);
+
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [eventId, setEventId] = useState(events[0]?.id ?? "");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [priority, setPriority] = useState("MEDIUM");
+  const [status, setStatus] = useState("TODO");
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+
+  useEffect(() => {
+    setEventFilter(filters.eventId);
+    setStatusFilter(filters.status);
+    setPriorityFilter(filters.priority);
+  }, [filters.eventId, filters.status, filters.priority]);
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) {
+      if (fetcher.data.toast) shopify.toast.show(fetcher.data.toast);
+      if (fetcher.data.intent === "create" || fetcher.data.intent === "update") {
+        setShowForm(false);
+        setEditingId(null);
+        setTitle("");
+        setDescription("");
+        setDueDate("");
+      }
+      if (fetcher.data.intent === "delete") {
+        setDeleteTarget(null);
+      }
+    }
+  }, [fetcher.state, fetcher.data, shopify]);
+
+  const isSubmitting = fetcher.state !== "idle";
+  const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
   const hasActiveFilters = Boolean(
     filters.q || filters.status || filters.priority || filters.eventId,
   );
 
+  const openCreateForm = () => {
+    setEditingId(null);
+    setEventId(events[0]?.id ?? "");
+    setTitle("");
+    setDescription("");
+    setDueDate("");
+    setPriority("MEDIUM");
+    setStatus("TODO");
+    setShowForm(true);
+  };
+
+  const openEditForm = (t: (typeof tasks)[number]) => {
+    setEditingId(t.id);
+    setEventId(t.eventId);
+    setTitle(t.title);
+    setDescription(t.description);
+    setDueDate(t.dueDateYmd);
+    setPriority(t.priority);
+    setStatus(t.status);
+    setShowForm(true);
+  };
+
+  const submitForm = (entries: Record<string, string>) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(entries)) fd.set(k, v);
+    fetcher.submit(fd, { method: "post" });
+  };
+
+  const renderTaskRows = (rows: typeof tasks, modalId: string) => (
+    <s-table variant="auto">
+      <s-table-header-row>
+        <s-table-header>Task</s-table-header>
+        <s-table-header>Related Event</s-table-header>
+        <s-table-header>Due Date</s-table-header>
+        <s-table-header>Priority</s-table-header>
+        <s-table-header>Status</s-table-header>
+        <s-table-header>Actions</s-table-header>
+      </s-table-header-row>
+      <s-table-body>
+        {rows.map((t) => (
+          <s-table-row key={t.id}>
+            <s-table-cell>{t.title}</s-table-cell>
+            <s-table-cell>
+              <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
+            </s-table-cell>
+            <s-table-cell>
+              <s-stack direction="inline" gap="small-100" alignItems="center">
+                <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
+                {t.isOverdue ? <OverdueBadge /> : null}
+              </s-stack>
+            </s-table-cell>
+            <s-table-cell>
+              <TaskPriorityBadge priority={t.priority} />
+            </s-table-cell>
+            <s-table-cell>
+              <TaskStatusBadge status={t.status} />
+            </s-table-cell>
+            <s-table-cell>
+              <s-stack direction="inline" gap="small-100">
+                {t.status !== "COMPLETED" ? (
+                  <s-button
+                    variant="secondary"
+                    onClick={() =>
+                      submitForm({
+                        intent: "updateStatus",
+                        taskId: t.id,
+                        status: "COMPLETED",
+                      })
+                    }
+                  >
+                    Complete
+                  </s-button>
+                ) : null}
+                <s-button variant="secondary" onClick={() => openEditForm(t)}>
+                  Edit
+                </s-button>
+                <s-button
+                  variant="tertiary"
+                  tone="critical"
+                  commandFor={modalId}
+                  command="--show"
+                  onClick={() => setDeleteTarget({ id: t.id, title: t.title })}
+                >
+                  Delete
+                </s-button>
+              </s-stack>
+            </s-table-cell>
+          </s-table-row>
+        ))}
+      </s-table-body>
+    </s-table>
+  );
+
   return (
     <s-page heading="Tasks" inlineSize="large">
+      {events.length > 0 ? (
+        <s-button slot="primary-action" variant="primary" onClick={openCreateForm}>
+          Add Task
+        </s-button>
+      ) : (
+        <s-button slot="primary-action" variant="primary" href="/app/events/new">
+          Create Event First
+        </s-button>
+      )}
+
+      {fetcher.data && !fetcher.data.ok ? (
+        <FormErrorBanner message={fetcher.data.formError} />
+      ) : null}
+
+      {showForm ? (
+        <s-section heading={editingId ? "Edit Task" : "Add New Task"}>
+          <s-stack direction="block" gap="base">
+            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+              <s-text-field
+                label="Task Title"
+                value={title}
+                onInput={(e) => setTitle(e.currentTarget.value ?? "")}
+                error={fieldErrors?.title}
+                required
+              />
+              <s-select
+                label="Related Event"
+                value={eventId}
+                onChange={(e) => setEventId(e.currentTarget.value ?? "")}
+                error={fieldErrors?.eventId}
+              >
+                {events.map((ev) => (
+                  <s-option key={ev.id} value={ev.id}>
+                    {ev.name}
+                  </s-option>
+                ))}
+              </s-select>
+              <s-date-field
+                label="Due Date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.currentTarget.value ?? "")}
+                error={fieldErrors?.dueDate}
+                required
+              />
+              <s-select
+                label="Priority"
+                value={priority}
+                onChange={(e) => setPriority(e.currentTarget.value ?? "MEDIUM")}
+              >
+                {Object.entries(TASK_PRIORITY_LABELS).map(([val, label]) => (
+                  <s-option key={val} value={val}>
+                    {label}
+                  </s-option>
+                ))}
+              </s-select>
+              <s-select
+                label="Status"
+                value={status}
+                onChange={(e) => setStatus(e.currentTarget.value ?? "TODO")}
+              >
+                {Object.entries(TASK_STATUS_LABELS).map(([val, label]) => (
+                  <s-option key={val} value={val}>
+                    {label}
+                  </s-option>
+                ))}
+              </s-select>
+            </s-grid>
+            <s-text-area
+              label="Description"
+              value={description}
+              rows={2}
+              onInput={(e) => setDescription(e.currentTarget.value ?? "")}
+            />
+            <s-stack direction="inline" gap="base">
+              <s-button
+                variant="primary"
+                onClick={() =>
+                  submitForm({
+                    intent: editingId ? "update" : "create",
+                    ...(editingId ? { taskId: editingId } : {}),
+                    eventId,
+                    title,
+                    description,
+                    dueDate,
+                    priority,
+                    status,
+                  })
+                }
+                {...(isSubmitting ? { loading: true } : {})}
+              >
+                {editingId ? "Save Changes" : "Create Task"}
+              </s-button>
+              <s-button variant="tertiary" onClick={() => setShowForm(false)}>
+                Cancel
+              </s-button>
+            </s-stack>
+          </s-stack>
+        </s-section>
+      ) : null}
+
       <s-section heading="Overdue Tasks">
         {overdueTasks.length === 0 ? (
           <EmptyStateCard
@@ -98,37 +429,7 @@ export default function TasksPage() {
             subheading="Tasks whose due date has passed (in your store's timezone) and are not Completed appear here."
           />
         ) : (
-          <s-table variant="auto">
-            <s-table-header-row>
-              <s-table-header>Task</s-table-header>
-              <s-table-header>Related Event</s-table-header>
-              <s-table-header>Due Date</s-table-header>
-              <s-table-header>Priority</s-table-header>
-              <s-table-header>Status</s-table-header>
-            </s-table-header-row>
-            <s-table-body>
-              {overdueTasks.map((t) => (
-                <s-table-row key={t.id}>
-                  <s-table-cell>{t.title}</s-table-cell>
-                  <s-table-cell>
-                    <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
-                  </s-table-cell>
-                  <s-table-cell>
-                    <s-stack direction="inline" gap="small-100" alignItems="center">
-                      <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
-                      <OverdueBadge />
-                    </s-stack>
-                  </s-table-cell>
-                  <s-table-cell>
-                    <TaskPriorityBadge priority={t.priority} />
-                  </s-table-cell>
-                  <s-table-cell>
-                    <TaskStatusBadge status={t.status} />
-                  </s-table-cell>
-                </s-table-row>
-              ))}
-            </s-table-body>
-          </s-table>
+          renderTaskRows(overdueTasks, "delete-task-modal")
         )}
       </s-section>
 
@@ -141,7 +442,14 @@ export default function TasksPage() {
             clearHref="/app/tasks"
             hasActiveFilters={hasActiveFilters}
           >
-            <s-select name="eventId" label="Event" value={filters.eventId}>
+            <input type="hidden" name="eventId" value={eventFilter} />
+            <input type="hidden" name="status" value={statusFilter} />
+            <input type="hidden" name="priority" value={priorityFilter} />
+            <s-select
+              label="Event"
+              value={eventFilter}
+              onChange={(e) => setEventFilter(e.currentTarget.value ?? "")}
+            >
               <s-option value="">All events</s-option>
               {events.map((ev) => (
                 <s-option key={ev.id} value={ev.id}>
@@ -149,7 +457,11 @@ export default function TasksPage() {
                 </s-option>
               ))}
             </s-select>
-            <s-select name="status" label="Status" value={filters.status}>
+            <s-select
+              label="Status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.currentTarget.value ?? "")}
+            >
               <s-option value="">All statuses</s-option>
               {Object.entries(TASK_STATUS_LABELS).map(([val, label]) => (
                 <s-option key={val} value={val}>
@@ -157,7 +469,11 @@ export default function TasksPage() {
                 </s-option>
               ))}
             </s-select>
-            <s-select name="priority" label="Priority" value={filters.priority}>
+            <s-select
+              label="Priority"
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.currentTarget.value ?? "")}
+            >
               <s-option value="">All priorities</s-option>
               {Object.entries(TASK_PRIORITY_LABELS).map(([val, label]) => (
                 <s-option key={val} value={val}>
@@ -173,46 +489,48 @@ export default function TasksPage() {
               subheading={
                 hasActiveFilters
                   ? "No tasks match your current filters."
-                  : "Task creation and status updates will be activated in Phase 4."
+                  : events.length === 0
+                    ? "Create an event first, then add tasks for that event."
+                    : "Create your first event task to track deadlines."
               }
-              actionLabel={hasActiveFilters ? "Clear filters" : undefined}
-              actionHref={hasActiveFilters ? "/app/tasks" : undefined}
+              actionLabel={
+                hasActiveFilters
+                  ? "Clear filters"
+                  : events.length === 0
+                    ? "Create Event"
+                    : "Add Task"
+              }
+              actionHref={
+                hasActiveFilters
+                  ? "/app/tasks"
+                  : events.length === 0
+                    ? "/app/events/new"
+                    : undefined
+              }
+              onAction={
+                !hasActiveFilters && events.length > 0 ? openCreateForm : undefined
+              }
             />
           ) : (
-            <s-table variant="auto">
-              <s-table-header-row>
-                <s-table-header>Task</s-table-header>
-                <s-table-header>Related Event</s-table-header>
-                <s-table-header>Due Date</s-table-header>
-                <s-table-header>Priority</s-table-header>
-                <s-table-header>Status</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {tasks.map((t) => (
-                  <s-table-row key={t.id}>
-                    <s-table-cell>{t.title}</s-table-cell>
-                    <s-table-cell>
-                      <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
-                    </s-table-cell>
-                    <s-table-cell>
-                      <s-stack direction="inline" gap="small-100" alignItems="center">
-                        <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
-                        {t.isOverdue ? <OverdueBadge /> : null}
-                      </s-stack>
-                    </s-table-cell>
-                    <s-table-cell>
-                      <TaskPriorityBadge priority={t.priority} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <TaskStatusBadge status={t.status} />
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </s-table>
+            renderTaskRows(tasks, "delete-task-modal")
           )}
         </s-stack>
       </s-section>
+
+      <ConfirmModal
+        id="delete-task-modal"
+        heading="Delete Task"
+        body={
+          deleteTarget
+            ? `Are you sure you want to permanently delete "${deleteTarget.title}"?`
+            : "Are you sure you want to delete this task?"
+        }
+        confirmLabel="Delete Task"
+        loading={isSubmitting}
+        onConfirm={() =>
+          deleteTarget && submitForm({ intent: "delete", taskId: deleteTarget.id })
+        }
+      />
     </s-page>
   );
 }

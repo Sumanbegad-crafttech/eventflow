@@ -1,9 +1,20 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { useState } from "react";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { redirect, useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { deleteEvent, updateEvent } from "../models/event.server";
+import { parseFormWithSchema, updateEventSchema } from "../lib/validation.server";
 import { EVENT_STATUS_LABELS } from "../lib/format";
+import { FormErrorBanner } from "../components/FormErrorBanner";
+import { ConfirmModal } from "../components/ConfirmModal";
+
+interface ActionResponse {
+  ok: false;
+  formError: string;
+  fieldErrors?: Record<string, string>;
+}
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -38,8 +49,83 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   };
 };
 
+export const action = async ({ request, params }: ActionFunctionArgs) => {
+  const { shop } = await requireAuthenticatedShop(request);
+  const eventId = params.id;
+  if (!eventId) {
+    throw new Response("Event not found", { status: 404 });
+  }
+
+  const formData = await request.formData();
+  const intent = String(formData.get("intent") ?? "update");
+
+  if (intent === "delete") {
+    const deleted = await deleteEvent(shop.id, eventId);
+    if (!deleted) {
+      throw new Response("Event not found", { status: 404 });
+    }
+    return redirect("/app/events");
+  }
+
+  const parsed = parseFormWithSchema(formData, updateEventSchema);
+  if (!parsed.ok) {
+    return Response.json(
+      {
+        ok: false,
+        formError: parsed.formError,
+        fieldErrors: parsed.fieldErrors,
+      } satisfies ActionResponse,
+      { status: 400 },
+    );
+  }
+
+  const updated = await updateEvent(shop.id, eventId, parsed.data);
+  if (!updated) {
+    throw new Response("Event not found", { status: 404 });
+  }
+
+  return redirect(`/app/events/${updated.id}`);
+};
+
 export default function EditEventPage() {
   const { event } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<ActionResponse>();
+
+  const [name, setName] = useState(event.name);
+  const [eventType, setEventType] = useState(event.eventType);
+  const [eventDate, setEventDate] = useState(event.eventDate);
+  const [eventLocation, setEventLocation] = useState(event.eventLocation);
+  const [guestCount, setGuestCount] = useState(event.guestCount);
+  const [packageTitle, setPackageTitle] = useState(event.packageTitle);
+  const [sellingAmount, setSellingAmount] = useState(event.sellingAmount);
+  const [estimatedBudget, setEstimatedBudget] = useState(event.estimatedBudget);
+  const [status, setStatus] = useState<string>(event.status);
+  const [notes, setNotes] = useState(event.notes);
+
+  const isSubmitting = fetcher.state !== "idle";
+  const fieldErrors = fetcher.data?.fieldErrors;
+
+  const handleSave = () => {
+    const fd = new FormData();
+    fd.set("intent", "update");
+    fd.set("name", name);
+    fd.set("eventType", eventType);
+    fd.set("eventDate", eventDate);
+    fd.set("eventLocation", eventLocation);
+    fd.set("guestCount", guestCount);
+    fd.set("packageTitle", packageTitle);
+    fd.set("sellingAmount", sellingAmount);
+    fd.set("estimatedBudget", estimatedBudget);
+    fd.set("status", status);
+    fd.set("notes", notes);
+    fetcher.submit(fd, { method: "post" });
+  };
+
+  const handleDelete = () => {
+    const fd = new FormData();
+    fd.set("intent", "delete");
+    fetcher.submit(fd, { method: "post" });
+  };
 
   return (
     <s-page heading={`Edit Event: ${event.name}`} inlineSize="base">
@@ -47,45 +133,118 @@ export default function EditEventPage() {
         Back to Event
       </s-button>
 
-      <s-banner tone="info" heading="Form ready for Phase 4">
-        Saving edits and deleting events will be connected to PostgreSQL in Phase 4.
-      </s-banner>
+      {fetcher.data && !fetcher.data.ok ? (
+        <FormErrorBanner message={fetcher.data.formError} />
+      ) : null}
 
       <s-section heading="Event Details">
         <s-stack direction="block" gap="base">
-          <s-text-field label="Event Name" name="name" defaultValue={event.name} required />
-          <s-text-field label="Event Type" name="eventType" defaultValue={event.eventType} required />
-          <s-date-field label="Event Date" name="eventDate" defaultValue={event.eventDate} required />
-          <s-text-field label="Event Location" name="eventLocation" defaultValue={event.eventLocation} required />
-          <s-number-field label="Guest Count" name="guestCount" defaultValue={event.guestCount} min={1} required />
-          <s-text-field label="Selected Package" name="packageTitle" defaultValue={event.packageTitle} />
+          <s-text-field
+            label="Event Name"
+            value={name}
+            onInput={(e) => setName(e.currentTarget.value ?? "")}
+            error={fieldErrors?.name}
+            required
+          />
+          <s-text-field
+            label="Event Type"
+            value={eventType}
+            onInput={(e) => setEventType(e.currentTarget.value ?? "")}
+            error={fieldErrors?.eventType}
+            required
+          />
+          <s-date-field
+            label="Event Date"
+            value={eventDate}
+            onChange={(e) => setEventDate(e.currentTarget.value ?? "")}
+            error={fieldErrors?.eventDate}
+            required
+          />
+          <s-text-field
+            label="Event Location"
+            value={eventLocation}
+            onInput={(e) => setEventLocation(e.currentTarget.value ?? "")}
+            error={fieldErrors?.eventLocation}
+            required
+          />
+          <s-number-field
+            label="Guest Count"
+            value={guestCount}
+            min={1}
+            onInput={(e) => setGuestCount(e.currentTarget.value ?? "")}
+            error={fieldErrors?.guestCount}
+            required
+          />
+          <s-text-field
+            label="Selected Package"
+            value={packageTitle}
+            onInput={(e) => setPackageTitle(e.currentTarget.value ?? "")}
+            error={fieldErrors?.packageTitle}
+          />
           <s-money-field
             label="Selling Amount"
-            name="sellingAmount"
             currencyCode={event.currencyCode as never}
-            defaultValue={event.sellingAmount}
+            value={sellingAmount}
+            onInput={(e) => setSellingAmount(e.currentTarget.value ?? "")}
+            error={fieldErrors?.sellingAmount}
             required
           />
           <s-money-field
             label="Estimated Budget"
-            name="estimatedBudget"
             currencyCode={event.currencyCode as never}
-            defaultValue={event.estimatedBudget}
+            value={estimatedBudget}
+            onInput={(e) => setEstimatedBudget(e.currentTarget.value ?? "")}
+            error={fieldErrors?.estimatedBudget}
             required
           />
-          <s-select label="Status" name="status" value={event.status}>
+          <s-select
+            label="Status"
+            value={status}
+            onChange={(e) => setStatus(e.currentTarget.value ?? "NEW")}
+            error={fieldErrors?.status}
+          >
             {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
               <s-option key={val} value={val}>
                 {label}
               </s-option>
             ))}
           </s-select>
-          <s-text-area label="Notes" name="notes" defaultValue={event.notes} rows={3} />
+          <s-text-area
+            label="Notes"
+            value={notes}
+            onInput={(e) => setNotes(e.currentTarget.value ?? "")}
+            error={fieldErrors?.notes}
+            rows={3}
+          />
           <s-stack direction="inline" gap="base">
+            <s-button
+              variant="primary"
+              onClick={handleSave}
+              {...(isSubmitting ? { loading: true } : {})}
+            >
+              Save Changes
+            </s-button>
             <s-button href={`/app/events/${event.id}`}>Cancel</s-button>
+            <s-button
+              variant="tertiary"
+              tone="critical"
+              commandFor="delete-event-edit-modal"
+              command="--show"
+            >
+              Delete Event
+            </s-button>
           </s-stack>
         </s-stack>
       </s-section>
+
+      <ConfirmModal
+        id="delete-event-edit-modal"
+        heading="Delete Event"
+        body={`Deleting "${event.name}" will permanently delete all tasks, expenses, and vendor assignments for this event. Any linked booking will remain intact.`}
+        confirmLabel="Delete Event"
+        loading={isSubmitting}
+        onConfirm={handleDelete}
+      />
     </s-page>
   );
 }

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useNavigate } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
@@ -94,6 +95,18 @@ export default function EventsListPage() {
     useLoaderData<typeof loader>();
   const navigate = useNavigate();
 
+  const [statusFilter, setStatusFilter] = useState(filters.status);
+  const [typeFilter, setTypeFilter] = useState(filters.eventType);
+  const [fromFilter, setFromFilter] = useState(filters.from);
+  const [toFilter, setToFilter] = useState(filters.to);
+
+  useEffect(() => {
+    setStatusFilter(filters.status);
+    setTypeFilter(filters.eventType);
+    setFromFilter(filters.from);
+    setToFilter(filters.to);
+  }, [filters.status, filters.eventType, filters.from, filters.to]);
+
   const goToPage = (targetPage: number) => {
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);
@@ -124,7 +137,15 @@ export default function EventsListPage() {
             clearHref="/app/events"
             hasActiveFilters={hasActiveFilters}
           >
-            <s-select name="status" label="Status" value={filters.status}>
+            <input type="hidden" name="status" value={statusFilter} />
+            <input type="hidden" name="eventType" value={typeFilter} />
+            <input type="hidden" name="from" value={fromFilter} />
+            <input type="hidden" name="to" value={toFilter} />
+            <s-select
+              label="Status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.currentTarget.value ?? "")}
+            >
               <s-option value="">All statuses</s-option>
               {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
                 <s-option key={val} value={val}>
@@ -133,13 +154,21 @@ export default function EventsListPage() {
               ))}
             </s-select>
             <s-text-field
-              name="eventType"
               label="Event Type"
               placeholder="e.g. Corporate"
-              defaultValue={filters.eventType}
+              value={typeFilter}
+              onInput={(e) => setTypeFilter(e.currentTarget.value ?? "")}
             />
-            <s-date-field name="from" label="From" defaultValue={filters.from} />
-            <s-date-field name="to" label="To" defaultValue={filters.to} />
+            <s-date-field
+              label="From"
+              value={fromFilter}
+              onChange={(e) => setFromFilter(e.currentTarget.value ?? "")}
+            />
+            <s-date-field
+              label="To"
+              value={toFilter}
+              onChange={(e) => setToFilter(e.currentTarget.value ?? "")}
+            />
           </ListFiltersBar>
 
           <s-text color="subdued">Showing {events.length} of {totalCount} events</s-text>

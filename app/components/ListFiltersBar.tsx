@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Form } from "react-router";
 
 interface ListFiltersBarProps {
@@ -22,14 +23,21 @@ export function ListFiltersBar({
   hasActiveFilters = false,
   children,
 }: ListFiltersBarProps) {
+  const [query, setQuery] = useState(searchValue);
+
+  useEffect(() => {
+    setQuery(searchValue);
+  }, [searchValue]);
+
   return (
     <Form method="get" action={action}>
+      <input type="hidden" name={searchName} value={query} />
       <s-stack direction="inline" gap="base" alignItems="end">
         <s-search-field
-          name={searchName}
           label={searchLabel}
           placeholder={searchPlaceholder}
-          defaultValue={searchValue}
+          value={query}
+          onInput={(e) => setQuery(e.currentTarget.value ?? "")}
         />
         {children}
         <s-button type="submit" variant="secondary">

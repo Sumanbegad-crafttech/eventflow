@@ -1,11 +1,23 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { useEffect, useState } from "react";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { redirect, useFetcher, useLoaderData } from "react-router";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { convertBookingToEvent, transitionBookingStatus } from "../models/booking.server";
 import { BookingStatusBadge, ShopifyPaymentBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
+import { FormErrorBanner } from "../components/FormErrorBanner";
+import { ConfirmModal } from "../components/ConfirmModal";
+
+interface ActionResponse {
+  ok: boolean;
+  intent?: string;
+  toast?: string;
+  formError?: string;
+}
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -58,8 +70,98 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   };
 };
 
+export const action = async ({ request, params }: ActionFunctionArgs) => {
+  const { shop } = await requireAuthenticatedShop(request);
+  const bookingId = params.id;
+  if (!bookingId) {
+    throw new Response("Booking not found", { status: 404 });
+  }
+
+  const formData = await request.formData();
+  const intent = String(formData.get("intent") ?? "");
+
+  if (intent === "confirm") {
+    const result = await transitionBookingStatus(shop.id, bookingId, "CONFIRMED");
+    if (!result.ok) {
+      return Response.json(
+        { ok: false, intent, formError: result.message } satisfies ActionResponse,
+        { status: result.code === "NOT_FOUND" ? 404 : 400 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Booking confirmed.",
+    } satisfies ActionResponse);
+  }
+
+  if (intent === "cancel") {
+    const result = await transitionBookingStatus(shop.id, bookingId, "CANCELLED");
+    if (!result.ok) {
+      return Response.json(
+        { ok: false, intent, formError: result.message } satisfies ActionResponse,
+        { status: result.code === "NOT_FOUND" ? 404 : 400 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Booking cancelled (Shopify order unchanged).",
+    } satisfies ActionResponse);
+  }
+
+  if (intent === "convert") {
+    const rawFallbackDate = String(formData.get("fallbackEventDate") ?? "").trim();
+    let fallbackDate: Date | undefined;
+    if (rawFallbackDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rawFallbackDate)) {
+        return Response.json(
+          { ok: false, intent, formError: "Please enter a valid YYYY-MM-DD date." } satisfies ActionResponse,
+          { status: 400 },
+        );
+      }
+      fallbackDate = new Date(`${rawFallbackDate}T00:00:00.000Z`);
+    }
+
+    const result = await convertBookingToEvent(shop.id, bookingId, fallbackDate);
+    if (!result.ok) {
+      return Response.json(
+        { ok: false, intent, formError: result.message } satisfies ActionResponse,
+        { status: result.code === "NOT_FOUND" ? 404 : 400 },
+      );
+    }
+
+    return redirect(`/app/events/${result.eventId}`);
+  }
+
+  return Response.json(
+    { ok: false, formError: "Unsupported action." } satisfies ActionResponse,
+    { status: 400 },
+  );
+};
+
 export default function BookingDetailPage() {
   const { shop, booking } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<ActionResponse>();
+  const shopify = useAppBridge();
+  const [fallbackEventDate, setFallbackEventDate] = useState("");
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok && fetcher.data.toast) {
+      shopify.toast.show(fetcher.data.toast);
+    }
+  }, [fetcher.state, fetcher.data, shopify]);
+
+  const isSubmitting = fetcher.state !== "idle";
+
+  const submitIntent = (intent: string, extra?: Record<string, string>) => {
+    const fd = new FormData();
+    fd.set("intent", intent);
+    if (extra) {
+      for (const [k, v] of Object.entries(extra)) fd.set(k, v);
+    }
+    fetcher.submit(fd, { method: "post" });
+  };
 
   return (
     <s-page heading={`Booking: ${booking.customerName}`} inlineSize="large">
@@ -70,6 +172,21 @@ export default function BookingDetailPage() {
         <s-button slot="primary-action" variant="primary" href={`/app/events/${booking.event.id}`}>
           View Linked Event
         </s-button>
+      ) : booking.status === "CONFIRMED" ? (
+        <s-button
+          slot="primary-action"
+          variant="primary"
+          onClick={() =>
+            submitIntent("convert", fallbackEventDate ? { fallbackEventDate } : undefined)
+          }
+          {...(isSubmitting ? { loading: true } : {})}
+        >
+          Convert to Event
+        </s-button>
+      ) : null}
+
+      {fetcher.data && !fetcher.data.ok ? (
+        <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
       {booking.hasMissingDetails ? (
@@ -77,6 +194,56 @@ export default function BookingDetailPage() {
           This booking came from an eligible package without complete storefront form details. Please follow up with the customer.
         </s-banner>
       ) : null}
+
+      <s-section heading="Booking Actions">
+        <s-stack direction="block" gap="base">
+          <s-stack direction="inline" gap="base">
+            {booking.status === "PENDING" ? (
+              <s-button
+                variant="primary"
+                commandFor="confirm-booking-modal"
+                command="--show"
+              >
+                Confirm Booking
+              </s-button>
+            ) : null}
+            {booking.status === "PENDING" || booking.status === "CONFIRMED" ? (
+              <s-button
+                variant="tertiary"
+                tone="critical"
+                commandFor="cancel-booking-modal"
+                command="--show"
+              >
+                Cancel Booking
+              </s-button>
+            ) : null}
+            {booking.status === "CONFIRMED" && !booking.event ? (
+              <s-button
+                variant="secondary"
+                onClick={() =>
+                  submitIntent("convert", fallbackEventDate ? { fallbackEventDate } : undefined)
+                }
+                {...(isSubmitting ? { loading: true } : {})}
+              >
+                Convert to Event
+              </s-button>
+            ) : null}
+            {booking.event ? (
+              <s-link href={`/app/events/${booking.event.id}`}>
+                Converted to Event: {booking.event.name}
+              </s-link>
+            ) : null}
+          </s-stack>
+
+          {booking.status === "CONFIRMED" && !booking.event && !booking.eventDate ? (
+            <s-date-field
+              label="Event Date (required to convert)"
+              value={fallbackEventDate}
+              onChange={(e) => setFallbackEventDate(e.currentTarget.value ?? "")}
+            />
+          ) : null}
+        </s-stack>
+      </s-section>
 
       <s-section heading="Booking Summary">
         <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
@@ -157,6 +324,25 @@ export default function BookingDetailPage() {
           </s-stack>
         </s-section>
       ) : null}
+
+      <ConfirmModal
+        id="confirm-booking-modal"
+        heading="Confirm Booking"
+        body={`Confirm booking for ${booking.customerName}? Once confirmed, you can convert it into an event.`}
+        confirmLabel="Confirm Booking"
+        tone="primary"
+        loading={isSubmitting}
+        onConfirm={() => submitIntent("confirm")}
+      />
+      <ConfirmModal
+        id="cancel-booking-modal"
+        heading="Cancel EventFlow Booking"
+        body="Are you sure you want to cancel this EventFlow booking? Cancelling this booking will NOT cancel, refund, or modify the Shopify order."
+        confirmLabel="Cancel Booking"
+        tone="critical"
+        loading={isSubmitting}
+        onConfirm={() => submitIntent("cancel")}
+      />
     </s-page>
   );
 }
