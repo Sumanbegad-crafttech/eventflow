@@ -34,3 +34,6 @@ database.sqlite
 logs/
 *.log
 npm-debug.log*
+
+# Local DB setup helper script
+scripts/setup-db.ps1

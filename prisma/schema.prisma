@@ -1,34 +1,312 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// EventFlow Prisma Schema (PostgreSQL)
 
 generator client {
   provider = "prisma-client-js"
 }
 
-// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
-// enough when changing adapters.
-// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
 datasource db {
-  provider = "sqlite"
-  url      = "file:dev.sqlite"
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum EventStatus {
+  NEW
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum VendorCategory {
+  PHOTOGRAPHER
+  DECORATOR
+  CATERER
+  DJ
+  FLORIST
+  MAKEUP_ARTIST
+  TRANSPORTATION
+  OTHER
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ExpenseCategory {
+  DECORATION
+  CATERING
+  PHOTOGRAPHY
+  TRANSPORTATION
+  VENUE
+  OTHER
+}
+
+// Required by @shopify/shopify-app-session-storage-prisma (keep exact field shape)
 model Session {
-  id            String    @id
-  shop          String
-  state         String
-  isOnline      Boolean   @default(false)
-  scope         String?
-  expires       DateTime?
-  accessToken   String
-  userId        BigInt?
-  firstName     String?
-  lastName      String?
-  email         String?
-  accountOwner  Boolean   @default(false)
-  locale        String?
-  collaborator  Boolean?  @default(false)
-  emailVerified Boolean?  @default(false)
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
   refreshToken        String?
   refreshTokenExpires DateTime?
+}
+
+model Shop {
+  id            String    @id @default(cuid())
+  shopDomain    String    @unique
+  name          String    @default("")
+  currencyCode  String    @default("USD")
+  ianaTimezone  String    @default("UTC")
+  installedAt   DateTime  @default(now())
+  uninstalledAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  customers     Customer[]
+  shopifyOrders ShopifyOrder[]
+  bookings      Booking[]
+  events        Event[]
+  vendors       Vendor[]
+  eventVendors  EventVendor[]
+  tasks         Task[]
+  expenses      Expense[]
+}
+
+model Customer {
+  id                String   @id @default(cuid())
+  shopId            String
+  shopifyCustomerId String?
+  fullName          String
+  email             String?
+  phone             String?
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  shop     Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+  events   Event[]
+
+  @@unique([shopId, email])
+  @@index([shopId])
+  @@index([shopId, fullName])
+  @@index([shopId, shopifyCustomerId])
+}
+
+model ShopifyOrder {
+  id                String    @id @default(cuid())
+  shopId            String
+  shopifyOrderId    String
+  orderName         String
+  financialStatus   String
+  fulfillmentStatus String
+  cancelledAt       DateTime?
+  totalPrice        Decimal   @db.Decimal(12, 2)
+  currencyCode      String
+  processedAt       DateTime  @default(now())
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  shop     Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@unique([shopId, shopifyOrderId])
+  @@index([shopId])
+  @@index([shopId, createdAt])
+}
+
+model Booking {
+  id                     String        @id @default(cuid())
+  shopId                 String
+  customerId             String
+  shopifyOrderDbId       String?
+  shopifyLineItemId      String
+  customerName           String
+  customerEmail          String
+  customerPhone          String
+  eventType              String
+  eventDate              DateTime?
+  eventLocation          String
+  guestCount             Int           @default(1)
+  packageProductId       String?
+  packageVariantId       String?
+  packageTitle           String
+  bookingAmount          Decimal       @db.Decimal(12, 2)
+  currencyCode           String
+  additionalRequirements String?
+  hasMissingDetails      Boolean       @default(false)
+  status                 BookingStatus @default(PENDING)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  shopifyOrder ShopifyOrder? @relation(fields: [shopifyOrderDbId], references: [id], onDelete: SetNull)
+  event        Event?
+
+  @@unique([shopId, shopifyOrderDbId, shopifyLineItemId])
+  @@index([shopId])
+  @@index([shopId, status])
+  @@index([shopId, eventDate])
+  @@index([shopId, createdAt])
+  @@index([customerId])
+}
+
+model Event {
+  id              String      @id @default(cuid())
+  shopId          String
+  customerId      String
+  bookingId       String?     @unique
+  name            String
+  eventType       String
+  eventDate       DateTime
+  eventLocation   String
+  guestCount      Int
+  packageTitle    String?
+  sellingAmount   Decimal     @db.Decimal(12, 2)
+  estimatedBudget Decimal     @default(0) @db.Decimal(12, 2)
+  currencyCode    String
+  status          EventStatus @default(NEW)
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  booking      Booking?      @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  eventVendors EventVendor[]
+  tasks        Task[]
+  expenses     Expense[]
+
+  @@index([shopId])
+  @@index([shopId, status])
+  @@index([shopId, eventDate])
+  @@index([shopId, createdAt])
+  @@index([customerId])
+}
+
+model Vendor {
+  id              String         @id @default(cuid())
+  shopId          String
+  vendorName      String
+  businessName    String
+  contactNumber   String
+  email           String?
+  serviceCategory VendorCategory
+  charges         Decimal        @db.Decimal(12, 2)
+  currencyCode    String
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  eventVendors EventVendor[]
+
+  @@index([shopId])
+  @@index([shopId, serviceCategory])
+  @@index([shopId, createdAt])
+}
+
+model EventVendor {
+  id           String   @id @default(cuid())
+  shopId       String
+  eventId      String
+  vendorId     String
+  agreedCharge Decimal? @db.Decimal(12, 2)
+  currencyCode String
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  shop   Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  event  Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, vendorId])
+  @@index([shopId])
+  @@index([eventId])
+  @@index([vendorId])
+}
+
+model Task {
+  id          String       @id @default(cuid())
+  shopId      String
+  eventId     String
+  title       String
+  description String?
+  dueDate     DateTime
+  priority    TaskPriority @default(MEDIUM)
+  status      TaskStatus   @default(TODO)
+  completedAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  shop  Shop  @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([shopId])
+  @@index([shopId, status])
+  @@index([shopId, dueDate])
+  @@index([eventId])
+}
+
+model Expense {
+  id           String          @id @default(cuid())
+  shopId       String
+  eventId      String
+  title        String
+  category     ExpenseCategory
+  amount       Decimal         @db.Decimal(12, 2)
+  currencyCode String
+  expenseDate  DateTime
+  description  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  shop  Shop  @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([shopId])
+  @@index([shopId, category])
+  @@index([shopId, expenseDate])
+  @@index([eventId])
+}
+
+model ProcessedWebhook {
+  id             String   @id @default(cuid())
+  shopDomain     String
+  webhookId      String   @unique
+  shopifyEventId String?
+  topic          String
+  processedAt    DateTime @default(now())
+  status         String   @default("PROCESSED")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([shopDomain, topic])
 }
