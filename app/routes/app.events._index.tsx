@@ -1,0 +1,205 @@
+import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { useLoaderData, useNavigate } from "react-router";
+import { boundary } from "@shopify/shopify-app-react-router/server";
+import type { EventStatus, Prisma } from "@prisma/client";
+import prisma from "../db.server";
+import { requireAuthenticatedShop } from "../models/shop.server";
+import { sumDecimals } from "../lib/finance.server";
+import { EVENT_STATUS_LABELS } from "../lib/format";
+import { ListFiltersBar } from "../components/ListFiltersBar";
+import { EventStatusBadge } from "../components/StatusBadge";
+import { DateDisplay } from "../components/DateDisplay";
+import { MoneyDisplay } from "../components/MoneyDisplay";
+import { EmptyStateCard } from "../components/EmptyStateCard";
+
+const PAGE_SIZE = 20;
+const VALID_STATUSES = new Set([
+  "NEW",
+  "CONFIRMED",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "CANCELLED",
+]);
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const { shop } = await requireAuthenticatedShop(request);
+  const url = new URL(request.url);
+  const q = url.searchParams.get("q")?.trim() ?? "";
+  const statusParam = url.searchParams.get("status")?.trim() ?? "";
+  const eventType = url.searchParams.get("eventType")?.trim() ?? "";
+  const from = url.searchParams.get("from")?.trim() ?? "";
+  const to = url.searchParams.get("to")?.trim() ?? "";
+  const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
+
+  const where: Prisma.EventWhereInput = { shopId: shop.id };
+  if (VALID_STATUSES.has(statusParam)) {
+    where.status = statusParam as EventStatus;
+  }
+  if (eventType) {
+    where.eventType = { contains: eventType, mode: "insensitive" };
+  }
+  if (from || to) {
+    where.eventDate = {
+      ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
+      ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
+    };
+  }
+  if (q) {
+    where.OR = [
+      { name: { contains: q, mode: "insensitive" } },
+      { eventLocation: { contains: q, mode: "insensitive" } },
+      { customer: { fullName: { contains: q, mode: "insensitive" } } },
+    ];
+  }
+
+  const [totalCount, events] = await Promise.all([
+    prisma.event.count({ where }),
+    prisma.event.findMany({
+      where,
+      orderBy: { eventDate: "asc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: {
+        customer: { select: { fullName: true } },
+        expenses: { select: { amount: true } },
+      },
+    }),
+  ]);
+
+  return {
+    shop,
+    filters: { q, status: statusParam, eventType, from, to, page },
+    totalCount,
+    hasNextPage: page * PAGE_SIZE < totalCount,
+    hasPreviousPage: page > 1,
+    events: events.map((ev) => ({
+      id: ev.id,
+      name: ev.name,
+      customerName: ev.customer.fullName,
+      eventType: ev.eventType,
+      eventDate: ev.eventDate.toISOString(),
+      eventLocation: ev.eventLocation,
+      guestCount: ev.guestCount,
+      sellingAmount: ev.sellingAmount.toFixed(2),
+      estimatedBudget: ev.estimatedBudget.toFixed(2),
+      actualExpenses: sumDecimals(ev.expenses.map((x) => x.amount)).toFixed(2),
+      currencyCode: ev.currencyCode,
+      status: ev.status,
+    })),
+  };
+};
+
+export default function EventsListPage() {
+  const { shop, filters, totalCount, hasNextPage, hasPreviousPage, events } =
+    useLoaderData<typeof loader>();
+  const navigate = useNavigate();
+
+  const goToPage = (targetPage: number) => {
+    const params = new URLSearchParams();
+    if (filters.q) params.set("q", filters.q);
+    if (filters.status) params.set("status", filters.status);
+    if (filters.eventType) params.set("eventType", filters.eventType);
+    if (filters.from) params.set("from", filters.from);
+    if (filters.to) params.set("to", filters.to);
+    params.set("page", String(targetPage));
+    navigate(`/app/events?${params.toString()}`);
+  };
+
+  const hasActiveFilters = Boolean(
+    filters.q || filters.status || filters.eventType || filters.from || filters.to,
+  );
+
+  return (
+    <s-page heading="Events" inlineSize="large">
+      <s-button slot="primary-action" variant="primary" href="/app/events/new">
+        Create Event
+      </s-button>
+
+      <s-section>
+        <s-stack direction="block" gap="base">
+          <ListFiltersBar
+            action="/app/events"
+            searchPlaceholder="Search event name, customer, or location..."
+            searchValue={filters.q}
+            clearHref="/app/events"
+            hasActiveFilters={hasActiveFilters}
+          >
+            <s-select name="status" label="Status" value={filters.status}>
+              <s-option value="">All statuses</s-option>
+              {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
+                <s-option key={val} value={val}>
+                  {label}
+                </s-option>
+              ))}
+            </s-select>
+            <s-text-field
+              name="eventType"
+              label="Event Type"
+              placeholder="e.g. Corporate"
+              defaultValue={filters.eventType}
+            />
+            <s-date-field name="from" label="From" defaultValue={filters.from} />
+            <s-date-field name="to" label="To" defaultValue={filters.to} />
+          </ListFiltersBar>
+
+          <s-text color="subdued">Showing {events.length} of {totalCount} events</s-text>
+
+          {events.length === 0 ? (
+            <EmptyStateCard
+              heading="No events yet"
+              subheading="Create your first event manually or convert a confirmed booking."
+              actionLabel="Create Event"
+              actionHref="/app/events/new"
+            />
+          ) : (
+            <s-table
+              variant="auto"
+              paginate
+              hasNextPage={hasNextPage}
+              hasPreviousPage={hasPreviousPage}
+              onNextPage={() => goToPage(filters.page + 1)}
+              onPreviousPage={() => goToPage(filters.page - 1)}
+            >
+              <s-table-header-row>
+                <s-table-header>Event Name</s-table-header>
+                <s-table-header>Customer</s-table-header>
+                <s-table-header>Type</s-table-header>
+                <s-table-header>Date</s-table-header>
+                <s-table-header>Selling Amount</s-table-header>
+                <s-table-header>Actual Expenses</s-table-header>
+                <s-table-header>Status</s-table-header>
+              </s-table-header-row>
+              <s-table-body>
+                {events.map((ev) => (
+                  <s-table-row key={ev.id}>
+                    <s-table-cell>
+                      <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                    </s-table-cell>
+                    <s-table-cell>{ev.customerName}</s-table-cell>
+                    <s-table-cell>{ev.eventType}</s-table-cell>
+                    <s-table-cell>
+                      <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                    </s-table-cell>
+                    <s-table-cell>
+                      <MoneyDisplay amount={ev.sellingAmount} currencyCode={ev.currencyCode} />
+                    </s-table-cell>
+                    <s-table-cell>
+                      <MoneyDisplay amount={ev.actualExpenses} currencyCode={ev.currencyCode} />
+                    </s-table-cell>
+                    <s-table-cell>
+                      <EventStatusBadge status={ev.status} />
+                    </s-table-cell>
+                  </s-table-row>
+                ))}
+              </s-table-body>
+            </s-table>
+          )}
+        </s-stack>
+      </s-section>
+    </s-page>
+  );
+}
+
+export const headers: HeadersFunction = (headersArgs) => {
+  return boundary.headers(headersArgs);
+};

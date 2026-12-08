@@ -2,14 +2,18 @@ import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { Outlet, useLoaderData, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
+import type {} from "@shopify/app-bridge-react";
 
-import { authenticate } from "../shopify.server";
+import { requireAuthenticatedShop } from "../models/shop.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
+  const { shop } = await requireAuthenticatedShop(request);
 
   // eslint-disable-next-line no-undef
-  return { apiKey: process.env.SHOPIFY_API_KEY || "" };
+  return {
+    apiKey: process.env.SHOPIFY_API_KEY || "",
+    shopName: shop.name,
+  };
 };
 
 export default function App() {
@@ -18,8 +22,12 @@ export default function App() {
   return (
     <AppProvider apiKey={apiKey}>
       <s-app-nav>
-        <s-link href="/app">Home</s-link>
-        <s-link href="/app/additional">Additional page</s-link>
+        <s-link href="/app">Dashboard</s-link>
+        <s-link href="/app/bookings">Bookings</s-link>
+        <s-link href="/app/events">Events</s-link>
+        <s-link href="/app/vendors">Vendors</s-link>
+        <s-link href="/app/tasks">Tasks</s-link>
+        <s-link href="/app/expenses">Expenses</s-link>
       </s-app-nav>
       <Outlet />
     </AppProvider>

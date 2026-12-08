@@ -1,347 +1,351 @@
-import { useEffect } from "react";
-import type {
-  ActionFunctionArgs,
-  HeadersFunction,
-  LoaderFunctionArgs,
-} from "react-router";
-import { useFetcher } from "react-router";
-import { useAppBridge } from "@shopify/app-bridge-react";
-import { authenticate } from "../shopify.server";
+import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
+import prisma from "../db.server";
+import { requireAuthenticatedShop } from "../models/shop.server";
+import { calculateDashboardEstimatedProfit, sumDecimals } from "../lib/finance.server";
+import { formatMoney, getShopTodayStartUtc } from "../lib/format";
+import { SummaryCard } from "../components/SummaryCard";
+import {
+  BookingStatusBadge,
+  EventStatusBadge,
+  ExpenseCategoryBadge,
+  OverdueBadge,
+  TaskPriorityBadge,
+  TaskStatusBadge,
+} from "../components/StatusBadge";
+import { DateDisplay } from "../components/DateDisplay";
+import { MoneyDisplay } from "../components/MoneyDisplay";
+import { EmptyStateCard } from "../components/EmptyStateCard";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
+  const { shop } = await requireAuthenticatedShop(request);
+  const todayStart = getShopTodayStartUtc(shop.ianaTimezone);
 
-  return null;
-};
-
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin } = await authenticate.admin(request);
-  const color = ["Red", "Orange", "Yellow", "Green"][
-    Math.floor(Math.random() * 4)
-  ];
-  const response = await admin.graphql(
-    `#graphql
-      mutation populateProduct($product: ProductCreateInput!) {
-        productCreate(product: $product) {
-          product {
-            id
-            title
-            handle
-            status
-            variants(first: 10) {
-              edges {
-                node {
-                  id
-                  price
-                  barcode
-                  createdAt
-                }
-              }
-            }
-            demoInfo: metafield(namespace: "$app", key: "demo_info") {
-              jsonValue
-            }
-          }
-        }
-      }`,
-    {
-      variables: {
-        product: {
-          title: `${color} Snowboard`,
-          metafields: [
-            {
-              namespace: "$app",
-              key: "demo_info",
-              value: "Created by React Router Template",
-            },
-          ],
-        },
+  const [
+    totalBookings,
+    pendingBookings,
+    totalEvents,
+    upcomingEventsCount,
+    completedEventsCount,
+    pendingTasksCount,
+    totalVendors,
+    expenseAggregate,
+    nonCancelledEventsForProfit,
+    recentBookings,
+    upcomingEvents,
+    pendingTasks,
+    recentExpenses,
+  ] = await Promise.all([
+    prisma.booking.count({ where: { shopId: shop.id } }),
+    prisma.booking.count({ where: { shopId: shop.id, status: "PENDING" } }),
+    prisma.event.count({ where: { shopId: shop.id } }),
+    prisma.event.count({
+      where: {
+        shopId: shop.id,
+        eventDate: { gte: todayStart },
+        status: { notIn: ["COMPLETED", "CANCELLED"] },
       },
-    },
-  );
-  const responseJson = await response.json();
-
-  const product = responseJson.data!.productCreate!.product!;
-  const variantId = product.variants.edges[0]!.node!.id!;
-
-  const variantResponse = await admin.graphql(
-    `#graphql
-    mutation shopifyReactRouterTemplateUpdateVariant($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
-      productVariantsBulkUpdate(productId: $productId, variants: $variants) {
-        productVariants {
-          id
-          price
-          barcode
-          createdAt
-        }
-      }
-    }`,
-    {
-      variables: {
-        productId: product.id,
-        variants: [{ id: variantId, price: "100.00" }],
+    }),
+    prisma.event.count({ where: { shopId: shop.id, status: "COMPLETED" } }),
+    prisma.task.count({ where: { shopId: shop.id, status: { not: "COMPLETED" } } }),
+    prisma.vendor.count({ where: { shopId: shop.id } }),
+    prisma.expense.aggregate({
+      where: { shopId: shop.id },
+      _sum: { amount: true },
+    }),
+    prisma.event.findMany({
+      where: { shopId: shop.id, status: { not: "CANCELLED" } },
+      select: { status: true, sellingAmount: true, estimatedBudget: true },
+    }),
+    prisma.booking.findMany({
+      where: { shopId: shop.id },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      include: { shopifyOrder: { select: { orderName: true } } },
+    }),
+    prisma.event.findMany({
+      where: {
+        shopId: shop.id,
+        eventDate: { gte: todayStart },
+        status: { notIn: ["COMPLETED", "CANCELLED"] },
       },
-    },
-  );
+      orderBy: { eventDate: "asc" },
+      take: 5,
+      include: { customer: { select: { fullName: true } } },
+    }),
+    prisma.task.findMany({
+      where: { shopId: shop.id, status: { not: "COMPLETED" } },
+      orderBy: [{ dueDate: "asc" }],
+      take: 8,
+      include: { event: { select: { id: true, name: true } } },
+    }),
+    prisma.expense.findMany({
+      where: { shopId: shop.id },
+      orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }],
+      take: 5,
+      include: { event: { select: { id: true, name: true } } },
+    }),
+  ]);
 
-  const variantResponseJson = await variantResponse.json();
-
-  const metaobjectResponse = await admin.graphql(
-    `#graphql
-    mutation shopifyReactRouterTemplateUpsertMetaobject($handle: MetaobjectHandleInput!, $values: JSON!) {
-      metaobjectUpsert(handle: $handle, values: $values) {
-        metaobject {
-          id
-          handle
-          values
-        }
-        userErrors {
-          field
-          message
-        }
-      }
-    }`,
-    {
-      variables: {
-        handle: {
-          type: "$app:example",
-          handle: "demo-entry",
-        },
-        values: {
-          title: "Demo Entry",
-          description:
-            "This metaobject was created by the Shopify app template to demonstrate the metaobject API.",
-        },
-      },
-    },
-  );
-
-  const metaobjectResponseJson = await metaobjectResponse.json();
+  const totalExpenses = sumDecimals([expenseAggregate._sum.amount]).toFixed(2);
+  const estimatedProfit = calculateDashboardEstimatedProfit(nonCancelledEventsForProfit);
 
   return {
-    product: responseJson!.data!.productCreate!.product,
-    variant:
-      variantResponseJson!.data!.productVariantsBulkUpdate!.productVariants,
-    metaobject: metaobjectResponseJson!.data!.metaobjectUpsert!.metaobject,
+    shop,
+    todayIso: todayStart.toISOString(),
+    stats: {
+      totalBookings,
+      totalEvents,
+      upcomingEventsCount,
+      completedEventsCount,
+      pendingBookings,
+      pendingTasksCount,
+      totalVendors,
+      totalExpenses,
+      estimatedProfit,
+    },
+    recentBookings: recentBookings.map((b) => ({
+      id: b.id,
+      customerName: b.customerName,
+      eventType: b.eventType,
+      eventDate: b.eventDate?.toISOString() ?? null,
+      bookingAmount: b.bookingAmount.toFixed(2),
+      currencyCode: b.currencyCode,
+      status: b.status,
+      orderName: b.shopifyOrder?.orderName ?? "Manual",
+    })),
+    upcomingEvents: upcomingEvents.map((e) => ({
+      id: e.id,
+      name: e.name,
+      customerName: e.customer.fullName,
+      eventDate: e.eventDate.toISOString(),
+      eventLocation: e.eventLocation,
+      status: e.status,
+    })),
+    pendingTasks: pendingTasks.map((t) => ({
+      id: t.id,
+      title: t.title,
+      eventId: t.event.id,
+      eventName: t.event.name,
+      dueDate: t.dueDate.toISOString(),
+      priority: t.priority,
+      status: t.status,
+      isOverdue: t.dueDate < todayStart,
+    })),
+    recentExpenses: recentExpenses.map((ex) => ({
+      id: ex.id,
+      title: ex.title,
+      category: ex.category,
+      eventId: ex.event.id,
+      eventName: ex.event.name,
+      amount: ex.amount.toFixed(2),
+      currencyCode: ex.currencyCode,
+      expenseDate: ex.expenseDate.toISOString(),
+    })),
   };
 };
 
-export default function Index() {
-  const fetcher = useFetcher<typeof action>();
-
-  const shopify = useAppBridge();
-  const isLoading =
-    ["loading", "submitting"].includes(fetcher.state) &&
-    fetcher.formMethod === "POST";
-
-  useEffect(() => {
-    if (fetcher.data?.product?.id) {
-      shopify.toast.show("Product created");
-    }
-  }, [fetcher.data?.product?.id, shopify]);
-
-  const generateProduct = () => fetcher.submit({}, { method: "POST" });
+export default function DashboardPage() {
+  const { shop, stats, recentBookings, upcomingEvents, pendingTasks, recentExpenses } =
+    useLoaderData<typeof loader>();
 
   return (
-    <s-page heading="Shopify app template">
-      <s-button slot="primary-action" onClick={generateProduct}>
-        Generate a product
+    <s-page heading="EventFlow Dashboard" inlineSize="large">
+      <s-button slot="primary-action" variant="primary" href="/app/events/new">
+        Create Event
+      </s-button>
+      <s-button slot="secondary-actions" href="/app/bookings">
+        View Bookings
       </s-button>
 
-      <s-section heading="Congrats on creating a new Shopify app 🎉">
-        <s-paragraph>
-          This embedded app template uses{" "}
-          <s-link
-            href="https://shopify.dev/docs/apps/tools/app-bridge"
-            target="_blank"
-          >
-            App Bridge
-          </s-link>{" "}
-          interface examples like an{" "}
-          <s-link href="/app/additional">additional page in the app nav</s-link>
-          , as well as an{" "}
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql"
-            target="_blank"
-          >
-            Admin GraphQL
-          </s-link>{" "}
-          mutation demo, to provide a starting point for app development.
-        </s-paragraph>
+      <s-section heading="Business Overview">
+        <s-grid gridTemplateColumns="repeat(auto-fit, minmax(190px, 1fr))" gap="base">
+          <SummaryCard label="Total Bookings" value={stats.totalBookings} />
+          <SummaryCard label="Pending Bookings" value={stats.pendingBookings} />
+          <SummaryCard label="Total Events" value={stats.totalEvents} />
+          <SummaryCard label="Upcoming Events" value={stats.upcomingEventsCount} />
+          <SummaryCard label="Completed Events" value={stats.completedEventsCount} />
+          <SummaryCard label="Pending Tasks" value={stats.pendingTasksCount} />
+          <SummaryCard label="Total Vendors" value={stats.totalVendors} />
+          <SummaryCard
+            label="Total Expenses"
+            value={formatMoney(stats.totalExpenses, shop.currencyCode)}
+            subtitle="Recorded expenses"
+          />
+          <SummaryCard
+            label="Estimated Profit"
+            value={formatMoney(stats.estimatedProfit, shop.currencyCode)}
+            subtitle="Selling − Estimated Budget (non-cancelled)"
+          />
+        </s-grid>
       </s-section>
-      <s-section heading="Get started with products">
-        <s-paragraph>
-          Generate a product with GraphQL and get the JSON output for that
-          product. Learn more about the{" "}
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql/latest/mutations/productCreate"
-            target="_blank"
-          >
-            productCreate
-          </s-link>{" "}
-          mutation in our API references. Includes a product{" "}
-          <s-link
-            href="https://shopify.dev/docs/apps/build/custom-data/metafields"
-            target="_blank"
-          >
-            metafield
-          </s-link>{" "}
-          and{" "}
-          <s-link
-            href="https://shopify.dev/docs/apps/build/custom-data/metaobjects"
-            target="_blank"
-          >
-            metaobject
-          </s-link>
-          .
-        </s-paragraph>
-        <s-stack direction="inline" gap="base">
-          <s-button
-            onClick={generateProduct}
-            {...(isLoading ? { loading: true } : {})}
-          >
-            Generate a product
-          </s-button>
-          {fetcher.data?.product && (
-            <s-button
-              onClick={() => {
-                shopify.intents.invoke?.("edit:shopify/Product", {
-                  value: fetcher.data?.product?.id,
-                });
-              }}
-              target="_blank"
-              variant="tertiary"
-            >
-              Edit product
-            </s-button>
-          )}
-        </s-stack>
-        {fetcher.data?.product && (
-          <s-section heading="productCreate mutation">
-            <s-stack direction="block" gap="base">
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
-              >
-                <pre
-                  style={{
-                    margin: 0,
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-word",
-                  }}
-                >
-                  <code>{JSON.stringify(fetcher.data.product, null, 2)}</code>
-                </pre>
-              </s-box>
 
-              <s-heading>productVariantsBulkUpdate mutation</s-heading>
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
-              >
-                <pre
-                  style={{
-                    margin: 0,
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-word",
-                  }}
-                >
-                  <code>{JSON.stringify(fetcher.data.variant, null, 2)}</code>
-                </pre>
-              </s-box>
-
-              <s-heading>metaobjectUpsert mutation</s-heading>
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
-              >
-                <pre
-                  style={{
-                    margin: 0,
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-word",
-                  }}
-                >
-                  <code>
-                    {JSON.stringify(fetcher.data.metaobject, null, 2)}
-                  </code>
-                </pre>
-              </s-box>
-            </s-stack>
-          </s-section>
+      <s-section heading="Recent Bookings">
+        {recentBookings.length === 0 ? (
+          <EmptyStateCard
+            heading="No bookings yet"
+            subheading="Bookings created from Shopify storefront orders will appear here automatically."
+            actionLabel="Go to Bookings"
+            actionHref="/app/bookings"
+          />
+        ) : (
+          <s-table variant="auto">
+            <s-table-header-row>
+              <s-table-header>Customer</s-table-header>
+              <s-table-header>Order</s-table-header>
+              <s-table-header>Event Type</s-table-header>
+              <s-table-header>Date</s-table-header>
+              <s-table-header>Amount</s-table-header>
+              <s-table-header>Status</s-table-header>
+            </s-table-header-row>
+            <s-table-body>
+              {recentBookings.map((b) => (
+                <s-table-row key={b.id}>
+                  <s-table-cell>
+                    <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>
+                  </s-table-cell>
+                  <s-table-cell>{b.orderName}</s-table-cell>
+                  <s-table-cell>{b.eventType}</s-table-cell>
+                  <s-table-cell>
+                    <DateDisplay value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
+                  </s-table-cell>
+                  <s-table-cell>
+                    <MoneyDisplay amount={b.bookingAmount} currencyCode={b.currencyCode} />
+                  </s-table-cell>
+                  <s-table-cell>
+                    <BookingStatusBadge status={b.status} />
+                  </s-table-cell>
+                </s-table-row>
+              ))}
+            </s-table-body>
+          </s-table>
         )}
       </s-section>
 
-      <s-section slot="aside" heading="App template specs">
-        <s-paragraph>
-          <s-text>Framework: </s-text>
-          <s-link href="https://reactrouter.com/" target="_blank">
-            React Router
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>Interface: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/api/app-home/using-polaris-components"
-            target="_blank"
-          >
-            Polaris web components
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>API: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql"
-            target="_blank"
-          >
-            GraphQL
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>Custom data: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/apps/build/custom-data"
-            target="_blank"
-          >
-            Metafields &amp; metaobjects
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>Database: </s-text>
-          <s-link href="https://www.prisma.io/" target="_blank">
-            Prisma
-          </s-link>
-        </s-paragraph>
+      <s-section heading="Upcoming Events">
+        {upcomingEvents.length === 0 ? (
+          <EmptyStateCard
+            heading="No upcoming events"
+            subheading="Convert a confirmed booking or create an event manually to track vendors, tasks, and expenses."
+            actionLabel="Create Event"
+            actionHref="/app/events/new"
+          />
+        ) : (
+          <s-table variant="auto">
+            <s-table-header-row>
+              <s-table-header>Event</s-table-header>
+              <s-table-header>Customer</s-table-header>
+              <s-table-header>Date</s-table-header>
+              <s-table-header>Location</s-table-header>
+              <s-table-header>Status</s-table-header>
+            </s-table-header-row>
+            <s-table-body>
+              {upcomingEvents.map((ev) => (
+                <s-table-row key={ev.id}>
+                  <s-table-cell>
+                    <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                  </s-table-cell>
+                  <s-table-cell>{ev.customerName}</s-table-cell>
+                  <s-table-cell>
+                    <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                  </s-table-cell>
+                  <s-table-cell>{ev.eventLocation}</s-table-cell>
+                  <s-table-cell>
+                    <EventStatusBadge status={ev.status} />
+                  </s-table-cell>
+                </s-table-row>
+              ))}
+            </s-table-body>
+          </s-table>
+        )}
       </s-section>
 
-      <s-section slot="aside" heading="Next steps">
-        <s-unordered-list>
-          <s-list-item>
-            Build an{" "}
-            <s-link
-              href="https://shopify.dev/docs/apps/getting-started/build-app-example"
-              target="_blank"
-            >
-              example app
-            </s-link>
-          </s-list-item>
-          <s-list-item>
-            Explore Shopify&apos;s API with{" "}
-            <s-link
-              href="https://shopify.dev/docs/apps/tools/graphiql-admin-api"
-              target="_blank"
-            >
-              GraphiQL
-            </s-link>
-          </s-list-item>
-        </s-unordered-list>
+      <s-section heading="Pending Tasks">
+        {pendingTasks.length === 0 ? (
+          <EmptyStateCard
+            heading="No pending tasks"
+            subheading="Create tasks for your events to stay ahead of deadlines."
+            actionLabel="View Tasks"
+            actionHref="/app/tasks"
+          />
+        ) : (
+          <s-table variant="auto">
+            <s-table-header-row>
+              <s-table-header>Task</s-table-header>
+              <s-table-header>Event</s-table-header>
+              <s-table-header>Due Date</s-table-header>
+              <s-table-header>Priority</s-table-header>
+              <s-table-header>Status</s-table-header>
+            </s-table-header-row>
+            <s-table-body>
+              {pendingTasks.map((t) => (
+                <s-table-row key={t.id}>
+                  <s-table-cell>
+                    <s-link href="/app/tasks">{t.title}</s-link>
+                  </s-table-cell>
+                  <s-table-cell>
+                    <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
+                  </s-table-cell>
+                  <s-table-cell>
+                    <s-stack direction="inline" gap="small-100" alignItems="center">
+                      <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
+                      {t.isOverdue ? <OverdueBadge /> : null}
+                    </s-stack>
+                  </s-table-cell>
+                  <s-table-cell>
+                    <TaskPriorityBadge priority={t.priority} />
+                  </s-table-cell>
+                  <s-table-cell>
+                    <TaskStatusBadge status={t.status} />
+                  </s-table-cell>
+                </s-table-row>
+              ))}
+            </s-table-body>
+          </s-table>
+        )}
+      </s-section>
+
+      <s-section heading="Recent Expenses">
+        {recentExpenses.length === 0 ? (
+          <EmptyStateCard
+            heading="No expenses recorded"
+            subheading="Record event expenses to compare estimated budget against actual spending."
+            actionLabel="Go to Expenses"
+            actionHref="/app/expenses"
+          />
+        ) : (
+          <s-table variant="auto">
+            <s-table-header-row>
+              <s-table-header>Expense</s-table-header>
+              <s-table-header>Event</s-table-header>
+              <s-table-header>Category</s-table-header>
+              <s-table-header>Date</s-table-header>
+              <s-table-header>Amount</s-table-header>
+            </s-table-header-row>
+            <s-table-body>
+              {recentExpenses.map((ex) => (
+                <s-table-row key={ex.id}>
+                  <s-table-cell>
+                    <s-link href="/app/expenses">{ex.title}</s-link>
+                  </s-table-cell>
+                  <s-table-cell>
+                    <s-link href={`/app/events/${ex.eventId}`}>{ex.eventName}</s-link>
+                  </s-table-cell>
+                  <s-table-cell>
+                    <ExpenseCategoryBadge category={ex.category} />
+                  </s-table-cell>
+                  <s-table-cell>
+                    <DateDisplay value={ex.expenseDate} ianaTimezone={shop.ianaTimezone} />
+                  </s-table-cell>
+                  <s-table-cell>
+                    <MoneyDisplay amount={ex.amount} currencyCode={ex.currencyCode} />
+                  </s-table-cell>
+                </s-table-row>
+              ))}
+            </s-table-body>
+          </s-table>
+        )}
       </s-section>
     </s-page>
   );

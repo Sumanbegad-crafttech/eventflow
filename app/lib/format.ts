@@ -1,0 +1,102 @@
+export function formatMoney(amount: string | number, currencyCode = "USD"): string {
+  const numeric = typeof amount === "number" ? amount : Number(amount);
+  const safeAmount = Number.isFinite(numeric) ? numeric : 0;
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: currencyCode || "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(safeAmount);
+  } catch {
+    return `${currencyCode || "USD"} ${safeAmount.toFixed(2)}`;
+  }
+}
+
+export function formatDate(
+  value: string | Date | null | undefined,
+  ianaTimezone = "UTC",
+): string {
+  if (!value) return "Not set";
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "Invalid date";
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone: ianaTimezone || "UTC",
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * Returns today's start-of-day UTC Date matching the calendar date in the shop's timezone,
+ * used for consistent date-only comparisons (upcoming events, overdue tasks).
+ */
+export function getShopTodayStartUtc(ianaTimezone = "UTC", now = new Date()): Date {
+  let ymd: string;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: ianaTimezone || "UTC",
+    }).formatToParts(now);
+    const year = parts.find((p) => p.type === "year")?.value ?? "1970";
+    const month = parts.find((p) => p.type === "month")?.value ?? "01";
+    const day = parts.find((p) => p.type === "day")?.value ?? "01";
+    ymd = `${year}-${month}-${day}`;
+  } catch {
+    ymd = now.toISOString().slice(0, 10);
+  }
+  return new Date(`${ymd}T00:00:00.000Z`);
+}
+
+export const BOOKING_STATUS_LABELS: Record<string, string> = {
+  PENDING: "Pending",
+  CONFIRMED: "Confirmed",
+  CANCELLED: "Cancelled",
+};
+
+export const EVENT_STATUS_LABELS: Record<string, string> = {
+  NEW: "New",
+  CONFIRMED: "Confirmed",
+  IN_PROGRESS: "In Progress",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
+
+export const VENDOR_CATEGORY_LABELS: Record<string, string> = {
+  PHOTOGRAPHER: "Photographer",
+  DECORATOR: "Decorator",
+  CATERER: "Caterer",
+  DJ: "DJ",
+  FLORIST: "Florist",
+  MAKEUP_ARTIST: "Makeup Artist",
+  TRANSPORTATION: "Transportation",
+  OTHER: "Other",
+};
+
+export const TASK_PRIORITY_LABELS: Record<string, string> = {
+  LOW: "Low",
+  MEDIUM: "Medium",
+  HIGH: "High",
+};
+
+export const TASK_STATUS_LABELS: Record<string, string> = {
+  TODO: "To Do",
+  IN_PROGRESS: "In Progress",
+  COMPLETED: "Completed",
+};
+
+export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
+  DECORATION: "Decoration",
+  CATERING: "Catering",
+  PHOTOGRAPHY: "Photography",
+  TRANSPORTATION: "Transportation",
+  VENUE: "Venue",
+  OTHER: "Other",
+};
