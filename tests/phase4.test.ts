@@ -12,7 +12,6 @@ import {
 } from "../app/lib/validation.server";
 import {
   convertBookingToEvent,
-  createDevTestBooking,
   transitionBookingStatus,
 } from "../app/models/booking.server";
 import {
@@ -223,9 +222,6 @@ describe("Phase 4 Finance, Validation, Transitions & Shop Isolation", () => {
       ok: false,
       code: "INVALID_TRANSITION",
     });
-
-    // Dev test booking helper must reject outside NODE_ENV === "development" (Vitest runs as "test")
-    await expect(createDevTestBooking(shop.id, "INR", prisma)).rejects.toBeInstanceOf(Response);
   });
 
   it("strictly isolates all CRUD operations across shops", async () => {

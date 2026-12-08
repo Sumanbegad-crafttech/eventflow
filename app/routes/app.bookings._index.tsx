@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { redirect, useFetcher, useLoaderData, useNavigate } from "react-router";
+import { useFetcher, useLoaderData, useNavigate } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { BookingStatus, Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
-import { createDevTestBooking } from "../models/booking.server";
 import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
 import { ListFiltersBar } from "../components/ListFiltersBar";
@@ -79,7 +78,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return {
     shop,
-    isDevMode: process.env.NODE_ENV === "development",
     filters: { q, status: statusParam, eventType, from, to, page },
     totalCount,
     hasNextPage: page * PAGE_SIZE < totalCount,
@@ -129,20 +127,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   }
 
-  if (intent === "createDevTestBooking") {
-    if (process.env.NODE_ENV !== "development") {
-      throw new Response("Forbidden", { status: 403 });
-    }
-    if (!shop.currencyCode) {
-      return Response.json(
-        { ok: false, formError: "Store currency not synced yet. Reload first." } satisfies ActionResponse,
-        { status: 400 },
-      );
-    }
-    const booking = await createDevTestBooking(shop.id, shop.currencyCode);
-    return redirect(`/app/bookings/${booking.id}`);
-  }
-
   return Response.json(
     { ok: false, formError: "Unsupported action." } satisfies ActionResponse,
     { status: 400 },
@@ -150,7 +134,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function BookingsListPage() {
-  const { shop, isDevMode, filters, totalCount, hasNextPage, hasPreviousPage, bookings } =
+  const { shop, filters, totalCount, hasNextPage, hasPreviousPage, bookings } =
     useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const fetcher = useFetcher<ActionResponse>();
@@ -205,20 +189,6 @@ export default function BookingsListPage() {
       >
         Sync Shopify orders
       </s-button>
-      {isDevMode ? (
-        <s-button
-          slot="secondary-actions"
-          variant="secondary"
-          onClick={() => {
-            const fd = new FormData();
-            fd.set("intent", "createDevTestBooking");
-            fetcher.submit(fd, { method: "post" });
-          }}
-          {...(isSubmitting ? { loading: true } : {})}
-        >
-          Create Dev Test Booking
-        </s-button>
-      ) : null}
 
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />

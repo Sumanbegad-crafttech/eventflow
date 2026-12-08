@@ -611,12 +611,6 @@ const SYNC_ORDERS_QUERY = `#graphql
             currencyCode
           }
         }
-        customer {
-          id
-          displayName
-          email
-          phone
-        }
         lineItems(first: 50) {
           nodes {
             id
@@ -660,12 +654,6 @@ interface GraphqlOrderSyncResponse {
         email: string | null;
         phone: string | null;
         totalPriceSet: { shopMoney: { amount: string; currencyCode: string } };
-        customer: {
-          id: string;
-          displayName: string;
-          email: string | null;
-          phone: string | null;
-        } | null;
         lineItems: {
           nodes: Array<{
             id: string;
@@ -725,10 +713,10 @@ export async function syncRecentShopifyOrders(params: {
         totalPrice: new Decimal(node.totalPriceSet.shopMoney.amount || "0").toFixed(2),
         currencyCode: node.totalPriceSet.shopMoney.currencyCode,
         customer: {
-          shopifyCustomerId: node.customer?.id ?? null,
-          fullName: node.customer?.displayName?.trim() || "Customer",
-          email: (node.customer?.email || node.email || "").trim().toLowerCase() || null,
-          phone: (node.customer?.phone || node.phone || "").trim() || null,
+          shopifyCustomerId: null,
+          fullName: "Customer",
+          email: (node.email || "").trim().toLowerCase() || null,
+          phone: (node.phone || "").trim() || null,
         },
         lineItems: node.lineItems.nodes.map((li) => ({
           shopifyLineItemId: li.id,

@@ -295,12 +295,6 @@ describe("Phase 5 Order Webhooks, Idempotency, Sync & Compliance", () => {
                   email: "kabir@example.com",
                   phone: "+91 98000 11111",
                   totalPriceSet: { shopMoney: { amount: "45000.00", currencyCode: "INR" } },
-                  customer: {
-                    id: "gid://shopify/Customer/4401",
-                    displayName: "Kabir Singh",
-                    email: "kabir@example.com",
-                    phone: "+91 98000 11111",
-                  },
                   lineItems: {
                     nodes: [
                       {
