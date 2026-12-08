@@ -239,6 +239,10 @@ export default function VendorsPage() {
   const isSubmitting = fetcher.state !== "idle";
   const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
 
+  const updateField = (field: keyof VendorFormState, value: string) => {
+    setFormState((s) => ({ ...s, [field]: value }));
+  };
+
   const openCreateForm = () => {
     setFormState(EMPTY_FORM);
     setShowForm(true);
@@ -307,47 +311,49 @@ export default function VendorsPage() {
               <s-text-field
                 label="Vendor Name"
                 value={formState.vendorName}
-                onInput={(e) =>
-                  setFormState((s) => ({ ...s, vendorName: e.currentTarget.value ?? "" }))
-                }
+                onInput={(e) => {
+                  const value = e.currentTarget?.value ?? "";
+                  updateField("vendorName", value);
+                }}
                 error={fieldErrors?.vendorName}
                 required
               />
               <s-text-field
                 label="Business Name"
                 value={formState.businessName}
-                onInput={(e) =>
-                  setFormState((s) => ({ ...s, businessName: e.currentTarget.value ?? "" }))
-                }
+                onInput={(e) => {
+                  const value = e.currentTarget?.value ?? "";
+                  updateField("businessName", value);
+                }}
                 error={fieldErrors?.businessName}
                 required
               />
               <s-text-field
                 label="Contact Number"
                 value={formState.contactNumber}
-                onInput={(e) =>
-                  setFormState((s) => ({ ...s, contactNumber: e.currentTarget.value ?? "" }))
-                }
+                onInput={(e) => {
+                  const value = e.currentTarget?.value ?? "";
+                  updateField("contactNumber", value);
+                }}
                 error={fieldErrors?.contactNumber}
                 required
               />
               <s-email-field
                 label="Email"
                 value={formState.email}
-                onInput={(e) =>
-                  setFormState((s) => ({ ...s, email: e.currentTarget.value ?? "" }))
-                }
+                onInput={(e) => {
+                  const value = e.currentTarget?.value ?? "";
+                  updateField("email", value);
+                }}
                 error={fieldErrors?.email}
               />
               <s-select
                 label="Service Category"
                 value={formState.serviceCategory}
-                onChange={(e) =>
-                  setFormState((s) => ({
-                    ...s,
-                    serviceCategory: e.currentTarget.value ?? "OTHER",
-                  }))
-                }
+                onChange={(e) => {
+                  const value = e.currentTarget?.value ?? "OTHER";
+                  updateField("serviceCategory", value);
+                }}
                 error={fieldErrors?.serviceCategory}
               >
                 {Object.entries(VENDOR_CATEGORY_LABELS).map(([val, label]) => (
@@ -360,9 +366,10 @@ export default function VendorsPage() {
                 label="Standard Charges"
                 currencyCode={(shop.currencyCode ?? "XXX") as never}
                 value={formState.charges}
-                onInput={(e) =>
-                  setFormState((s) => ({ ...s, charges: e.currentTarget.value ?? "" }))
-                }
+                onInput={(e) => {
+                  const value = e.currentTarget?.value ?? "";
+                  updateField("charges", value);
+                }}
                 error={fieldErrors?.charges}
                 required
               />
@@ -371,9 +378,10 @@ export default function VendorsPage() {
               label="Notes"
               value={formState.notes}
               rows={2}
-              onInput={(e) =>
-                setFormState((s) => ({ ...s, notes: e.currentTarget.value ?? "" }))
-              }
+              onInput={(e) => {
+                const value = e.currentTarget?.value ?? "";
+                updateField("notes", value);
+              }}
               error={fieldErrors?.notes}
             />
             <s-stack direction="inline" gap="base">
