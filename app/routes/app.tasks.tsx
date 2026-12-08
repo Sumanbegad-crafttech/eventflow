@@ -342,6 +342,7 @@ export default function TasksPage() {
             <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
               <s-text-field
                 label="Task Title"
+                autocomplete="off"
                 value={title}
                 onInput={(e) => setTitle(e.currentTarget.value ?? "")}
                 error={fieldErrors?.title}
@@ -391,6 +392,7 @@ export default function TasksPage() {
             </s-grid>
             <s-text-area
               label="Description"
+              autocomplete="off"
               value={description}
               rows={2}
               onInput={(e) => setDescription(e.currentTarget.value ?? "")}

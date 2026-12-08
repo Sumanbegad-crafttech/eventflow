@@ -141,6 +141,7 @@ export default function EditEventPage() {
         <s-stack direction="block" gap="base">
           <s-text-field
             label="Event Name"
+            autocomplete="off"
             value={name}
             onInput={(e) => setName(e.currentTarget.value ?? "")}
             error={fieldErrors?.name}
@@ -148,6 +149,7 @@ export default function EditEventPage() {
           />
           <s-text-field
             label="Event Type"
+            autocomplete="off"
             value={eventType}
             onInput={(e) => setEventType(e.currentTarget.value ?? "")}
             error={fieldErrors?.eventType}
@@ -162,6 +164,7 @@ export default function EditEventPage() {
           />
           <s-text-field
             label="Event Location"
+            autocomplete="off"
             value={eventLocation}
             onInput={(e) => setEventLocation(e.currentTarget.value ?? "")}
             error={fieldErrors?.eventLocation}
@@ -169,6 +172,7 @@ export default function EditEventPage() {
           />
           <s-number-field
             label="Guest Count"
+            autocomplete="off"
             value={guestCount}
             min={1}
             onInput={(e) => setGuestCount(e.currentTarget.value ?? "")}
@@ -177,12 +181,14 @@ export default function EditEventPage() {
           />
           <s-text-field
             label="Selected Package"
+            autocomplete="off"
             value={packageTitle}
             onInput={(e) => setPackageTitle(e.currentTarget.value ?? "")}
             error={fieldErrors?.packageTitle}
           />
           <s-money-field
             label="Selling Amount"
+            autocomplete="off"
             currencyCode={event.currencyCode as never}
             value={sellingAmount}
             onInput={(e) => setSellingAmount(e.currentTarget.value ?? "")}
@@ -191,6 +197,7 @@ export default function EditEventPage() {
           />
           <s-money-field
             label="Estimated Budget"
+            autocomplete="off"
             currencyCode={event.currencyCode as never}
             value={estimatedBudget}
             onInput={(e) => setEstimatedBudget(e.currentTarget.value ?? "")}
@@ -211,6 +218,7 @@ export default function EditEventPage() {
           </s-select>
           <s-text-area
             label="Notes"
+            autocomplete="off"
             value={notes}
             onInput={(e) => setNotes(e.currentTarget.value ?? "")}
             error={fieldErrors?.notes}

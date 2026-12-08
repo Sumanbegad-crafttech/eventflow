@@ -109,6 +109,7 @@ export default function NewEventPage() {
         <s-stack direction="block" gap="base">
           <s-text-field
             label="Event Name"
+            autocomplete="off"
             value={name}
             onInput={(e) => setName(e.currentTarget.value ?? "")}
             error={fieldErrors?.name}
@@ -132,6 +133,7 @@ export default function NewEventPage() {
             <s-stack direction="block" gap="base">
               <s-text-field
                 label="New Customer Full Name"
+                autocomplete="name"
                 value={customerName}
                 onInput={(e) => setCustomerName(e.currentTarget.value ?? "")}
                 error={fieldErrors?.customerName}
@@ -140,6 +142,7 @@ export default function NewEventPage() {
               />
               <s-email-field
                 label="New Customer Email"
+                autocomplete="email"
                 value={customerEmail}
                 onInput={(e) => setCustomerEmail(e.currentTarget.value ?? "")}
                 error={fieldErrors?.customerEmail}
@@ -147,6 +150,7 @@ export default function NewEventPage() {
               />
               <s-text-field
                 label="New Customer Phone"
+                autocomplete="off"
                 value={customerPhone}
                 onInput={(e) => setCustomerPhone(e.currentTarget.value ?? "")}
                 error={fieldErrors?.customerPhone}
@@ -156,6 +160,7 @@ export default function NewEventPage() {
           ) : null}
           <s-text-field
             label="Event Type"
+            autocomplete="off"
             value={eventType}
             onInput={(e) => setEventType(e.currentTarget.value ?? "")}
             error={fieldErrors?.eventType}
@@ -171,6 +176,7 @@ export default function NewEventPage() {
           />
           <s-text-field
             label="Event Location"
+            autocomplete="off"
             value={eventLocation}
             onInput={(e) => setEventLocation(e.currentTarget.value ?? "")}
             error={fieldErrors?.eventLocation}
@@ -179,6 +185,7 @@ export default function NewEventPage() {
           />
           <s-number-field
             label="Guest Count"
+            autocomplete="off"
             min={1}
             value={guestCount}
             onInput={(e) => setGuestCount(e.currentTarget.value ?? "")}
@@ -187,6 +194,7 @@ export default function NewEventPage() {
           />
           <s-text-field
             label="Selected Package"
+            autocomplete="off"
             value={packageTitle}
             onInput={(e) => setPackageTitle(e.currentTarget.value ?? "")}
             error={fieldErrors?.packageTitle}
@@ -194,6 +202,7 @@ export default function NewEventPage() {
           />
           <s-money-field
             label="Selling Amount"
+            autocomplete="off"
             currencyCode={(shop.currencyCode ?? "XXX") as never}
             value={sellingAmount}
             onInput={(e) => setSellingAmount(e.currentTarget.value ?? "")}
@@ -202,6 +211,7 @@ export default function NewEventPage() {
           />
           <s-money-field
             label="Estimated Budget"
+            autocomplete="off"
             currencyCode={(shop.currencyCode ?? "XXX") as never}
             value={estimatedBudget}
             onInput={(e) => setEstimatedBudget(e.currentTarget.value ?? "")}
@@ -222,6 +232,7 @@ export default function NewEventPage() {
           </s-select>
           <s-text-area
             label="Notes"
+            autocomplete="off"
             value={notes}
             onInput={(e) => setNotes(e.currentTarget.value ?? "")}
             error={fieldErrors?.notes}

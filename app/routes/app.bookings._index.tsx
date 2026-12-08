@@ -191,6 +191,7 @@ export default function BookingsListPage() {
             </s-select>
             <s-text-field
               label="Event Type"
+              autocomplete="off"
               placeholder="e.g. Wedding"
               value={typeFilter}
               onInput={(e) => setTypeFilter(e.currentTarget.value ?? "")}

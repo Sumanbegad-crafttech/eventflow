@@ -310,6 +310,7 @@ export default function VendorsPage() {
             <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
               <s-text-field
                 label="Vendor Name"
+                autocomplete="name"
                 value={formState.vendorName}
                 onInput={(e) => {
                   const value = e.currentTarget?.value ?? "";
@@ -320,6 +321,7 @@ export default function VendorsPage() {
               />
               <s-text-field
                 label="Business Name"
+                autocomplete="off"
                 value={formState.businessName}
                 onInput={(e) => {
                   const value = e.currentTarget?.value ?? "";
@@ -330,6 +332,7 @@ export default function VendorsPage() {
               />
               <s-text-field
                 label="Contact Number"
+                autocomplete="off"
                 value={formState.contactNumber}
                 onInput={(e) => {
                   const value = e.currentTarget?.value ?? "";
@@ -340,6 +343,7 @@ export default function VendorsPage() {
               />
               <s-email-field
                 label="Email"
+                autocomplete="email"
                 value={formState.email}
                 onInput={(e) => {
                   const value = e.currentTarget?.value ?? "";
@@ -364,6 +368,7 @@ export default function VendorsPage() {
               </s-select>
               <s-money-field
                 label="Standard Charges"
+                autocomplete="off"
                 currencyCode={(shop.currencyCode ?? "XXX") as never}
                 value={formState.charges}
                 onInput={(e) => {
@@ -376,6 +381,7 @@ export default function VendorsPage() {
             </s-grid>
             <s-text-area
               label="Notes"
+              autocomplete="off"
               value={formState.notes}
               rows={2}
               onInput={(e) => {

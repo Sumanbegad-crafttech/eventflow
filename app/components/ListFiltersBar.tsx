@@ -36,6 +36,7 @@ export function ListFiltersBar({
         <s-search-field
           label={searchLabel}
           placeholder={searchPlaceholder}
+          autocomplete="off"
           value={query}
           onInput={(e) => setQuery(e.currentTarget.value ?? "")}
         />

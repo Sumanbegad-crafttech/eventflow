@@ -292,6 +292,7 @@ export default function ExpensesPage() {
             <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
               <s-text-field
                 label="Expense Title"
+                autocomplete="off"
                 value={title}
                 onInput={(e) => setTitle(e.currentTarget.value ?? "")}
                 error={fieldErrors?.title}
@@ -322,6 +323,7 @@ export default function ExpensesPage() {
               </s-select>
               <s-money-field
                 label="Amount"
+                autocomplete="off"
                 currencyCode={(shop.currencyCode ?? "XXX") as never}
                 value={amount}
                 onInput={(e) => setAmount(e.currentTarget.value ?? "")}
@@ -338,6 +340,7 @@ export default function ExpensesPage() {
             </s-grid>
             <s-text-area
               label="Description"
+              autocomplete="off"
               value={description}
               rows={2}
               onInput={(e) => setDescription(e.currentTarget.value ?? "")}

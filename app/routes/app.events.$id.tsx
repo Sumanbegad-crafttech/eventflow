@@ -596,6 +596,7 @@ export default function EventDetailPage() {
                 ) : null}
                 <s-money-field
                   label="Agreed Charge"
+                  autocomplete="off"
                   currencyCode={event.currencyCode as never}
                   value={agreedCharge}
                   onInput={(e) => setAgreedCharge(e.currentTarget.value ?? "")}
@@ -603,6 +604,7 @@ export default function EventDetailPage() {
                 />
                 <s-text-field
                   label="Notes"
+                  autocomplete="off"
                   value={vendorNotes}
                   onInput={(e) => setVendorNotes(e.currentTarget.value ?? "")}
                   error={fieldErrors?.notes}
@@ -745,6 +747,7 @@ export default function EventDetailPage() {
                 <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                   <s-text-field
                     label="Task Title"
+                    autocomplete="off"
                     value={taskTitle}
                     onInput={(e) => setTaskTitle(e.currentTarget.value ?? "")}
                     error={fieldErrors?.title}
@@ -782,6 +785,7 @@ export default function EventDetailPage() {
                 </s-grid>
                 <s-text-area
                   label="Description"
+                  autocomplete="off"
                   value={taskDescription}
                   rows={2}
                   onInput={(e) => setTaskDescription(e.currentTarget.value ?? "")}
@@ -923,6 +927,7 @@ export default function EventDetailPage() {
                 <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                   <s-text-field
                     label="Expense Title"
+                    autocomplete="off"
                     value={expenseTitle}
                     onInput={(e) => setExpenseTitle(e.currentTarget.value ?? "")}
                     error={fieldErrors?.title}
@@ -941,6 +946,7 @@ export default function EventDetailPage() {
                   </s-select>
                   <s-money-field
                     label="Amount"
+                    autocomplete="off"
                     currencyCode={event.currencyCode as never}
                     value={expenseAmount}
                     onInput={(e) => setExpenseAmount(e.currentTarget.value ?? "")}
@@ -957,6 +963,7 @@ export default function EventDetailPage() {
                 </s-grid>
                 <s-text-area
                   label="Description"
+                  autocomplete="off"
                   value={expenseDescription}
                   rows={2}
                   onInput={(e) => setExpenseDescription(e.currentTarget.value ?? "")}

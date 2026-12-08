@@ -155,6 +155,7 @@ export default function EventsListPage() {
             </s-select>
             <s-text-field
               label="Event Type"
+              autocomplete="off"
               placeholder="e.g. Corporate"
               value={typeFilter}
               onInput={(e) => setTypeFilter(e.currentTarget.value ?? "")}
