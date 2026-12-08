@@ -1,0 +1,7 @@
+{
+  "booking_form": {
+    "name": "EventFlow Booking Form",
+    "default_heading": "Book This Event Package",
+    "default_button": "Book this package"
+  }
+}

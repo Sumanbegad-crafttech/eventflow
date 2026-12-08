@@ -1,0 +1,213 @@
+{{ 'eventflow-booking.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'eventflow-booking.js' | asset_url }}" defer></script>
+
+{% if product %}
+  {% assign ef_variant = product.selected_or_first_available_variant %}
+  {% assign ef_types = block.settings.event_types | default: 'Wedding, Birthday, Anniversary, Corporate, Other' | split: ',' %}
+
+  <div
+    class="ef-booking-card"
+    data-eventflow-booking
+    data-initial-variant-id="{{ ef_variant.id }}"
+    data-require-phone="{{ block.settings.require_phone }}"
+    data-redirect-target="{{ block.settings.post_add_redirect | default: 'cart' }}"
+  >
+    {% if block.settings.heading != blank %}
+      <h2 class="ef-booking-heading">{{ block.settings.heading | escape }}</h2>
+    {% endif %}
+
+    <p class="ef-booking-package">
+      Selected package: <strong>{{ product.title | escape }}</strong>
+    </p>
+
+    <div class="ef-form-banner" data-ef-banner hidden role="alert"></div>
+
+    <form class="ef-booking-form" novalidate>
+      <div class="ef-grid">
+        <div class="ef-field">
+          <label class="ef-label" for="ef-name-{{ block.id }}">
+            Full Name <span aria-hidden="true">*</span>
+          </label>
+          <input
+            class="ef-input"
+            id="ef-name-{{ block.id }}"
+            name="full_name"
+            type="text"
+            autocomplete="name"
+            maxlength="120"
+            required
+          >
+          <p class="ef-error" data-ef-error="full_name" hidden></p>
+        </div>
+
+        <div class="ef-field">
+          <label class="ef-label" for="ef-email-{{ block.id }}">
+            Email <span aria-hidden="true">*</span>
+          </label>
+          <input
+            class="ef-input"
+            id="ef-email-{{ block.id }}"
+            name="email"
+            type="email"
+            autocomplete="email"
+            maxlength="160"
+            required
+          >
+          <p class="ef-error" data-ef-error="email" hidden></p>
+        </div>
+
+        <div class="ef-field">
+          <label class="ef-label" for="ef-phone-{{ block.id }}">
+            Phone Number{% if block.settings.require_phone %} <span aria-hidden="true">*</span>{% endif %}
+          </label>
+          <input
+            class="ef-input"
+            id="ef-phone-{{ block.id }}"
+            name="phone"
+            type="tel"
+            autocomplete="tel"
+            maxlength="40"
+            {% if block.settings.require_phone %}required{% endif %}
+          >
+          <p class="ef-error" data-ef-error="phone" hidden></p>
+        </div>
+
+        <div class="ef-field">
+          <label class="ef-label" for="ef-type-{{ block.id }}">
+            Event Type <span aria-hidden="true">*</span>
+          </label>
+          <select class="ef-input" id="ef-type-{{ block.id }}" name="event_type" required>
+            <option value="">Select event type</option>
+            {% for raw_type in ef_types %}
+              {% assign clean_type = raw_type | strip %}
+              {% if clean_type != blank %}
+                <option value="{{ clean_type | escape }}">{{ clean_type | escape }}</option>
+              {% endif %}
+            {% endfor %}
+          </select>
+          <p class="ef-error" data-ef-error="event_type" hidden></p>
+        </div>
+
+        <div class="ef-field">
+          <label class="ef-label" for="ef-date-{{ block.id }}">
+            Event Date <span aria-hidden="true">*</span>
+          </label>
+          <input
+            class="ef-input"
+            id="ef-date-{{ block.id }}"
+            name="event_date"
+            type="date"
+            min="{{ 'now' | date: '%Y-%m-%d' }}"
+            required
+          >
+          <p class="ef-error" data-ef-error="event_date" hidden></p>
+        </div>
+
+        <div class="ef-field">
+          <label class="ef-label" for="ef-guests-{{ block.id }}">
+            Number of Guests <span aria-hidden="true">*</span>
+          </label>
+          <input
+            class="ef-input"
+            id="ef-guests-{{ block.id }}"
+            name="guests"
+            type="number"
+            min="1"
+            max="100000"
+            step="1"
+            value="50"
+            autocomplete="off"
+            required
+          >
+          <p class="ef-error" data-ef-error="guests" hidden></p>
+        </div>
+      </div>
+
+      <div class="ef-field ef-field-full">
+        <label class="ef-label" for="ef-location-{{ block.id }}">
+          Event Location <span aria-hidden="true">*</span>
+        </label>
+        <input
+          class="ef-input"
+          id="ef-location-{{ block.id }}"
+          name="event_location"
+          type="text"
+          autocomplete="off"
+          maxlength="200"
+          placeholder="Venue name, street, or city"
+          required
+        >
+        <p class="ef-error" data-ef-error="event_location" hidden></p>
+      </div>
+
+      <div class="ef-field ef-field-full">
+        <label class="ef-label" for="ef-req-{{ block.id }}">
+          Additional Requirements
+        </label>
+        <textarea
+          class="ef-input ef-textarea"
+          id="ef-req-{{ block.id }}"
+          name="additional_requirements"
+          rows="3"
+          autocomplete="off"
+          maxlength="2000"
+          placeholder="Decoration preferences, timing, dietary notes, or special requests..."
+        ></textarea>
+        <p class="ef-error" data-ef-error="additional_requirements" hidden></p>
+      </div>
+
+      <button type="submit" class="ef-submit-btn" data-ef-submit>
+        {{ block.settings.button_label | default: 'Book this package' | escape }}
+      </button>
+    </form>
+  </div>
+{% else %}
+  <div class="ef-booking-card">
+    <p class="ef-booking-package">
+      EventFlow Booking Form: add this block to a product template to collect event booking details before checkout.
+    </p>
+  </div>
+{% endif %}
+
+{% schema %}
+{
+  "name": "EventFlow Booking Form",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Book This Event Package"
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Submit button label",
+      "default": "Book this package"
+    },
+    {
+      "type": "text",
+      "id": "event_types",
+      "label": "Event types (comma-separated)",
+      "default": "Wedding, Birthday, Anniversary, Corporate, Other"
+    },
+    {
+      "type": "checkbox",
+      "id": "require_phone",
+      "label": "Require phone number",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "post_add_redirect",
+      "label": "After adding package to cart",
+      "default": "cart",
+      "options": [
+        { "value": "cart", "label": "Go to Cart" },
+        { "value": "checkout", "label": "Go to Checkout" }
+      ]
+    }
+  ]
+}
+{% endschema %}

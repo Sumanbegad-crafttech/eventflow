@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { redirect, useFetcher, useLoaderData, useNavigate } from "react-router";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { BookingStatus, Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { createDevTestBooking } from "../models/booking.server";
+import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
 import { ListFiltersBar } from "../components/ListFiltersBar";
 import { BookingStatusBadge, ShopifyPaymentBadge } from "../components/StatusBadge";
@@ -16,6 +18,18 @@ import { FormErrorBanner } from "../components/FormErrorBanner";
 
 const PAGE_SIZE = 20;
 const VALID_STATUSES = new Set(["PENDING", "CONFIRMED", "CANCELLED"]);
+
+interface ActionResponse {
+  ok: boolean;
+  intent?: string;
+  toast?: string;
+  syncSummary?: {
+    scannedOrders: number;
+    createdBookings: number;
+    existingBookings: number;
+  };
+  formError?: string;
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -89,9 +103,31 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop } = await requireAuthenticatedShop(request);
+  const { shop, admin } = await requireAuthenticatedShop(request);
   const formData = await request.formData();
   const intent = String(formData.get("intent") ?? "");
+
+  if (intent === "syncOrders") {
+    try {
+      const summary = await syncRecentShopifyOrders({
+        shopDomain: shop.shopDomain,
+        admin,
+      });
+      return Response.json({
+        ok: true,
+        intent,
+        syncSummary: summary,
+        toast: `Synced ${summary.scannedOrders} orders: ${summary.createdBookings} new booking(s), ${summary.existingBookings} already existed.`,
+      } satisfies ActionResponse);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to sync orders from Shopify.";
+      return Response.json(
+        { ok: false, intent, formError: message } satisfies ActionResponse,
+        { status: 500 },
+      );
+    }
+  }
 
   if (intent === "createDevTestBooking") {
     if (process.env.NODE_ENV !== "development") {
@@ -99,7 +135,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     if (!shop.currencyCode) {
       return Response.json(
-        { ok: false, formError: "Store currency not synced yet. Reload first." },
+        { ok: false, formError: "Store currency not synced yet. Reload first." } satisfies ActionResponse,
         { status: 400 },
       );
     }
@@ -107,14 +143,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return redirect(`/app/bookings/${booking.id}`);
   }
 
-  return Response.json({ ok: false, formError: "Unsupported action." }, { status: 400 });
+  return Response.json(
+    { ok: false, formError: "Unsupported action." } satisfies ActionResponse,
+    { status: 400 },
+  );
 };
 
 export default function BookingsListPage() {
   const { shop, isDevMode, filters, totalCount, hasNextPage, hasPreviousPage, bookings } =
     useLoaderData<typeof loader>();
   const navigate = useNavigate();
-  const fetcher = useFetcher<{ ok?: boolean; formError?: string }>();
+  const fetcher = useFetcher<ActionResponse>();
+  const shopify = useAppBridge();
 
   const [statusFilter, setStatusFilter] = useState(filters.status);
   const [typeFilter, setTypeFilter] = useState(filters.eventType);
@@ -127,6 +167,14 @@ export default function BookingsListPage() {
     setFromFilter(filters.from);
     setToFilter(filters.to);
   }, [filters.status, filters.eventType, filters.from, filters.to]);
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok && fetcher.data.toast) {
+      shopify.toast.show(fetcher.data.toast);
+    }
+  }, [fetcher.state, fetcher.data, shopify]);
+
+  const isSubmitting = fetcher.state !== "idle";
 
   const goToPage = (targetPage: number) => {
     const params = new URLSearchParams();
@@ -145,6 +193,18 @@ export default function BookingsListPage() {
 
   return (
     <s-page heading="Bookings" inlineSize="large">
+      <s-button
+        slot="primary-action"
+        variant="primary"
+        onClick={() => {
+          const fd = new FormData();
+          fd.set("intent", "syncOrders");
+          fetcher.submit(fd, { method: "post" });
+        }}
+        {...(isSubmitting ? { loading: true } : {})}
+      >
+        Sync Shopify orders
+      </s-button>
       {isDevMode ? (
         <s-button
           slot="secondary-actions"
@@ -154,7 +214,7 @@ export default function BookingsListPage() {
             fd.set("intent", "createDevTestBooking");
             fetcher.submit(fd, { method: "post" });
           }}
-          {...(fetcher.state !== "idle" ? { loading: true } : {})}
+          {...(isSubmitting ? { loading: true } : {})}
         >
           Create Dev Test Booking
         </s-button>
@@ -162,6 +222,14 @@ export default function BookingsListPage() {
 
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
+      ) : null}
+
+      {fetcher.data?.ok && fetcher.data.syncSummary ? (
+        <s-banner tone="success" heading="Shopify order sync complete">
+          Scanned {fetcher.data.syncSummary.scannedOrders} recent order(s): created{" "}
+          {fetcher.data.syncSummary.createdBookings} new booking(s), skipped{" "}
+          {fetcher.data.syncSummary.existingBookings} already synced booking(s).
+        </s-banner>
       ) : null}
 
       <s-section>

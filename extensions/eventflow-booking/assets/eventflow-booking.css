@@ -1,0 +1,118 @@
+.ef-booking-card {
+  font-family: inherit;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 8px;
+  padding: 20px;
+  margin: 16px 0;
+  background: #ffffff;
+  color: inherit;
+  box-sizing: border-box;
+}
+
+.ef-booking-card *,
+.ef-booking-card *::before,
+.ef-booking-card *::after {
+  box-sizing: border-box;
+}
+
+.ef-booking-heading {
+  margin: 0 0 8px 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.ef-booking-package {
+  margin: 0 0 16px 0;
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+
+.ef-form-banner {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 6px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.92rem;
+}
+
+.ef-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .ef-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ef-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ef-field-full {
+  margin-top: 14px;
+}
+
+.ef-label {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.ef-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 6px;
+  background: #ffffff;
+  color: #111827;
+}
+
+.ef-input:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.ef-textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.ef-error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #b91c1c;
+}
+
+.ef-submit-btn {
+  margin-top: 18px;
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 18px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  background: #111827;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.ef-submit-btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.ef-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
