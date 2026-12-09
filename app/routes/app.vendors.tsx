@@ -65,6 +65,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return {
     shop,
+    pageSize: PAGE_SIZE,
     filters: { q, category: categoryParam, page },
     totalCount,
     hasNextPage: page * PAGE_SIZE < totalCount,
@@ -207,7 +208,7 @@ const EMPTY_FORM: VendorFormState = {
 };
 
 export default function VendorsPage() {
-  const { shop, filters, totalCount, hasNextPage, hasPreviousPage, vendors } =
+  const { shop, pageSize, filters, totalCount, hasNextPage, hasPreviousPage, vendors } =
     useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const fetcher = useFetcher<ActionResponse>();
@@ -459,6 +460,7 @@ export default function VendorsPage() {
               onPreviousPage={() => goToPage(filters.page - 1)}
             >
               <s-table-header-row>
+                <s-table-header>#</s-table-header>
                 <s-table-header>Vendor Name</s-table-header>
                 <s-table-header>Business Name</s-table-header>
                 <s-table-header>Category</s-table-header>
@@ -468,8 +470,9 @@ export default function VendorsPage() {
                 <s-table-header>Actions</s-table-header>
               </s-table-header-row>
               <s-table-body>
-                {vendors.map((v) => (
+                {vendors.map((v, idx) => (
                   <s-table-row key={v.id}>
+                    <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
                     <s-table-cell>{v.vendorName}</s-table-cell>
                     <s-table-cell>{v.businessName}</s-table-cell>
                     <s-table-cell>

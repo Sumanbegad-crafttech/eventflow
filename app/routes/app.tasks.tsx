@@ -3,9 +3,10 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "re
 import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
-import type { Prisma, TaskPriority, TaskStatus } from "@prisma/client";
+import type { TaskStatus } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildTasksWhere } from "../models/list-queries.server";
 import { createTask, deleteTask, updateTask, updateTaskStatus } from "../models/task.server";
 import { parseFormWithSchema, taskFormSchema, taskStatusEnum } from "../lib/validation.server";
 import {
@@ -24,9 +25,6 @@ import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
 
-const VALID_STATUSES = new Set(Object.keys(TASK_STATUS_LABELS));
-const VALID_PRIORITIES = new Set(Object.keys(TASK_PRIORITY_LABELS));
-
 interface ActionResponse {
   ok: boolean;
   intent?: string;
@@ -43,23 +41,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const priorityParam = url.searchParams.get("priority")?.trim() ?? "";
   const eventIdParam = url.searchParams.get("eventId")?.trim() ?? "";
 
-  const where: Prisma.TaskWhereInput = { shopId: shop.id };
-  if (VALID_STATUSES.has(statusParam)) {
-    where.status = statusParam as TaskStatus;
-  }
-  if (VALID_PRIORITIES.has(priorityParam)) {
-    where.priority = priorityParam as TaskPriority;
-  }
-  if (eventIdParam) {
-    where.eventId = eventIdParam;
-  }
-  if (q) {
-    where.OR = [
-      { title: { contains: q, mode: "insensitive" } },
-      { description: { contains: q, mode: "insensitive" } },
-      { event: { name: { contains: q, mode: "insensitive" } } },
-    ];
-  }
+  const where = buildTasksWhere({
+    shopId: shop.id,
+    q,
+    status: statusParam,
+    priority: priorityParam,
+    eventId: eventIdParam,
+  });
 
   const todayStart = getShopTodayStartUtc(shop.ianaTimezone);
 
@@ -258,6 +246,7 @@ export default function TasksPage() {
   const renderTaskRows = (rows: typeof tasks, modalId: string) => (
     <s-table variant="auto">
       <s-table-header-row>
+        <s-table-header>#</s-table-header>
         <s-table-header>Task</s-table-header>
         <s-table-header>Related Event</s-table-header>
         <s-table-header>Due Date</s-table-header>
@@ -266,8 +255,9 @@ export default function TasksPage() {
         <s-table-header>Actions</s-table-header>
       </s-table-header-row>
       <s-table-body>
-        {rows.map((t) => (
+        {rows.map((t, idx) => (
           <s-table-row key={t.id}>
+            <s-table-cell>{idx + 1}</s-table-cell>
             <s-table-cell>{t.title}</s-table-cell>
             <s-table-cell>
               <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
@@ -465,6 +455,7 @@ export default function TasksPage() {
               onChange={(e) => setStatusFilter(e.currentTarget.value ?? "")}
             >
               <s-option value="">All statuses</s-option>
+              <s-option value="OPEN">Pending (To Do &amp; In Progress)</s-option>
               {Object.entries(TASK_STATUS_LABELS).map(([val, label]) => (
                 <s-option key={val} value={val}>
                   {label}

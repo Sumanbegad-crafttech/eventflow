@@ -55,22 +55,40 @@ export default function DashboardPage() {
 
       <s-section heading="Business Overview">
         <s-grid gridTemplateColumns="repeat(auto-fit, minmax(190px, 1fr))" gap="base">
-          <SummaryCard label="Total Bookings" value={stats.totalBookings} />
-          <SummaryCard label="Pending Bookings" value={stats.pendingBookings} />
-          <SummaryCard label="Total Events" value={stats.totalEvents} />
-          <SummaryCard label="Upcoming Events" value={stats.upcomingEventsCount} />
-          <SummaryCard label="Completed Events" value={stats.completedEventsCount} />
-          <SummaryCard label="Pending Tasks" value={stats.pendingTasksCount} />
-          <SummaryCard label="Total Vendors" value={stats.totalVendors} />
+          <SummaryCard label="Total Bookings" value={stats.totalBookings} href="/app/bookings" />
+          <SummaryCard
+            label="Pending Bookings"
+            value={stats.pendingBookings}
+            href="/app/bookings?status=PENDING"
+          />
+          <SummaryCard label="Total Events" value={stats.totalEvents} href="/app/events" />
+          <SummaryCard
+            label="Upcoming Events"
+            value={stats.upcomingEventsCount}
+            href="/app/events?upcoming=1"
+          />
+          <SummaryCard
+            label="Completed Events"
+            value={stats.completedEventsCount}
+            href="/app/events?status=COMPLETED"
+          />
+          <SummaryCard
+            label="Pending Tasks"
+            value={stats.pendingTasksCount}
+            href="/app/tasks?status=OPEN"
+          />
+          <SummaryCard label="Total Vendors" value={stats.totalVendors} href="/app/vendors" />
           <SummaryCard
             label="Total Expenses"
             value={formatMoney(stats.totalExpenses, shop.currencyCode)}
             subtitle="Recorded expenses"
+            href="/app/expenses"
           />
           <SummaryCard
             label="Estimated Profit"
             value={formatMoney(stats.estimatedProfit, shop.currencyCode)}
             subtitle="Selling − Estimated Budget (non-cancelled)"
+            href="/app/events"
           />
         </s-grid>
       </s-section>
@@ -86,6 +104,7 @@ export default function DashboardPage() {
         ) : (
           <s-table variant="auto">
             <s-table-header-row>
+              <s-table-header>#</s-table-header>
               <s-table-header>Customer</s-table-header>
               <s-table-header>Order</s-table-header>
               <s-table-header>Event Type</s-table-header>
@@ -94,8 +113,9 @@ export default function DashboardPage() {
               <s-table-header>Status</s-table-header>
             </s-table-header-row>
             <s-table-body>
-              {recentBookings.map((b) => (
+              {recentBookings.map((b, idx) => (
                 <s-table-row key={b.id}>
+                  <s-table-cell>{idx + 1}</s-table-cell>
                   <s-table-cell>
                     <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>
                   </s-table-cell>
@@ -133,6 +153,7 @@ export default function DashboardPage() {
           ) : (
             <s-table variant="auto">
               <s-table-header-row>
+                <s-table-header>#</s-table-header>
                 <s-table-header>Event</s-table-header>
                 <s-table-header>Customer</s-table-header>
                 <s-table-header>Type</s-table-header>
@@ -142,8 +163,9 @@ export default function DashboardPage() {
                 <s-table-header>Status</s-table-header>
               </s-table-header-row>
               <s-table-body>
-                {recentEvents.map((ev) => (
+                {recentEvents.map((ev, idx) => (
                   <s-table-row key={ev.id}>
+                    <s-table-cell>{idx + 1}</s-table-cell>
                     <s-table-cell>
                       <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
                     </s-table-cell>
@@ -173,7 +195,7 @@ export default function DashboardPage() {
             <s-text color="subdued">
               Non-cancelled, non-completed events dated today or later (sorted by date)
             </s-text>
-            <s-link href="/app/events">View all</s-link>
+            <s-link href="/app/events?upcoming=1">View all</s-link>
           </s-stack>
           {upcomingEvents.length === 0 ? (
             <EmptyStateCard
@@ -185,6 +207,7 @@ export default function DashboardPage() {
           ) : (
             <s-table variant="auto">
               <s-table-header-row>
+                <s-table-header>#</s-table-header>
                 <s-table-header>Event</s-table-header>
                 <s-table-header>Customer</s-table-header>
                 <s-table-header>Date</s-table-header>
@@ -192,8 +215,9 @@ export default function DashboardPage() {
                 <s-table-header>Status</s-table-header>
               </s-table-header-row>
               <s-table-body>
-                {upcomingEvents.map((ev) => (
+                {upcomingEvents.map((ev, idx) => (
                   <s-table-row key={ev.id}>
+                    <s-table-cell>{idx + 1}</s-table-cell>
                     <s-table-cell>
                       <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
                     </s-table-cell>
@@ -224,6 +248,7 @@ export default function DashboardPage() {
         ) : (
           <s-table variant="auto">
             <s-table-header-row>
+              <s-table-header>#</s-table-header>
               <s-table-header>Task</s-table-header>
               <s-table-header>Event</s-table-header>
               <s-table-header>Due Date</s-table-header>
@@ -231,8 +256,9 @@ export default function DashboardPage() {
               <s-table-header>Status</s-table-header>
             </s-table-header-row>
             <s-table-body>
-              {pendingTasks.map((t) => (
+              {pendingTasks.map((t, idx) => (
                 <s-table-row key={t.id}>
+                  <s-table-cell>{idx + 1}</s-table-cell>
                   <s-table-cell>
                     <s-link href="/app/tasks">{t.title}</s-link>
                   </s-table-cell>
@@ -269,6 +295,7 @@ export default function DashboardPage() {
         ) : (
           <s-table variant="auto">
             <s-table-header-row>
+              <s-table-header>#</s-table-header>
               <s-table-header>Expense</s-table-header>
               <s-table-header>Event</s-table-header>
               <s-table-header>Category</s-table-header>
@@ -276,8 +303,9 @@ export default function DashboardPage() {
               <s-table-header>Amount</s-table-header>
             </s-table-header-row>
             <s-table-body>
-              {recentExpenses.map((ex) => (
+              {recentExpenses.map((ex, idx) => (
                 <s-table-row key={ex.id}>
+                  <s-table-cell>{idx + 1}</s-table-cell>
                   <s-table-cell>
                     <s-link href="/app/expenses">{ex.title}</s-link>
                   </s-table-cell>

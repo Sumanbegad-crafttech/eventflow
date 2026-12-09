@@ -6,6 +6,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { BookingStatus, Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildBookingsOrderBy } from "../models/list-queries.server";
 import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
 import { ListFiltersBar } from "../components/ListFiltersBar";
@@ -39,7 +40,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const eventType = url.searchParams.get("eventType")?.trim() ?? "";
   const from = url.searchParams.get("from")?.trim() ?? "";
   const to = url.searchParams.get("to")?.trim() ?? "";
+  const sortParam = url.searchParams.get("sort")?.trim() ?? "";
   const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
+  const { orderBy, sort } = buildBookingsOrderBy(sortParam);
 
   const where: Prisma.BookingWhereInput = { shopId: shop.id };
   if (VALID_STATUSES.has(statusParam)) {
@@ -67,7 +70,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.booking.count({ where }),
     prisma.booking.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy,
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: {
@@ -79,7 +82,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return {
     shop,
-    filters: { q, status: statusParam, eventType, from, to, page },
+    pageSize: PAGE_SIZE,
+    filters: { q, status: statusParam, eventType, from, to, sort, page },
     totalCount,
     hasNextPage: page * PAGE_SIZE < totalCount,
     hasPreviousPage: page > 1,
@@ -135,7 +139,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function BookingsListPage() {
-  const { shop, filters, totalCount, hasNextPage, hasPreviousPage, bookings } =
+  const { shop, pageSize, filters, totalCount, hasNextPage, hasPreviousPage, bookings } =
     useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const fetcher = useFetcher<ActionResponse>();
@@ -145,13 +149,15 @@ export default function BookingsListPage() {
   const [typeFilter, setTypeFilter] = useState(filters.eventType);
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
+  const [sortFilter, setSortFilter] = useState<string>(filters.sort);
 
   useEffect(() => {
     setStatusFilter(filters.status);
     setTypeFilter(filters.eventType);
     setFromFilter(filters.from);
     setToFilter(filters.to);
-  }, [filters.status, filters.eventType, filters.from, filters.to]);
+    setSortFilter(filters.sort);
+  }, [filters.status, filters.eventType, filters.from, filters.to, filters.sort]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok && fetcher.data.toast) {
@@ -168,12 +174,18 @@ export default function BookingsListPage() {
     if (filters.eventType) params.set("eventType", filters.eventType);
     if (filters.from) params.set("from", filters.from);
     if (filters.to) params.set("to", filters.to);
+    if (filters.sort !== "asc") params.set("sort", filters.sort);
     params.set("page", String(targetPage));
     navigate(`/app/bookings?${params.toString()}`);
   };
 
   const hasActiveFilters = Boolean(
-    filters.q || filters.status || filters.eventType || filters.from || filters.to,
+    filters.q ||
+      filters.status ||
+      filters.eventType ||
+      filters.from ||
+      filters.to ||
+      filters.sort !== "asc",
   );
 
   return (
@@ -216,6 +228,7 @@ export default function BookingsListPage() {
             <input type="hidden" name="eventType" value={typeFilter} />
             <input type="hidden" name="from" value={fromFilter} />
             <input type="hidden" name="to" value={toFilter} />
+            <input type="hidden" name="sort" value={sortFilter} />
             <s-select
               label="Booking Status"
               value={statusFilter}
@@ -245,6 +258,14 @@ export default function BookingsListPage() {
               value={toFilter}
               onChange={(e) => setToFilter(e.currentTarget.value ?? "")}
             />
+            <s-select
+              label="Sort by Event Date"
+              value={sortFilter}
+              onChange={(e) => setSortFilter(e.currentTarget.value ?? "asc")}
+            >
+              <s-option value="asc">Event Date (Earliest first)</s-option>
+              <s-option value="desc">Event Date (Latest first)</s-option>
+            </s-select>
           </ListFiltersBar>
 
           <s-text color="subdued">Showing {bookings.length} of {totalCount} bookings</s-text>
@@ -268,6 +289,7 @@ export default function BookingsListPage() {
               onPreviousPage={() => goToPage(filters.page - 1)}
             >
               <s-table-header-row>
+                <s-table-header>#</s-table-header>
                 <s-table-header>Customer</s-table-header>
                 <s-table-header>Shopify Order</s-table-header>
                 <s-table-header>Event Type</s-table-header>
@@ -278,8 +300,9 @@ export default function BookingsListPage() {
                 <s-table-header>Payment Status</s-table-header>
               </s-table-header-row>
               <s-table-body>
-                {bookings.map((b) => (
+                {bookings.map((b, idx) => (
                   <s-table-row key={b.id}>
+                    <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
                     <s-table-cell>
                       <s-stack direction="block" gap="small-100">
                         <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>

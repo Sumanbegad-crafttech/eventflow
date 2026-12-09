@@ -6,6 +6,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { ExpenseCategory, Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildExpensesOrderBy } from "../models/list-queries.server";
 import { createExpense, deleteExpense, updateExpense } from "../models/expense.server";
 import { expenseFormSchema, parseFormWithSchema } from "../lib/validation.server";
 import { sumDecimals } from "../lib/finance.server";
@@ -37,6 +38,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const eventIdParam = url.searchParams.get("eventId")?.trim() ?? "";
   const from = url.searchParams.get("from")?.trim() ?? "";
   const to = url.searchParams.get("to")?.trim() ?? "";
+  const sortParam = url.searchParams.get("sort")?.trim() ?? "";
+  const { orderBy, sort } = buildExpensesOrderBy(sortParam);
 
   const where: Prisma.ExpenseWhereInput = { shopId: shop.id };
   if (VALID_CATEGORIES.has(categoryParam)) {
@@ -67,7 +70,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }),
     prisma.expense.findMany({
       where,
-      orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }],
+      orderBy,
       include: { event: { select: { id: true, name: true } } },
     }),
   ]);
@@ -97,7 +100,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shop,
     events,
-    filters: { q, category: categoryParam, eventId: eventIdParam, from, to },
+    filters: { q, category: categoryParam, eventId: eventIdParam, from, to, sort },
     filteredTotal,
     perEventTotals,
     expenses: expenses.map((ex) => ({
@@ -202,6 +205,7 @@ export default function ExpensesPage() {
   const [categoryFilter, setCategoryFilter] = useState(filters.category);
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
+  const [sortFilter, setSortFilter] = useState<string>(filters.sort);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -218,7 +222,8 @@ export default function ExpensesPage() {
     setCategoryFilter(filters.category);
     setFromFilter(filters.from);
     setToFilter(filters.to);
-  }, [filters.eventId, filters.category, filters.from, filters.to]);
+    setSortFilter(filters.sort);
+  }, [filters.eventId, filters.category, filters.from, filters.to, filters.sort]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) {
@@ -239,7 +244,12 @@ export default function ExpensesPage() {
   const isSubmitting = fetcher.state !== "idle";
   const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
   const hasActiveFilters = Boolean(
-    filters.q || filters.category || filters.eventId || filters.from || filters.to,
+    filters.q ||
+      filters.category ||
+      filters.eventId ||
+      filters.from ||
+      filters.to ||
+      filters.sort !== "desc",
   );
 
   const openCreateForm = () => {
@@ -403,6 +413,7 @@ export default function ExpensesPage() {
             <input type="hidden" name="category" value={categoryFilter} />
             <input type="hidden" name="from" value={fromFilter} />
             <input type="hidden" name="to" value={toFilter} />
+            <input type="hidden" name="sort" value={sortFilter} />
             <s-select
               label="Event"
               value={eventFilter}
@@ -437,6 +448,14 @@ export default function ExpensesPage() {
               value={toFilter}
               onChange={(e) => setToFilter(e.currentTarget.value ?? "")}
             />
+            <s-select
+              label="Sort by Date"
+              value={sortFilter}
+              onChange={(e) => setSortFilter(e.currentTarget.value ?? "desc")}
+            >
+              <s-option value="desc">Expense Date (Newest first)</s-option>
+              <s-option value="asc">Expense Date (Oldest first)</s-option>
+            </s-select>
           </ListFiltersBar>
 
           {expenses.length === 0 ? (
@@ -470,6 +489,7 @@ export default function ExpensesPage() {
           ) : (
             <s-table variant="auto">
               <s-table-header-row>
+                <s-table-header>#</s-table-header>
                 <s-table-header>Expense</s-table-header>
                 <s-table-header>Related Event</s-table-header>
                 <s-table-header>Category</s-table-header>
@@ -478,8 +498,9 @@ export default function ExpensesPage() {
                 <s-table-header>Actions</s-table-header>
               </s-table-header-row>
               <s-table-body>
-                {expenses.map((ex) => (
+                {expenses.map((ex, idx) => (
                   <s-table-row key={ex.id}>
+                    <s-table-cell>{idx + 1}</s-table-cell>
                     <s-table-cell>{ex.title}</s-table-cell>
                     <s-table-cell>
                       <s-link href={`/app/events/${ex.eventId}`}>{ex.eventName}</s-link>
