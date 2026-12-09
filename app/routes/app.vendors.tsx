@@ -10,6 +10,7 @@ import { createVendor, deleteVendor, updateVendor } from "../models/vendor.serve
 import { parseFormWithSchema, vendorFormSchema } from "../lib/validation.server";
 import { VENDOR_CATEGORY_LABELS } from "../lib/format";
 import { ListFiltersBar } from "../components/ListFiltersBar";
+import { PaginatedTable } from "../components/PaginatedTable";
 import { VendorCategoryBadge } from "../components/StatusBadge";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
@@ -451,9 +452,7 @@ export default function VendorsPage() {
               onAction={hasActiveFilters ? undefined : openCreateForm}
             />
           ) : (
-            <s-table
-              variant="auto"
-              paginate
+            <PaginatedTable
               hasNextPage={hasNextPage}
               hasPreviousPage={hasPreviousPage}
               onNextPage={() => goToPage(filters.page + 1)}
@@ -519,7 +518,7 @@ export default function VendorsPage() {
                   </s-table-row>
                 ))}
               </s-table-body>
-            </s-table>
+            </PaginatedTable>
           )}
         </s-stack>
       </s-section>

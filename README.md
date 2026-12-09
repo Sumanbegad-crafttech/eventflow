@@ -60,7 +60,7 @@ It helps Shopify merchants sell event packages on their storefront, capture cust
 
 - **API Scopes**: Configured in `shopify.app.toml` as `read_orders,read_products` (strict least privilege; no `read_customers`).
 - **Protected Customer Data (PCD)**: Enable Protected Customer Data access and required order/contact fields in Shopify Partner Dashboard under **App Setup → Protected customer data access** for `orders/create` and `orders/updated` webhooks in live stores.
-- **Theme App Extension**: In **Online Store → Themes → Customize**, add the **Event Booking Form** app block from `EventFlow` onto your event package product template, and optionally tag booking products with `eventflow-booking` as a fallback signal.
+- **Theme App Extension**: In **Online Store → Themes → Customize**, add the **Event Booking Form** app block from `EventFlow` onto your event package product template, and optionally tag booking products with `eventflow-package` as a fallback signal.
 
 ---
 

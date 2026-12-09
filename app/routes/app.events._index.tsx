@@ -8,6 +8,7 @@ import { requireAuthenticatedShop } from "../models/shop.server";
 import { sumDecimals } from "../lib/finance.server";
 import { EVENT_STATUS_LABELS } from "../lib/format";
 import { ListFiltersBar } from "../components/ListFiltersBar";
+import { PaginatedTable } from "../components/PaginatedTable";
 import { EventStatusBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
@@ -132,7 +133,7 @@ export default function EventsListPage() {
         <s-stack direction="block" gap="base">
           <ListFiltersBar
             action="/app/events"
-            searchPlaceholder="Search event name, customer, or location..."
+            searchPlaceholder="Search events, customer, location..."
             searchValue={filters.q}
             clearHref="/app/events"
             hasActiveFilters={hasActiveFilters}
@@ -182,9 +183,7 @@ export default function EventsListPage() {
               actionHref="/app/events/new"
             />
           ) : (
-            <s-table
-              variant="auto"
-              paginate
+            <PaginatedTable
               hasNextPage={hasNextPage}
               hasPreviousPage={hasPreviousPage}
               onNextPage={() => goToPage(filters.page + 1)}
@@ -222,7 +221,7 @@ export default function EventsListPage() {
                   </s-table-row>
                 ))}
               </s-table-body>
-            </s-table>
+            </PaginatedTable>
           )}
         </s-stack>
       </s-section>

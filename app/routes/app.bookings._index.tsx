@@ -9,6 +9,7 @@ import { requireAuthenticatedShop } from "../models/shop.server";
 import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
 import { ListFiltersBar } from "../components/ListFiltersBar";
+import { PaginatedTable } from "../components/PaginatedTable";
 import { BookingStatusBadge, ShopifyPaymentBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
@@ -260,9 +261,7 @@ export default function BookingsListPage() {
               actionHref={hasActiveFilters ? "/app/bookings" : undefined}
             />
           ) : (
-            <s-table
-              variant="auto"
-              paginate
+            <PaginatedTable
               hasNextPage={hasNextPage}
               hasPreviousPage={hasPreviousPage}
               onNextPage={() => goToPage(filters.page + 1)}
@@ -305,7 +304,7 @@ export default function BookingsListPage() {
                   </s-table-row>
                 ))}
               </s-table-body>
-            </s-table>
+            </PaginatedTable>
           )}
         </s-stack>
       </s-section>
