@@ -6,21 +6,9 @@ import {
   TASK_STATUS_LABELS,
 } from "../lib/format";
 
-export type SortDirection = "asc" | "desc";
-
 const VALID_EVENT_STATUSES = new Set(Object.keys(EVENT_STATUS_LABELS));
 const VALID_TASK_STATUSES = new Set(Object.keys(TASK_STATUS_LABELS));
 const VALID_TASK_PRIORITIES = new Set(Object.keys(TASK_PRIORITY_LABELS));
-
-export function parseSortDirection(
-  value: string | null | undefined,
-  defaultDir: SortDirection,
-): SortDirection {
-  if (value === "asc" || value === "desc") {
-    return value;
-  }
-  return defaultDir;
-}
 
 export function buildEventsListQuery(params: {
   shopId: string;
@@ -31,7 +19,6 @@ export function buildEventsListQuery(params: {
   eventType?: string;
   from?: string;
   to?: string;
-  sort?: string;
   now?: Date;
 }) {
   const q = params.q?.trim() ?? "";
@@ -40,7 +27,6 @@ export function buildEventsListQuery(params: {
   const eventType = params.eventType?.trim() ?? "";
   const from = params.from?.trim() ?? "";
   const to = params.to?.trim() ?? "";
-  const sort = parseSortDirection(params.sort, "asc");
 
   const where: Prisma.EventWhereInput = { shopId: params.shopId };
 
@@ -81,34 +67,26 @@ export function buildEventsListQuery(params: {
   }
 
   const orderBy: Prisma.EventOrderByWithRelationInput[] = [
-    { eventDate: sort },
+    { eventDate: "asc" },
     { createdAt: "desc" },
   ];
 
-  return { where, orderBy, upcoming, sort };
+  return { where, orderBy, upcoming };
 }
 
-export function buildBookingsOrderBy(
-  sortInput: string | null | undefined,
-): { orderBy: Prisma.BookingOrderByWithRelationInput[]; sort: SortDirection } {
-  const sort = parseSortDirection(sortInput, "asc");
-  return {
-    sort,
-    orderBy: [
-      { eventDate: { sort, nulls: "last" } },
-      { createdAt: "desc" },
-    ],
-  };
+export function buildBookingsOrderBy(): Prisma.BookingOrderByWithRelationInput[] {
+  return [
+    { eventDate: { sort: "asc", nulls: "last" } },
+    { createdAt: "desc" },
+  ];
 }
 
-export function buildExpensesOrderBy(
-  sortInput: string | null | undefined,
-): { orderBy: Prisma.ExpenseOrderByWithRelationInput[]; sort: SortDirection } {
-  const sort = parseSortDirection(sortInput, "desc");
-  return {
-    sort,
-    orderBy: [{ expenseDate: sort }, { createdAt: "desc" }],
-  };
+export function buildExpensesOrderBy(): Prisma.ExpenseOrderByWithRelationInput[] {
+  return [{ expenseDate: "desc" }, { createdAt: "desc" }];
+}
+
+export function buildVendorsOrderBy(): Prisma.VendorOrderByWithRelationInput[] {
+  return [{ vendorName: "asc" }, { createdAt: "asc" }];
 }
 
 export function buildTasksWhere(params: {
@@ -149,15 +127,13 @@ export function buildTasksWhere(params: {
 
 export function sortTasksPendingFirst<T extends { status: string; dueDate: Date }>(
   tasks: T[],
-  sortDir: SortDirection = "asc",
 ): T[] {
-  const factor = sortDir === "desc" ? -1 : 1;
   return [...tasks].sort((a, b) => {
     const aCompleted = a.status === "COMPLETED" ? 1 : 0;
     const bCompleted = b.status === "COMPLETED" ? 1 : 0;
     if (aCompleted !== bCompleted) {
       return aCompleted - bCompleted;
     }
-    return (a.dueDate.getTime() - b.dueDate.getTime()) * factor;
+    return a.dueDate.getTime() - b.dueDate.getTime();
   });
 }

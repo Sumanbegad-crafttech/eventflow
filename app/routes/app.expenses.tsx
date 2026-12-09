@@ -42,8 +42,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const eventIdParam = url.searchParams.get("eventId")?.trim() ?? "";
   const from = url.searchParams.get("from")?.trim() ?? "";
   const to = url.searchParams.get("to")?.trim() ?? "";
-  const sortParam = url.searchParams.get("sort")?.trim() ?? "";
-  const { orderBy, sort } = buildExpensesOrderBy(sortParam);
+  const orderBy = buildExpensesOrderBy();
 
   const where: Prisma.ExpenseWhereInput = { shopId: shop.id };
   if (VALID_CATEGORIES.has(categoryParam)) {
@@ -104,7 +103,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shop,
     events,
-    filters: { q, category: categoryParam, eventId: eventIdParam, from, to, sort },
+    filters: { q, category: categoryParam, eventId: eventIdParam, from, to },
     filteredTotal,
     perEventTotals,
     expenses: expenses.map((ex) => ({
@@ -209,7 +208,6 @@ export default function ExpensesPage() {
   const [categoryFilter, setCategoryFilter] = useState(filters.category);
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
-  const [sortFilter, setSortFilter] = useState<string>(filters.sort);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -226,8 +224,7 @@ export default function ExpensesPage() {
     setCategoryFilter(filters.category);
     setFromFilter(filters.from);
     setToFilter(filters.to);
-    setSortFilter(filters.sort);
-  }, [filters.eventId, filters.category, filters.from, filters.to, filters.sort]);
+  }, [filters.eventId, filters.category, filters.from, filters.to]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) {
@@ -252,8 +249,7 @@ export default function ExpensesPage() {
       filters.category ||
       filters.eventId ||
       filters.from ||
-      filters.to ||
-      filters.sort !== "desc",
+      filters.to,
   );
 
   const openCreateForm = () => {
@@ -455,16 +451,6 @@ export default function ExpensesPage() {
               committedValue={filters.to}
               onValueChange={setToFilter}
             />
-            <FilterSelectField
-              name="sort"
-              label="Sort by Date"
-              value={sortFilter}
-              committedValue={filters.sort}
-              onValueChange={setSortFilter}
-            >
-              <s-option value="desc">Expense Date (Newest first)</s-option>
-              <s-option value="asc">Expense Date (Oldest first)</s-option>
-            </FilterSelectField>
           </ListFiltersBar>
 
           {expenses.length === 0 ? (

@@ -28,7 +28,7 @@ async function cleanDatabase() {
   ]);
 }
 
-describe("Batch 5: Tasks Ordering (Pending First by Due Date, Completed Last by Date)", () => {
+describe("Batch 5: Tasks Fixed Ordering (Pending First by Due Date, Completed Last by Date)", () => {
   beforeAll(async () => {
     await prisma.$connect();
   });
@@ -42,7 +42,7 @@ describe("Batch 5: Tasks Ordering (Pending First by Due Date, Completed Last by 
     await prisma.$disconnect();
   });
 
-  it("places all non-completed tasks first sorted by dueDate, preserves overdue flag, and puts Completed last", async () => {
+  it("places all non-completed tasks first sorted by dueDate ascending, preserves overdue flag, and puts Completed last by date ascending", async () => {
     const shop = await prisma.shop.create({
       data: {
         shopDomain: "batch5-tasks.myshopify.com",
@@ -75,16 +75,16 @@ describe("Batch 5: Tasks Ordering (Pending First by Due Date, Completed Last by 
         {
           shopId: shop.id,
           eventId: event.id,
-          title: "Completed Early",
-          dueDate: new Date("2026-12-01T00:00:00.000Z"),
+          title: "Completed Late",
+          dueDate: new Date("2026-12-20T00:00:00.000Z"),
           priority: "LOW",
           status: "COMPLETED",
         },
         {
           shopId: shop.id,
           eventId: event.id,
-          title: "Completed Late",
-          dueDate: new Date("2026-12-20T00:00:00.000Z"),
+          title: "Completed Early",
+          dueDate: new Date("2026-12-01T00:00:00.000Z"),
           priority: "LOW",
           status: "COMPLETED",
         },
@@ -121,13 +121,13 @@ describe("Batch 5: Tasks Ordering (Pending First by Due Date, Completed Last by 
     });
 
     const todayStart = getShopTodayStartUtc("Asia/Kolkata", new Date("2026-12-09T10:00:00.000Z"));
-    const ascOrdered = sortTasksPendingFirst(dbTasks, "asc").map((t) => ({
+    const ordered = sortTasksPendingFirst(dbTasks).map((t) => ({
       title: t.title,
       status: t.status,
       isOverdue: t.status !== "COMPLETED" && t.dueDate < todayStart,
     }));
 
-    expect(ascOrdered).toEqual([
+    expect(ordered).toEqual([
       { title: "Overdue To Do", status: "TODO", isOverdue: true },
       { title: "Upcoming In Progress", status: "IN_PROGRESS", isOverdue: false },
       { title: "Future To Do", status: "TODO", isOverdue: false },
@@ -135,17 +135,6 @@ describe("Batch 5: Tasks Ordering (Pending First by Due Date, Completed Last by 
       { title: "Completed Late", status: "COMPLETED", isOverdue: false },
     ]);
 
-    // Separate Overdue section filter keeps overdue items cleanly
-    expect(ascOrdered.filter((t) => t.isOverdue).map((t) => t.title)).toEqual(["Overdue To Do"]);
-
-    // Even when descending due-date toggle is chosen, Completed tasks stay strictly last
-    const descOrdered = sortTasksPendingFirst(dbTasks, "desc").map((t) => t.title);
-    expect(descOrdered).toEqual([
-      "Future To Do",
-      "Upcoming In Progress",
-      "Overdue To Do",
-      "Completed Late",
-      "Completed Early",
-    ]);
+    expect(ordered.filter((t) => t.isOverdue).map((t) => t.title)).toEqual(["Overdue To Do"]);
   });
 });

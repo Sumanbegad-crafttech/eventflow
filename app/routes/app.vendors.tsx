@@ -6,6 +6,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { Prisma, VendorCategory } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildVendorsOrderBy } from "../models/list-queries.server";
 import { createVendor, deleteVendor, updateVendor } from "../models/vendor.server";
 import { parseFormWithSchema, vendorFormSchema } from "../lib/validation.server";
 import { VENDOR_CATEGORY_LABELS } from "../lib/format";
@@ -53,7 +54,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.vendor.count({ where }),
     prisma.vendor.findMany({
       where,
-      orderBy: { vendorName: "asc" },
+      orderBy: buildVendorsOrderBy(),
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: {

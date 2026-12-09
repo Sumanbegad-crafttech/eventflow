@@ -1,10 +1,12 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getDashboardData } from "../app/models/dashboard.server";
 import {
   buildBookingsOrderBy,
   buildEventsListQuery,
   buildExpensesOrderBy,
   buildTasksWhere,
+  buildVendorsOrderBy,
 } from "../app/models/list-queries.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
 
@@ -32,7 +34,7 @@ async function cleanDatabase() {
   ]);
 }
 
-describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", () => {
+describe("Fixed Default Ordering, Upcoming Filter & Open Tasks Filter", () => {
   beforeAll(async () => {
     await prisma.$connect();
   });
@@ -46,7 +48,7 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
     await prisma.$disconnect();
   });
 
-  it("filters upcoming events accurately and supports ascending/descending date sort", async () => {
+  it("orders Events by eventDate ascending (nearest upcoming first) and filters upcoming=1 accurately", async () => {
     const shop = await prisma.shop.create({
       data: {
         shopDomain: "batch3-events.myshopify.com",
@@ -130,18 +132,17 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
       ],
     });
 
-    const upcomingAsc = buildEventsListQuery({
+    const upcomingQuery = buildEventsListQuery({
       shopId: shop.id,
       ianaTimezone: shop.ianaTimezone,
       upcoming: "1",
       now,
     });
-    expect(upcomingAsc.sort).toBe("asc");
-    expect(upcomingAsc.upcoming).toBe(true);
+    expect(upcomingQuery.upcoming).toBe(true);
 
     const upcomingRows = await prisma.event.findMany({
-      where: upcomingAsc.where,
-      orderBy: upcomingAsc.orderBy,
+      where: upcomingQuery.where,
+      orderBy: upcomingQuery.orderBy,
       select: { name: true },
     });
     expect(upcomingRows.map((r) => r.name)).toEqual([
@@ -149,29 +150,26 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
       "Upcoming Later",
     ]);
 
-    const allDesc = buildEventsListQuery({
+    const allEventsQuery = buildEventsListQuery({
       shopId: shop.id,
       ianaTimezone: shop.ianaTimezone,
-      sort: "desc",
       now,
     });
-    expect(allDesc.sort).toBe("desc");
-
-    const allDescRows = await prisma.event.findMany({
-      where: allDesc.where,
-      orderBy: allDesc.orderBy,
+    const allRows = await prisma.event.findMany({
+      where: allEventsQuery.where,
+      orderBy: allEventsQuery.orderBy,
       select: { name: true },
     });
-    expect(allDescRows.map((r) => r.name)).toEqual([
-      "Upcoming Later",
-      "Cancelled Future Event",
-      "Completed Future Event",
-      "Upcoming Sooner",
+    expect(allRows.map((r) => r.name)).toEqual([
       "Past Event",
+      "Upcoming Sooner",
+      "Completed Future Event",
+      "Cancelled Future Event",
+      "Upcoming Later",
     ]);
   });
 
-  it("sorts bookings by eventDate with nulls last and supports asc/desc toggle", async () => {
+  it("orders Bookings by eventDate ascending with nulls last and Vendors alphabetically A to Z", async () => {
     const shop = await prisma.shop.create({
       data: {
         shopDomain: "batch3-bookings.myshopify.com",
@@ -234,34 +232,62 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
       ],
     });
 
-    const defaultSort = buildBookingsOrderBy(undefined);
-    expect(defaultSort.sort).toBe("asc");
-    const ascBookings = await prisma.booking.findMany({
+    const orderedBookings = await prisma.booking.findMany({
       where: { shopId: shop.id },
-      orderBy: defaultSort.orderBy,
+      orderBy: buildBookingsOrderBy(),
       select: { customerName: true },
     });
-    expect(ascBookings.map((b) => b.customerName)).toEqual([
+    expect(orderedBookings.map((b) => b.customerName)).toEqual([
       "Sooner Booking",
       "Later Booking",
       "Missing Date Booking",
     ]);
 
-    const descSort = buildBookingsOrderBy("desc");
-    expect(descSort.sort).toBe("desc");
-    const descBookings = await prisma.booking.findMany({
-      where: { shopId: shop.id },
-      orderBy: descSort.orderBy,
-      select: { customerName: true },
+    await prisma.vendor.createMany({
+      data: [
+        {
+          shopId: shop.id,
+          vendorName: "Zebra Florals",
+          businessName: "Zebra",
+          contactNumber: "9000000003",
+          serviceCategory: "FLORIST",
+          charges: new Prisma.Decimal("5000"),
+          currencyCode: "INR",
+        },
+        {
+          shopId: shop.id,
+          vendorName: "Alpha Decor",
+          businessName: "Alpha",
+          contactNumber: "9000000001",
+          serviceCategory: "DECORATOR",
+          charges: new Prisma.Decimal("5000"),
+          currencyCode: "INR",
+        },
+        {
+          shopId: shop.id,
+          vendorName: "Meera Studio",
+          businessName: "Meera",
+          contactNumber: "9000000002",
+          serviceCategory: "PHOTOGRAPHER",
+          charges: new Prisma.Decimal("5000"),
+          currencyCode: "INR",
+        },
+      ],
     });
-    expect(descBookings.map((b) => b.customerName)).toEqual([
-      "Later Booking",
-      "Sooner Booking",
-      "Missing Date Booking",
+
+    const orderedVendors = await prisma.vendor.findMany({
+      where: { shopId: shop.id },
+      orderBy: buildVendorsOrderBy(),
+      select: { vendorName: true },
+    });
+    expect(orderedVendors.map((v) => v.vendorName)).toEqual([
+      "Alpha Decor",
+      "Meera Studio",
+      "Zebra Florals",
     ]);
   });
 
-  it("sorts expenses newest first by default, supports asc toggle, and filters OPEN tasks", async () => {
+  it("orders Expenses newest first, filters OPEN tasks, and orders Dashboard Recent newest & Upcoming nearest first", async () => {
     const shop = await prisma.shop.create({
       data: {
         shopDomain: "batch3-exp-tasks.myshopify.com",
@@ -273,11 +299,12 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
     const customer = await prisma.customer.create({
       data: { shopId: shop.id, fullName: "Kavita Rao" },
     });
-    const event = await prisma.event.create({
+
+    const eventOlderCreatedFutureLater = await prisma.event.create({
       data: {
         shopId: shop.id,
         customerId: customer.id,
-        name: "Rao Reception",
+        name: "Rao Later Reception",
         eventType: "Reception",
         eventDate: new Date("2026-12-30T12:00:00.000Z"),
         eventLocation: "Hyderabad",
@@ -286,14 +313,68 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
         estimatedBudget: new Prisma.Decimal("50000"),
         currencyCode: "INR",
         status: "CONFIRMED",
+        createdAt: new Date("2026-12-09T01:00:00.000Z"),
       },
+    });
+    const eventNewerCreatedFutureSooner = await prisma.event.create({
+      data: {
+        shopId: shop.id,
+        customerId: customer.id,
+        name: "Rao Sooner Haldi",
+        eventType: "Haldi",
+        eventDate: new Date("2026-12-15T12:00:00.000Z"),
+        eventLocation: "Hyderabad",
+        guestCount: 80,
+        sellingAmount: new Prisma.Decimal("60000"),
+        estimatedBudget: new Prisma.Decimal("20000"),
+        currencyCode: "INR",
+        status: "NEW",
+        createdAt: new Date("2026-12-09T05:00:00.000Z"),
+      },
+    });
+
+    await prisma.booking.createMany({
+      data: [
+        {
+          shopId: shop.id,
+          customerId: customer.id,
+          shopifyLineItemId: "li-dash-1",
+          customerName: "First Created Booking",
+          customerEmail: "first@example.com",
+          customerPhone: "9876543210",
+          eventType: "Wedding",
+          eventDate: new Date("2026-12-30T12:00:00.000Z"),
+          eventLocation: "Hyderabad",
+          packageTitle: "Silver",
+          bookingAmount: new Prisma.Decimal("25000"),
+          currencyCode: "INR",
+          status: "PENDING",
+          createdAt: new Date("2026-12-09T01:00:00.000Z"),
+        },
+        {
+          shopId: shop.id,
+          customerId: customer.id,
+          shopifyLineItemId: "li-dash-2",
+          customerName: "Newest Created Booking",
+          customerEmail: "newest@example.com",
+          customerPhone: "9876543211",
+          eventType: "Haldi",
+          eventDate: new Date("2026-12-15T12:00:00.000Z"),
+          eventLocation: "Hyderabad",
+          packageTitle: "Gold",
+          bookingAmount: new Prisma.Decimal("35000"),
+          currencyCode: "INR",
+          status: "PENDING",
+          createdAt: new Date("2026-12-09T06:00:00.000Z"),
+        },
+      ],
     });
 
     await prisma.expense.createMany({
       data: [
         {
           shopId: shop.id,
-          eventId: event.id,
+          eventId: eventOlderCreatedFutureLater.id,
           title: "Older Expense",
           category: "VENUE",
           amount: new Prisma.Decimal("5000"),
@@ -302,7 +383,7 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
         },
         {
           shopId: shop.id,
-          eventId: event.id,
+          eventId: eventOlderCreatedFutureLater.id,
           title: "Newest Expense",
           category: "DECORATION",
           amount: new Prisma.Decimal("8000"),
@@ -312,28 +393,18 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
       ],
     });
 
-    const expDefault = buildExpensesOrderBy(undefined);
-    expect(expDefault.sort).toBe("desc");
     const newestFirst = await prisma.expense.findMany({
       where: { shopId: shop.id },
-      orderBy: expDefault.orderBy,
+      orderBy: buildExpensesOrderBy(),
       select: { title: true },
     });
     expect(newestFirst.map((e) => e.title)).toEqual(["Newest Expense", "Older Expense"]);
-
-    const expAsc = buildExpensesOrderBy("asc");
-    const oldestFirst = await prisma.expense.findMany({
-      where: { shopId: shop.id },
-      orderBy: expAsc.orderBy,
-      select: { title: true },
-    });
-    expect(oldestFirst.map((e) => e.title)).toEqual(["Older Expense", "Newest Expense"]);
 
     await prisma.task.createMany({
       data: [
         {
           shopId: shop.id,
-          eventId: event.id,
+          eventId: eventNewerCreatedFutureSooner.id,
           title: "To Do Task",
           dueDate: new Date("2026-12-10T12:00:00.000Z"),
           priority: "HIGH",
@@ -341,7 +412,7 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
         },
         {
           shopId: shop.id,
-          eventId: event.id,
+          eventId: eventOlderCreatedFutureLater.id,
           title: "Active Task",
           dueDate: new Date("2026-12-11T12:00:00.000Z"),
           priority: "MEDIUM",
@@ -349,7 +420,7 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
         },
         {
           shopId: shop.id,
-          eventId: event.id,
+          eventId: eventOlderCreatedFutureLater.id,
           title: "Done Task",
           dueDate: new Date("2026-12-09T12:00:00.000Z"),
           priority: "LOW",
@@ -367,6 +438,29 @@ describe("Batch 3: Upcoming Filter, Date Sorting Defaults & Open Tasks Filter", 
     expect(openRows).toEqual([
       { title: "To Do Task", status: "TODO" },
       { title: "Active Task", status: "IN_PROGRESS" },
+    ]);
+
+    const dashboard = await getDashboardData(
+      shop.id,
+      shop.ianaTimezone,
+      prisma,
+      new Date("2026-12-09T10:00:00.000Z"),
+    );
+    expect(dashboard.recentBookings.map((b) => b.customerName)).toEqual([
+      "Newest Created Booking",
+      "First Created Booking",
+    ]);
+    expect(dashboard.recentEvents.map((e) => e.name)).toEqual([
+      "Rao Sooner Haldi",
+      "Rao Later Reception",
+    ]);
+    expect(dashboard.upcomingEvents.map((e) => e.name)).toEqual([
+      "Rao Sooner Haldi",
+      "Rao Later Reception",
+    ]);
+    expect(dashboard.recentExpenses.map((e) => e.title)).toEqual([
+      "Newest Expense",
+      "Older Expense",
     ]);
   });
 });

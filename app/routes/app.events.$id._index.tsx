@@ -184,7 +184,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         currencyCode: ev.currencyCode,
         notes: ev.notes ?? "",
       })),
-      tasks: sortTasksPendingFirst(event.tasks, "asc").map((t) => ({
+      tasks: sortTasksPendingFirst(event.tasks).map((t) => ({
         id: t.id,
         title: t.title,
         description: t.description ?? "",

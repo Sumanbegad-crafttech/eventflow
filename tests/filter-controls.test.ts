@@ -47,7 +47,7 @@ describe("ListFiltersBar Auto-Submit Filter Controls", () => {
     expect(shouldAutoSubmitSelectChange("desc", "asc")).toBe(true);
   });
 
-  it("serializes all sibling filters and search together without carrying stale page number", () => {
+  it("serializes all sibling filters and search together without carrying stale page number or sort", () => {
     const qs = serializeFormEntries([
       ["q", "chulbul"],
       ["status", "CONFIRMED"],
@@ -55,7 +55,6 @@ describe("ListFiltersBar Auto-Submit Filter Controls", () => {
       ["eventType", "Wedding"],
       ["from", "2026-12-01"],
       ["to", "2026-12-31"],
-      ["sort", "desc"],
     ]);
     const params = new URLSearchParams(qs);
     expect(params.get("q")).toBe("chulbul");
@@ -64,7 +63,7 @@ describe("ListFiltersBar Auto-Submit Filter Controls", () => {
     expect(params.get("eventType")).toBe("Wedding");
     expect(params.get("from")).toBe("2026-12-01");
     expect(params.get("to")).toBe("2026-12-31");
-    expect(params.get("sort")).toBe("desc");
+    expect(params.has("sort")).toBe(false);
     expect(params.has("page")).toBe(false);
   });
 

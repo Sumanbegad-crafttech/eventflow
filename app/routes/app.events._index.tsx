@@ -30,10 +30,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const eventType = url.searchParams.get("eventType")?.trim() ?? "";
   const from = url.searchParams.get("from")?.trim() ?? "";
   const to = url.searchParams.get("to")?.trim() ?? "";
-  const sortParam = url.searchParams.get("sort")?.trim() ?? "";
   const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
 
-  const { where, orderBy, upcoming, sort } = buildEventsListQuery({
+  const { where, orderBy, upcoming } = buildEventsListQuery({
     shopId: shop.id,
     ianaTimezone: shop.ianaTimezone,
     q,
@@ -42,7 +41,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     eventType,
     from,
     to,
-    sort: sortParam,
   });
 
   const [totalCount, events] = await Promise.all([
@@ -69,7 +67,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       eventType,
       from,
       to,
-      sort,
       page,
     },
     totalCount,
@@ -102,7 +99,6 @@ export default function EventsListPage() {
   const [typeFilter, setTypeFilter] = useState(filters.eventType);
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
-  const [sortFilter, setSortFilter] = useState<string>(filters.sort);
 
   useEffect(() => {
     setStatusFilter(filters.status);
@@ -110,8 +106,7 @@ export default function EventsListPage() {
     setTypeFilter(filters.eventType);
     setFromFilter(filters.from);
     setToFilter(filters.to);
-    setSortFilter(filters.sort);
-  }, [filters.status, filters.upcoming, filters.eventType, filters.from, filters.to, filters.sort]);
+  }, [filters.status, filters.upcoming, filters.eventType, filters.from, filters.to]);
 
   const goToPage = (targetPage: number) => {
     const params = new URLSearchParams();
@@ -121,7 +116,6 @@ export default function EventsListPage() {
     if (filters.eventType) params.set("eventType", filters.eventType);
     if (filters.from) params.set("from", filters.from);
     if (filters.to) params.set("to", filters.to);
-    if (filters.sort !== "asc") params.set("sort", filters.sort);
     params.set("page", String(targetPage));
     navigate(`/app/events?${params.toString()}`);
   };
@@ -132,8 +126,7 @@ export default function EventsListPage() {
       filters.upcoming ||
       filters.eventType ||
       filters.from ||
-      filters.to ||
-      filters.sort !== "asc",
+      filters.to,
   );
 
   return (
@@ -196,16 +189,6 @@ export default function EventsListPage() {
               committedValue={filters.to}
               onValueChange={setToFilter}
             />
-            <FilterSelectField
-              name="sort"
-              label="Sort by Date"
-              value={sortFilter}
-              committedValue={filters.sort}
-              onValueChange={setSortFilter}
-            >
-              <s-option value="asc">Event Date (Earliest first)</s-option>
-              <s-option value="desc">Event Date (Latest first)</s-option>
-            </FilterSelectField>
           </ListFiltersBar>
 
           <s-text color="subdued">Showing {events.length} of {totalCount} events</s-text>
