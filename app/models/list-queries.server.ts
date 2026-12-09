@@ -146,3 +146,18 @@ export function buildTasksWhere(params: {
 
   return where;
 }
+
+export function sortTasksPendingFirst<T extends { status: string; dueDate: Date }>(
+  tasks: T[],
+  sortDir: SortDirection = "asc",
+): T[] {
+  const factor = sortDir === "desc" ? -1 : 1;
+  return [...tasks].sort((a, b) => {
+    const aCompleted = a.status === "COMPLETED" ? 1 : 0;
+    const bCompleted = b.status === "COMPLETED" ? 1 : 0;
+    if (aCompleted !== bCompleted) {
+      return aCompleted - bCompleted;
+    }
+    return (a.dueDate.getTime() - b.dueDate.getTime()) * factor;
+  });
+}

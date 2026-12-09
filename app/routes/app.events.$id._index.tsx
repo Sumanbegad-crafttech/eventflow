@@ -6,6 +6,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { EventStatus, TaskStatus } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { sortTasksPendingFirst } from "../models/list-queries.server";
 import {
   assignVendorToEvent,
   deleteEvent,
@@ -183,7 +184,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         currencyCode: ev.currencyCode,
         notes: ev.notes ?? "",
       })),
-      tasks: event.tasks.map((t) => ({
+      tasks: sortTasksPendingFirst(event.tasks, "asc").map((t) => ({
         id: t.id,
         title: t.title,
         description: t.description ?? "",

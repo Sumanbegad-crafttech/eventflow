@@ -6,7 +6,11 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { TaskStatus } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
-import { buildTasksWhere } from "../models/list-queries.server";
+import {
+  buildTasksWhere,
+  parseSortDirection,
+  sortTasksPendingFirst,
+} from "../models/list-queries.server";
 import { createTask, deleteTask, updateTask, updateTaskStatus } from "../models/task.server";
 import { parseFormWithSchema, taskFormSchema, taskStatusEnum } from "../lib/validation.server";
 import {
@@ -40,6 +44,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const statusParam = url.searchParams.get("status")?.trim() ?? "";
   const priorityParam = url.searchParams.get("priority")?.trim() ?? "";
   const eventIdParam = url.searchParams.get("eventId")?.trim() ?? "";
+  const sort = parseSortDirection(url.searchParams.get("sort")?.trim(), "asc");
 
   const where = buildTasksWhere({
     shopId: shop.id,
@@ -59,12 +64,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }),
     prisma.task.findMany({
       where,
-      orderBy: { dueDate: "asc" },
+      orderBy: [{ dueDate: sort }, { createdAt: "asc" }],
       include: { event: { select: { id: true, name: true } } },
     }),
   ]);
 
-  const serialized = tasks.map((t) => ({
+  const orderedTasks = sortTasksPendingFirst(tasks, sort);
+  const serialized = orderedTasks.map((t) => ({
     id: t.id,
     title: t.title,
     description: t.description ?? "",
@@ -80,7 +86,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shop,
     events,
-    filters: { q, status: statusParam, priority: priorityParam, eventId: eventIdParam },
+    filters: { q, status: statusParam, priority: priorityParam, eventId: eventIdParam, sort },
     overdueTasks: serialized.filter((t) => t.isOverdue),
     tasks: serialized,
   };
@@ -176,6 +182,7 @@ export default function TasksPage() {
   const [eventFilter, setEventFilter] = useState(filters.eventId);
   const [statusFilter, setStatusFilter] = useState(filters.status);
   const [priorityFilter, setPriorityFilter] = useState(filters.priority);
+  const [sortFilter, setSortFilter] = useState<string>(filters.sort);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -191,7 +198,8 @@ export default function TasksPage() {
     setEventFilter(filters.eventId);
     setStatusFilter(filters.status);
     setPriorityFilter(filters.priority);
-  }, [filters.eventId, filters.status, filters.priority]);
+    setSortFilter(filters.sort);
+  }, [filters.eventId, filters.status, filters.priority, filters.sort]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) {
@@ -212,7 +220,7 @@ export default function TasksPage() {
   const isSubmitting = fetcher.state !== "idle";
   const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
   const hasActiveFilters = Boolean(
-    filters.q || filters.status || filters.priority || filters.eventId,
+    filters.q || filters.status || filters.priority || filters.eventId || filters.sort !== "asc",
   );
 
   const openCreateForm = () => {
@@ -437,6 +445,7 @@ export default function TasksPage() {
             <input type="hidden" name="eventId" value={eventFilter} />
             <input type="hidden" name="status" value={statusFilter} />
             <input type="hidden" name="priority" value={priorityFilter} />
+            <input type="hidden" name="sort" value={sortFilter} />
             <s-select
               label="Event"
               value={eventFilter}
@@ -473,6 +482,14 @@ export default function TasksPage() {
                   {label}
                 </s-option>
               ))}
+            </s-select>
+            <s-select
+              label="Sort by Due Date"
+              value={sortFilter}
+              onChange={(e) => setSortFilter(e.currentTarget.value ?? "asc")}
+            >
+              <s-option value="asc">Due Date (Earliest first, Completed last)</s-option>
+              <s-option value="desc">Due Date (Latest first, Completed last)</s-option>
             </s-select>
           </ListFiltersBar>
 
