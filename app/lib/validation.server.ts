@@ -21,7 +21,10 @@ function requiredTrimmedString(label: string, maxLen: number) {
     .max(maxLen, `${label} must be at most ${maxLen} characters`);
 }
 
-function moneyString(label: string, { positiveOnly = false } = {}) {
+function moneyString(
+  label: string,
+  { positiveOnly = false, min }: { positiveOnly?: boolean; min?: number } = {},
+) {
   return z
     .string()
     .trim()
@@ -32,12 +35,16 @@ function moneyString(label: string, { positiveOnly = false } = {}) {
     .refine(
       (val) => {
         const d = new Decimal(val);
+        if (min !== undefined && d.lt(min)) return false;
         return positiveOnly ? d.gt(0) : d.gte(0);
       },
       {
-        message: positiveOnly
-          ? `${label} must be greater than 0`
-          : `${label} cannot be negative`,
+        message:
+          min !== undefined
+            ? `${label} must be at least ${min}`
+            : positiveOnly
+              ? `${label} must be greater than 0`
+              : `${label} cannot be negative`,
       },
     )
     .transform((val) => new Decimal(val).toFixed(2));
@@ -158,7 +165,7 @@ export const createEventSchema = z
       .max(100000, "Guest count must be at most 100,000"),
     packageTitle: optionalTrimmedString(160),
     sellingAmount: moneyString("Selling Amount"),
-    estimatedBudget: moneyString("Estimated Budget"),
+    estimatedBudget: moneyString("Estimated Budget", { min: 500 }),
     status: eventStatusEnum.default("NEW"),
     notes: optionalTrimmedString(2000),
   })
@@ -184,7 +191,7 @@ export const updateEventSchema = z.object({
     .max(100000, "Guest count must be at most 100,000"),
   packageTitle: optionalTrimmedString(160),
   sellingAmount: moneyString("Selling Amount"),
-  estimatedBudget: moneyString("Estimated Budget"),
+  estimatedBudget: moneyString("Estimated Budget", { min: 500 }),
   status: eventStatusEnum,
   notes: optionalTrimmedString(2000),
 });

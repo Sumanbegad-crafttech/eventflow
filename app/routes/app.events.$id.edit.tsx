@@ -6,6 +6,10 @@ import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { deleteEvent, updateEvent } from "../models/event.server";
 import { parseFormWithSchema, updateEventSchema } from "../lib/validation.server";
+import {
+  MIN_EVENT_ESTIMATED_BUDGET,
+  validateEstimatedBudgetClient,
+} from "../lib/event-form-validation";
 import { EVENT_STATUS_LABELS } from "../lib/format";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
@@ -99,13 +103,22 @@ export default function EditEventPage() {
   const [packageTitle, setPackageTitle] = useState(event.packageTitle);
   const [sellingAmount, setSellingAmount] = useState(event.sellingAmount);
   const [estimatedBudget, setEstimatedBudget] = useState(event.estimatedBudget);
+  const [clientBudgetError, setClientBudgetError] = useState<string | undefined>();
   const [status, setStatus] = useState<string>(event.status);
   const [notes, setNotes] = useState(event.notes);
 
   const isSubmitting = fetcher.state !== "idle";
   const fieldErrors = fetcher.data?.fieldErrors;
+  const activeBudgetError = clientBudgetError ?? fieldErrors?.estimatedBudget;
+  const startedBelowMinimum = Number(event.estimatedBudget) < MIN_EVENT_ESTIMATED_BUDGET;
 
   const handleSave = () => {
+    const budgetErr = validateEstimatedBudgetClient(estimatedBudget);
+    if (budgetErr) {
+      setClientBudgetError(budgetErr);
+      return;
+    }
+    setClientBudgetError(undefined);
     const fd = new FormData();
     fd.set("intent", "update");
     fd.set("name", name);
@@ -133,7 +146,9 @@ export default function EditEventPage() {
         Back to Event
       </s-button>
 
-      {fetcher.data && !fetcher.data.ok ? (
+      {clientBudgetError ? (
+        <FormErrorBanner message={clientBudgetError} />
+      ) : fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
@@ -199,9 +214,21 @@ export default function EditEventPage() {
             label="Estimated Budget"
             autocomplete="off"
             currencyCode={event.currencyCode as never}
+            min={MIN_EVENT_ESTIMATED_BUDGET}
+            details={
+              startedBelowMinimum
+                ? `Minimum ${MIN_EVENT_ESTIMATED_BUDGET} when editing (bookings start at 0.00 until budgeted)`
+                : `Minimum ${MIN_EVENT_ESTIMATED_BUDGET}`
+            }
             value={estimatedBudget}
-            onInput={(e) => setEstimatedBudget(e.currentTarget.value ?? "")}
-            error={fieldErrors?.estimatedBudget}
+            onInput={(e) => {
+              const val = e.currentTarget.value ?? "";
+              setEstimatedBudget(val);
+              if (clientBudgetError) {
+                setClientBudgetError(validateEstimatedBudgetClient(val));
+              }
+            }}
+            error={activeBudgetError}
             required
           />
           <s-select

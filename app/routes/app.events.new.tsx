@@ -6,6 +6,10 @@ import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { createEvent } from "../models/event.server";
 import { createEventSchema, parseFormWithSchema } from "../lib/validation.server";
+import {
+  MIN_EVENT_ESTIMATED_BUDGET,
+  validateEstimatedBudgetClient,
+} from "../lib/event-form-validation";
 import { EVENT_STATUS_LABELS } from "../lib/format";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 
@@ -69,14 +73,22 @@ export default function NewEventPage() {
   const [guestCount, setGuestCount] = useState("50");
   const [packageTitle, setPackageTitle] = useState("");
   const [sellingAmount, setSellingAmount] = useState("0.00");
-  const [estimatedBudget, setEstimatedBudget] = useState("0.00");
+  const [estimatedBudget, setEstimatedBudget] = useState("500.00");
+  const [clientBudgetError, setClientBudgetError] = useState<string | undefined>();
   const [status, setStatus] = useState("NEW");
   const [notes, setNotes] = useState("");
 
   const isSubmitting = fetcher.state !== "idle";
   const fieldErrors = fetcher.data?.fieldErrors;
+  const activeBudgetError = clientBudgetError ?? fieldErrors?.estimatedBudget;
 
   const handleSubmit = () => {
+    const budgetErr = validateEstimatedBudgetClient(estimatedBudget);
+    if (budgetErr) {
+      setClientBudgetError(budgetErr);
+      return;
+    }
+    setClientBudgetError(undefined);
     const fd = new FormData();
     fd.set("name", name);
     fd.set("customerId", customerId);
@@ -101,7 +113,9 @@ export default function NewEventPage() {
         Back to Events
       </s-button>
 
-      {fetcher.data && !fetcher.data.ok ? (
+      {clientBudgetError ? (
+        <FormErrorBanner message={clientBudgetError} />
+      ) : fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
@@ -213,9 +227,17 @@ export default function NewEventPage() {
             label="Estimated Budget"
             autocomplete="off"
             currencyCode={(shop.currencyCode ?? "XXX") as never}
+            min={MIN_EVENT_ESTIMATED_BUDGET}
+            details={`Minimum ${MIN_EVENT_ESTIMATED_BUDGET}`}
             value={estimatedBudget}
-            onInput={(e) => setEstimatedBudget(e.currentTarget.value ?? "")}
-            error={fieldErrors?.estimatedBudget}
+            onInput={(e) => {
+              const val = e.currentTarget.value ?? "";
+              setEstimatedBudget(val);
+              if (clientBudgetError) {
+                setClientBudgetError(validateEstimatedBudgetClient(val));
+              }
+            }}
+            error={activeBudgetError}
             required
           />
           <s-select
