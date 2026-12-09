@@ -428,7 +428,7 @@ describe("Phase 4 Finance, Validation, Transitions & Shop Isolation", () => {
         },
         prisma,
       ),
-    ).toBeNull();
+    ).toEqual({ status: "not_found" });
     expect(await deleteEvent(shopB.id, eventA.id, prisma)).toBe(false);
     expect(await deleteEvent(shopA.id, eventA.id, prisma)).toBe(true);
   });

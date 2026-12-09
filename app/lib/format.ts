@@ -69,6 +69,25 @@ export function getShopTodayStartUtc(
   return new Date(`${ymd}T00:00:00.000Z`);
 }
 
+/**
+ * Returns YYYY-MM-DD calendar key in UTC for stored Event calendar dates.
+ */
+export function getUtcDateKey(value: Date | string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Returns full UTC day bounds [00:00:00.000Z, 23:59:59.999Z] for matching calendar dates.
+ */
+export function getUtcDayBounds(date: Date | string): { dayStart: Date; dayEnd: Date } {
+  const ymd = getUtcDateKey(date);
+  return {
+    dayStart: new Date(`${ymd}T00:00:00.000Z`),
+    dayEnd: new Date(`${ymd}T23:59:59.999Z`),
+  };
+}
+
 export const BOOKING_STATUS_LABELS: Record<string, string> = {
   PENDING: "Pending",
   CONFIRMED: "Confirmed",

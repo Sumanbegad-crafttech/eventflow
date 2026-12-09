@@ -10,7 +10,7 @@ import {
   MIN_EVENT_ESTIMATED_BUDGET,
   validateEstimatedBudgetClient,
 } from "../lib/event-form-validation";
-import { EVENT_STATUS_LABELS } from "../lib/format";
+import { EVENT_STATUS_LABELS, formatDate } from "../lib/format";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
 
@@ -83,12 +83,31 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     );
   }
 
-  const updated = await updateEvent(shop.id, eventId, parsed.data);
-  if (!updated) {
+  const result = await updateEvent(shop.id, eventId, parsed.data);
+  if (result.status === "not_found") {
     throw new Response("Event not found", { status: 404 });
   }
+  if (result.status === "vendor_date_conflict") {
+    const targetDateLabel = formatDate(parsed.data.eventDate, shop.ianaTimezone);
+    const conflictSummary = result.conflicts
+      .map(
+        (c) =>
+          `${c.vendorName} (Booked for ${c.conflictEventName} on ${formatDate(c.conflictEventDate, shop.ianaTimezone)})`,
+      )
+      .join("; ");
+    return Response.json(
+      {
+        ok: false,
+        formError: `Cannot save event on ${targetDateLabel} because assigned vendor(s) are already booked: ${conflictSummary}. Remove the conflicting vendor(s) or choose another date.`,
+        fieldErrors: {
+          eventDate: `Vendor conflict on ${targetDateLabel}: ${conflictSummary}`,
+        },
+      } satisfies ActionResponse,
+      { status: 400 },
+    );
+  }
 
-  return redirect(`/app/events/${updated.id}`);
+  return redirect(`/app/events/${result.event.id}`);
 };
 
 export default function EditEventPage() {

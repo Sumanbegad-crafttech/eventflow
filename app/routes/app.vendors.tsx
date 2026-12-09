@@ -12,6 +12,7 @@ import { VENDOR_CATEGORY_LABELS } from "../lib/format";
 import { ListFiltersBar } from "../components/ListFiltersBar";
 import { PaginatedTable } from "../components/PaginatedTable";
 import { VendorCategoryBadge } from "../components/StatusBadge";
+import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
@@ -57,7 +58,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       take: PAGE_SIZE,
       include: {
         eventVendors: {
-          include: { event: { select: { id: true, name: true } } },
+          orderBy: { event: { eventDate: "asc" } },
+          include: {
+            event: {
+              select: { id: true, name: true, eventDate: true, status: true },
+            },
+          },
         },
       },
     }),
@@ -70,21 +76,39 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     totalCount,
     hasNextPage: page * PAGE_SIZE < totalCount,
     hasPreviousPage: page > 1,
-    vendors: vendors.map((v) => ({
-      id: v.id,
-      vendorName: v.vendorName,
-      businessName: v.businessName,
-      contactNumber: v.contactNumber,
-      email: v.email ?? "",
-      serviceCategory: v.serviceCategory,
-      charges: v.charges.toFixed(2),
-      currencyCode: v.currencyCode,
-      notes: v.notes ?? "",
-      assignedEvents: v.eventVendors.map((ev) => ({
-        id: ev.event.id,
-        name: ev.event.name,
-      })),
-    })),
+    vendors: vendors.map((v) => {
+      const bookedEvents = v.eventVendors
+        .filter((ev) => ev.event.status !== "CANCELLED")
+        .map((ev) => ({
+          id: ev.event.id,
+          name: ev.event.name,
+          eventDate: ev.event.eventDate.toISOString(),
+          status: ev.event.status,
+        }));
+      const cancelledEvents = v.eventVendors
+        .filter((ev) => ev.event.status === "CANCELLED")
+        .map((ev) => ({
+          id: ev.event.id,
+          name: ev.event.name,
+          eventDate: ev.event.eventDate.toISOString(),
+        }));
+      const isBooked = bookedEvents.some((ev) => ev.status !== "COMPLETED");
+
+      return {
+        id: v.id,
+        vendorName: v.vendorName,
+        businessName: v.businessName,
+        contactNumber: v.contactNumber,
+        email: v.email ?? "",
+        serviceCategory: v.serviceCategory,
+        charges: v.charges.toFixed(2),
+        currencyCode: v.currencyCode,
+        notes: v.notes ?? "",
+        isBooked,
+        bookedEvents,
+        cancelledEvents,
+      };
+    }),
   };
 };
 
@@ -466,7 +490,8 @@ export default function VendorsPage() {
                 <s-table-header>Category</s-table-header>
                 <s-table-header>Contact</s-table-header>
                 <s-table-header>Standard Charges</s-table-header>
-                <s-table-header>Assigned Events</s-table-header>
+                <s-table-header>Status</s-table-header>
+                <s-table-header>Booked Dates</s-table-header>
                 <s-table-header>Actions</s-table-header>
               </s-table-header-row>
               <s-table-body>
@@ -488,14 +513,34 @@ export default function VendorsPage() {
                       <MoneyDisplay amount={v.charges} currencyCode={v.currencyCode} />
                     </s-table-cell>
                     <s-table-cell>
-                      {v.assignedEvents.length === 0 ? (
-                        <s-text color="subdued">Unassigned</s-text>
+                      <s-badge tone={v.isBooked ? "warning" : "success"}>
+                        {v.isBooked ? "Booked" : "Free"}
+                      </s-badge>
+                    </s-table-cell>
+                    <s-table-cell>
+                      {v.bookedEvents.length === 0 && v.cancelledEvents.length === 0 ? (
+                        <s-text color="subdued">No booked dates</s-text>
                       ) : (
                         <s-stack direction="block" gap="small-100">
-                          {v.assignedEvents.map((ev) => (
-                            <s-link key={ev.id} href={`/app/events/${ev.id}`}>
-                              {ev.name}
-                            </s-link>
+                          {v.bookedEvents.length === 0 ? (
+                            <s-text color="subdued">No active booked dates</s-text>
+                          ) : (
+                            v.bookedEvents.map((ev) => (
+                              <s-text key={ev.id}>
+                                <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                                {" — "}
+                                <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                                {ev.status === "COMPLETED" ? " (Completed)" : ""}
+                              </s-text>
+                            ))
+                          )}
+                          {v.cancelledEvents.map((ev) => (
+                            <s-text key={ev.id} color="subdued">
+                              <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                              {" — "}
+                              <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                              {" (Cancelled — free)"}
+                            </s-text>
                           ))}
                         </s-stack>
                       )}

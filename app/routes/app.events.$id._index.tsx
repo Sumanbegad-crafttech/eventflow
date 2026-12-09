@@ -28,8 +28,10 @@ import { calculateEventFinancials } from "../lib/finance.server";
 import {
   EVENT_STATUS_LABELS,
   EXPENSE_CATEGORY_LABELS,
+  formatDate,
   formatMoney,
   getShopTodayStartUtc,
+  getUtcDayBounds,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
 } from "../lib/format";
@@ -88,6 +90,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         id: true,
         vendorName: true,
         businessName: true,
+        contactNumber: true,
         serviceCategory: true,
         charges: true,
         currencyCode: true,
@@ -98,6 +101,37 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   if (!event) {
     throw new Response("Event not found", { status: 404 });
   }
+
+  const { dayStart, dayEnd } = getUtcDayBounds(event.eventDate);
+  const sameDateAssignments =
+    event.status !== "CANCELLED"
+      ? await prisma.eventVendor.findMany({
+          where: {
+            shopId: shop.id,
+            eventId: { not: event.id },
+            event: {
+              status: { not: "CANCELLED" },
+              eventDate: { gte: dayStart, lte: dayEnd },
+            },
+          },
+          orderBy: { createdAt: "asc" },
+          select: {
+            vendorId: true,
+            event: { select: { name: true, eventDate: true } },
+          },
+        })
+      : [];
+
+  const conflictByVendorId = new Map<string, string>();
+  for (const row of sameDateAssignments) {
+    if (!conflictByVendorId.has(row.vendorId)) {
+      conflictByVendorId.set(
+        row.vendorId,
+        `Booked for ${row.event.name} on ${formatDate(row.event.eventDate, shop.ianaTimezone)}`,
+      );
+    }
+  }
+  const assignedVendorIdSet = new Set(event.eventVendors.map((ev) => ev.vendorId));
 
   const todayStart = getShopTodayStartUtc(shop.ianaTimezone);
   const financials = calculateEventFinancials({
@@ -113,8 +147,12 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       id: v.id,
       vendorName: v.vendorName,
       businessName: v.businessName,
+      contactNumber: v.contactNumber,
+      serviceCategory: v.serviceCategory,
       charges: v.charges.toFixed(2),
       currencyCode: v.currencyCode,
+      isAlreadyAssigned: assignedVendorIdSet.has(v.id),
+      conflictReason: conflictByVendorId.get(v.id) ?? null,
     })),
     event: {
       id: event.id,
@@ -139,6 +177,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         vendorId: ev.vendorId,
         vendorName: ev.vendor.vendorName,
         businessName: ev.vendor.businessName,
+        contactNumber: ev.vendor.contactNumber,
         serviceCategory: ev.vendor.serviceCategory,
         agreedCharge: (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
         currencyCode: ev.currencyCode,
@@ -193,8 +232,26 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
         { status: 400 },
       );
     }
-    const ok = await updateEventStatus(shop.id, eventId, parsed.data as EventStatus);
-    if (!ok) throw new Response("Event not found", { status: 404 });
+    const statusResult = await updateEventStatus(shop.id, eventId, parsed.data as EventStatus);
+    if (statusResult.status === "not_found") {
+      throw new Response("Event not found", { status: 404 });
+    }
+    if (statusResult.status === "vendor_date_conflict") {
+      const conflictSummary = statusResult.conflicts
+        .map(
+          (c) =>
+            `${c.vendorName} (Booked for ${c.conflictEventName} on ${formatDate(c.conflictEventDate, shop.ianaTimezone)})`,
+        )
+        .join("; ");
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError: `Cannot reactivate this event because assigned vendor(s) are now booked elsewhere on this date: ${conflictSummary}.`,
+        } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
     return Response.json({
       ok: true,
       intent,
@@ -225,6 +282,18 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     if (result.status === "already_assigned") {
       return Response.json(
         { ok: false, intent, formError: "This vendor is already assigned to the event." } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    if (result.status === "date_conflict") {
+      const reason = `Booked for ${result.conflictEventName} on ${formatDate(result.conflictEventDate, shop.ianaTimezone)}`;
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError: `${result.vendorName} cannot be assigned: ${reason}.`,
+          fieldErrors: { vendorId: reason },
+        } satisfies ActionResponse,
         { status: 400 },
       );
     }
@@ -365,9 +434,11 @@ export default function EventDetailPage() {
   const [eventStatus, setEventStatus] = useState(event.status);
 
   // Vendor assignment state
+  const firstSelectableVendor =
+    shopVendors.find((v) => !v.conflictReason && !v.isAlreadyAssigned) ?? null;
   const [showAssignVendor, setShowAssignVendor] = useState(false);
   const [editingEvId, setEditingEvId] = useState<string | null>(null);
-  const [vendorId, setVendorId] = useState(shopVendors[0]?.id ?? "");
+  const [vendorId, setVendorId] = useState(firstSelectableVendor?.id ?? "");
   const [agreedCharge, setAgreedCharge] = useState("");
   const [vendorNotes, setVendorNotes] = useState("");
   const [removeVendorTarget, setRemoveVendorTarget] = useState<{ id: string; name: string } | null>(null);
@@ -560,8 +631,8 @@ export default function EventDetailPage() {
                 variant="secondary"
                 onClick={() => {
                   setEditingEvId(null);
-                  setVendorId(shopVendors[0]?.id ?? "");
-                  setAgreedCharge(shopVendors[0]?.charges ?? "");
+                  setVendorId(firstSelectableVendor?.id ?? "");
+                  setAgreedCharge(firstSelectableVendor?.charges ?? "");
                   setVendorNotes("");
                   setShowAssignVendor(true);
                 }}
@@ -576,23 +647,45 @@ export default function EventDetailPage() {
               <s-stack direction="block" gap="base">
                 <s-heading>{editingEvId ? "Edit Vendor Assignment" : "Assign Vendor"}</s-heading>
                 {!editingEvId ? (
-                  <s-select
-                    label="Vendor"
-                    value={vendorId}
-                    onChange={(e) => {
-                      const nextId = e.currentTarget.value ?? "";
-                      setVendorId(nextId);
-                      const v = shopVendors.find((item) => item.id === nextId);
-                      if (v) setAgreedCharge(v.charges);
-                    }}
-                    error={fieldErrors?.vendorId}
-                  >
-                    {shopVendors.map((v) => (
-                      <s-option key={v.id} value={v.id}>
-                        {v.vendorName} — {v.businessName} ({formatMoney(v.charges, v.currencyCode)})
-                      </s-option>
-                    ))}
-                  </s-select>
+                  <>
+                    {!firstSelectableVendor ? (
+                      <s-banner tone="warning" heading="No free vendors available for this date">
+                        Every vendor in your directory is either already assigned to this event or booked on this event&apos;s date.
+                      </s-banner>
+                    ) : null}
+                    <s-select
+                      label="Vendor"
+                      value={vendorId}
+                      onChange={(e) => {
+                        const nextId = e.currentTarget.value ?? "";
+                        setVendorId(nextId);
+                        const v = shopVendors.find((item) => item.id === nextId);
+                        if (v) setAgreedCharge(v.charges);
+                      }}
+                      error={fieldErrors?.vendorId}
+                    >
+                      {!firstSelectableVendor ? (
+                        <s-option value="">No free vendor available</s-option>
+                      ) : null}
+                      {shopVendors.map((v) => {
+                        const unavailableReason =
+                          v.conflictReason ??
+                          (v.isAlreadyAssigned ? "Already assigned to this event" : null);
+                        return (
+                          <s-option
+                            key={v.id}
+                            value={v.id}
+                            disabled={Boolean(unavailableReason)}
+                          >
+                            {v.vendorName} — {v.businessName} · {v.contactNumber}{" "}
+                            {unavailableReason
+                              ? `(${unavailableReason})`
+                              : `(${formatMoney(v.charges, v.currencyCode)})`}
+                          </s-option>
+                        );
+                      })}
+                    </s-select>
+                  </>
                 ) : null}
                 <s-money-field
                   label="Agreed Charge"
@@ -612,6 +705,7 @@ export default function EventDetailPage() {
                 <s-stack direction="inline" gap="base">
                   <s-button
                     variant="primary"
+                    disabled={!editingEvId && !vendorId}
                     onClick={() =>
                       editingEvId
                         ? submitForm({
@@ -660,8 +754,8 @@ export default function EventDetailPage() {
                   ? undefined
                   : () => {
                       setEditingEvId(null);
-                      setVendorId(shopVendors[0]?.id ?? "");
-                      setAgreedCharge(shopVendors[0]?.charges ?? "");
+                      setVendorId(firstSelectableVendor?.id ?? "");
+                      setAgreedCharge(firstSelectableVendor?.charges ?? "");
                       setVendorNotes("");
                       setShowAssignVendor(true);
                     }
@@ -673,6 +767,7 @@ export default function EventDetailPage() {
                 <s-table-header>Vendor</s-table-header>
                 <s-table-header>Business</s-table-header>
                 <s-table-header>Category</s-table-header>
+                <s-table-header>Contact</s-table-header>
                 <s-table-header>Agreed Charge</s-table-header>
                 <s-table-header>Notes</s-table-header>
                 <s-table-header>Actions</s-table-header>
@@ -685,6 +780,7 @@ export default function EventDetailPage() {
                     <s-table-cell>
                       <VendorCategoryBadge category={v.serviceCategory} />
                     </s-table-cell>
+                    <s-table-cell>{v.contactNumber}</s-table-cell>
                     <s-table-cell>
                       <MoneyDisplay amount={v.agreedCharge} currencyCode={v.currencyCode} />
                     </s-table-cell>

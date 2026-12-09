@@ -108,21 +108,23 @@ describe("Batch 1 Bug Fixes: Event Edit Route & Dashboard Recent/Upcoming Events
 
     // Cross-shop edit must fail safely
     const wrongShopResult = await updateEvent(shopB.id, event.id, parsed.data, prisma);
-    expect(wrongShopResult).toBeNull();
+    expect(wrongShopResult).toEqual({ status: "not_found" });
 
     // Valid shop edit persists all fields
-    const updated = await updateEvent(shopA.id, event.id, parsed.data, prisma);
-    expect(updated).not.toBeNull();
-    expect(updated?.name).toBe("Updated Gala Night");
-    expect(updated?.eventType).toBe("Reception");
-    expect(updated?.eventDate.toISOString().slice(0, 10)).toBe("2027-01-25");
-    expect(updated?.eventLocation).toBe("Udaipur");
-    expect(updated?.guestCount).toBe(120);
-    expect(updated?.packageTitle).toBe("Gold");
-    expect(updated?.sellingAmount.toFixed(2)).toBe("85000.00");
-    expect(updated?.estimatedBudget.toFixed(2)).toBe("35000.00");
-    expect(updated?.status).toBe("IN_PROGRESS");
-    expect(updated?.notes).toBe("Edited after client call");
+    const updateResult = await updateEvent(shopA.id, event.id, parsed.data, prisma);
+    expect(updateResult.status).toBe("updated");
+    if (updateResult.status !== "updated") return;
+    const updated = updateResult.event;
+    expect(updated.name).toBe("Updated Gala Night");
+    expect(updated.eventType).toBe("Reception");
+    expect(updated.eventDate.toISOString().slice(0, 10)).toBe("2027-01-25");
+    expect(updated.eventLocation).toBe("Udaipur");
+    expect(updated.guestCount).toBe(120);
+    expect(updated.packageTitle).toBe("Gold");
+    expect(updated.sellingAmount.toFixed(2)).toBe("85000.00");
+    expect(updated.estimatedBudget.toFixed(2)).toBe("35000.00");
+    expect(updated.status).toBe("IN_PROGRESS");
+    expect(updated.notes).toBe("Edited after client call");
   });
 
   it("shows manual events under Recent Events and filters/sorts Upcoming Events accurately by shop timezone", async () => {

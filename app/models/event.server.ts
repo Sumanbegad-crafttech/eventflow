@@ -1,6 +1,8 @@
 import { EventStatus, Prisma } from "@prisma/client";
+import type { Event } from "@prisma/client";
 import type { z } from "zod";
 import prisma from "../db.server";
+import { getUtcDayBounds } from "../lib/format";
 import type {
   assignVendorSchema,
   createEventSchema,
@@ -82,48 +84,163 @@ export async function createEvent(
   });
 }
 
+export interface VendorDateConflict {
+  vendorId: string;
+  vendorName: string;
+  conflictEventId: string;
+  conflictEventName: string;
+  conflictEventDate: Date;
+}
+
+async function findVendorDateConflicts(
+  tx: Prisma.TransactionClient,
+  params: {
+    shopId: string;
+    vendorIds: string[];
+    targetDate: Date;
+    excludeEventId?: string;
+  },
+): Promise<VendorDateConflict[]> {
+  if (params.vendorIds.length === 0) {
+    return [];
+  }
+  const { dayStart, dayEnd } = getUtcDayBounds(params.targetDate);
+  const rows = await tx.eventVendor.findMany({
+    where: {
+      shopId: params.shopId,
+      vendorId: { in: params.vendorIds },
+      event: {
+        ...(params.excludeEventId ? { id: { not: params.excludeEventId } } : {}),
+        status: { not: "CANCELLED" },
+        eventDate: { gte: dayStart, lte: dayEnd },
+      },
+    },
+    orderBy: [{ vendor: { vendorName: "asc" } }, { createdAt: "asc" }],
+    include: {
+      vendor: { select: { id: true, vendorName: true } },
+      event: { select: { id: true, name: true, eventDate: true } },
+    },
+  });
+
+  return rows.map((r) => ({
+    vendorId: r.vendor.id,
+    vendorName: r.vendor.vendorName,
+    conflictEventId: r.event.id,
+    conflictEventName: r.event.name,
+    conflictEventDate: r.event.eventDate,
+  }));
+}
+
+async function lockVendorRows(
+  tx: Prisma.TransactionClient,
+  shopId: string,
+  vendorIds: string[],
+) {
+  const uniqueSorted = Array.from(new Set(vendorIds)).sort();
+  if (uniqueSorted.length === 0) return;
+  await tx.$queryRaw`SELECT id FROM "Vendor" WHERE "shopId" = ${shopId} AND id IN (${Prisma.join(uniqueSorted)}) ORDER BY id ASC FOR UPDATE`;
+}
+
+export type UpdateEventResult =
+  | { status: "updated"; event: Event }
+  | { status: "not_found" }
+  | { status: "vendor_date_conflict"; conflicts: VendorDateConflict[] };
+
 export async function updateEvent(
   shopId: string,
   eventId: string,
   input: UpdateEventInput,
   db = prisma,
-) {
-  const existing = await db.event.findFirst({
-    where: { id: eventId, shopId },
-    select: { id: true },
-  });
-  if (!existing) {
-    return null;
-  }
+): Promise<UpdateEventResult> {
+  return db.$transaction(async (tx) => {
+    const existing = await tx.event.findFirst({
+      where: { id: eventId, shopId },
+      select: {
+        id: true,
+        eventVendors: { select: { vendorId: true } },
+      },
+    });
+    if (!existing) {
+      return { status: "not_found" };
+    }
 
-  return db.event.update({
-    where: { id: existing.id },
-    data: {
-      name: input.name,
-      eventType: input.eventType,
-      eventDate: input.eventDate,
-      eventLocation: input.eventLocation,
-      guestCount: input.guestCount,
-      packageTitle: input.packageTitle,
-      sellingAmount: new Prisma.Decimal(input.sellingAmount),
-      estimatedBudget: new Prisma.Decimal(input.estimatedBudget),
-      status: input.status,
-      notes: input.notes,
-    },
+    const assignedVendorIds = existing.eventVendors.map((ev) => ev.vendorId);
+    if (input.status !== "CANCELLED" && assignedVendorIds.length > 0) {
+      await lockVendorRows(tx, shopId, assignedVendorIds);
+      const conflicts = await findVendorDateConflicts(tx, {
+        shopId,
+        vendorIds: assignedVendorIds,
+        targetDate: input.eventDate,
+        excludeEventId: existing.id,
+      });
+      if (conflicts.length > 0) {
+        return { status: "vendor_date_conflict", conflicts };
+      }
+    }
+
+    const updated = await tx.event.update({
+      where: { id: existing.id },
+      data: {
+        name: input.name,
+        eventType: input.eventType,
+        eventDate: input.eventDate,
+        eventLocation: input.eventLocation,
+        guestCount: input.guestCount,
+        packageTitle: input.packageTitle,
+        sellingAmount: new Prisma.Decimal(input.sellingAmount),
+        estimatedBudget: new Prisma.Decimal(input.estimatedBudget),
+        status: input.status,
+        notes: input.notes,
+      },
+    });
+    return { status: "updated", event: updated };
   });
 }
+
+export type UpdateEventStatusResult =
+  | { status: "updated" }
+  | { status: "not_found" }
+  | { status: "vendor_date_conflict"; conflicts: VendorDateConflict[] };
 
 export async function updateEventStatus(
   shopId: string,
   eventId: string,
   status: EventStatus,
   db = prisma,
-) {
-  const result = await db.event.updateMany({
-    where: { id: eventId, shopId },
-    data: { status },
+): Promise<UpdateEventStatusResult> {
+  return db.$transaction(async (tx) => {
+    const existing = await tx.event.findFirst({
+      where: { id: eventId, shopId },
+      select: {
+        id: true,
+        eventDate: true,
+        eventVendors: { select: { vendorId: true } },
+      },
+    });
+    if (!existing) {
+      return { status: "not_found" };
+    }
+
+    const assignedVendorIds = existing.eventVendors.map((ev) => ev.vendorId);
+    if (status !== "CANCELLED" && assignedVendorIds.length > 0) {
+      await lockVendorRows(tx, shopId, assignedVendorIds);
+      const conflicts = await findVendorDateConflicts(tx, {
+        shopId,
+        vendorIds: assignedVendorIds,
+        targetDate: existing.eventDate,
+        excludeEventId: existing.id,
+      });
+      if (conflicts.length > 0) {
+        return { status: "vendor_date_conflict", conflicts };
+      }
+    }
+
+    await tx.event.updateMany({
+      where: { id: existing.id, shopId },
+      data: { status },
+    });
+    return { status: "updated" };
   });
-  return result.count > 0;
 }
 
 export async function deleteEvent(shopId: string, eventId: string, db = prisma) {
@@ -138,7 +255,13 @@ export async function deleteEvent(shopId: string, eventId: string, db = prisma) 
 export type AssignVendorResult =
   | { status: "assigned" }
   | { status: "not_found" }
-  | { status: "already_assigned" };
+  | { status: "already_assigned" }
+  | {
+      status: "date_conflict";
+      vendorName: string;
+      conflictEventName: string;
+      conflictEventDate: Date;
+    };
 
 export async function assignVendorToEvent(
   shopId: string,
@@ -147,41 +270,67 @@ export async function assignVendorToEvent(
   input: AssignVendorInput,
   db = prisma,
 ): Promise<AssignVendorResult> {
-  const [event, vendor] = await Promise.all([
-    db.event.findFirst({ where: { id: eventId, shopId }, select: { id: true } }),
-    db.vendor.findFirst({
-      where: { id: input.vendorId, shopId },
-      select: { id: true, charges: true },
-    }),
-  ]);
+  return db.$transaction(async (tx) => {
+    const [event, vendor] = await Promise.all([
+      tx.event.findFirst({
+        where: { id: eventId, shopId },
+        select: { id: true, eventDate: true, status: true },
+      }),
+      tx.vendor.findFirst({
+        where: { id: input.vendorId, shopId },
+        select: { id: true, vendorName: true, charges: true },
+      }),
+    ]);
 
-  if (!event || !vendor) {
-    return { status: "not_found" };
-  }
+    if (!event || !vendor) {
+      return { status: "not_found" };
+    }
 
-  const existing = await db.eventVendor.findUnique({
-    where: { eventId_vendorId: { eventId: event.id, vendorId: vendor.id } },
-    select: { id: true },
+    // Serialize concurrent assignment requests for this vendor so two quick clicks cannot double-book.
+    await lockVendorRows(tx, shopId, [vendor.id]);
+
+    const existing = await tx.eventVendor.findUnique({
+      where: { eventId_vendorId: { eventId: event.id, vendorId: vendor.id } },
+      select: { id: true },
+    });
+    if (existing) {
+      return { status: "already_assigned" };
+    }
+
+    if (event.status !== "CANCELLED") {
+      const conflicts = await findVendorDateConflicts(tx, {
+        shopId,
+        vendorIds: [vendor.id],
+        targetDate: event.eventDate,
+        excludeEventId: event.id,
+      });
+      if (conflicts.length > 0) {
+        const first = conflicts[0];
+        return {
+          status: "date_conflict",
+          vendorName: first.vendorName,
+          conflictEventName: first.conflictEventName,
+          conflictEventDate: first.conflictEventDate,
+        };
+      }
+    }
+
+    await tx.eventVendor.create({
+      data: {
+        shopId,
+        eventId: event.id,
+        vendorId: vendor.id,
+        agreedCharge:
+          input.agreedCharge !== null
+            ? new Prisma.Decimal(input.agreedCharge)
+            : vendor.charges,
+        currencyCode,
+        notes: input.notes,
+      },
+    });
+
+    return { status: "assigned" };
   });
-  if (existing) {
-    return { status: "already_assigned" };
-  }
-
-  await db.eventVendor.create({
-    data: {
-      shopId,
-      eventId: event.id,
-      vendorId: vendor.id,
-      agreedCharge:
-        input.agreedCharge !== null
-          ? new Prisma.Decimal(input.agreedCharge)
-          : vendor.charges,
-      currencyCode,
-      notes: input.notes,
-    },
-  });
-
-  return { status: "assigned" };
 }
 
 export async function updateEventVendor(
