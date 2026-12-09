@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { redirect, useFetcher, useLoaderData } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { EventStatus, TaskStatus } from "@prisma/client";
@@ -170,7 +170,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
-  const { shop } = await requireAuthenticatedShop(request);
+  const { shop, redirect } = await requireAuthenticatedShop(request);
   const eventId = params.id;
   if (!eventId) {
     throw new Response("Event not found", { status: 404 });

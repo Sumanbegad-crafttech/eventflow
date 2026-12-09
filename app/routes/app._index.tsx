@@ -1,10 +1,9 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
-import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
-import { calculateDashboardEstimatedProfit, sumDecimals } from "../lib/finance.server";
-import { formatMoney, getShopTodayStartUtc } from "../lib/format";
+import { getDashboardData } from "../models/dashboard.server";
+import { formatMoney } from "../lib/format";
 import { SummaryCard } from "../components/SummaryCard";
 import {
   BookingStatusBadge,
@@ -20,135 +19,24 @@ import { EmptyStateCard } from "../components/EmptyStateCard";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
-  const todayStart = getShopTodayStartUtc(shop.ianaTimezone);
-
-  const [
-    totalBookings,
-    pendingBookings,
-    totalEvents,
-    upcomingEventsCount,
-    completedEventsCount,
-    pendingTasksCount,
-    totalVendors,
-    expenseAggregate,
-    nonCancelledEventsForProfit,
-    recentBookings,
-    upcomingEvents,
-    pendingTasks,
-    recentExpenses,
-  ] = await Promise.all([
-    prisma.booking.count({ where: { shopId: shop.id } }),
-    prisma.booking.count({ where: { shopId: shop.id, status: "PENDING" } }),
-    prisma.event.count({ where: { shopId: shop.id } }),
-    prisma.event.count({
-      where: {
-        shopId: shop.id,
-        eventDate: { gte: todayStart },
-        status: { notIn: ["COMPLETED", "CANCELLED"] },
-      },
-    }),
-    prisma.event.count({ where: { shopId: shop.id, status: "COMPLETED" } }),
-    prisma.task.count({ where: { shopId: shop.id, status: { not: "COMPLETED" } } }),
-    prisma.vendor.count({ where: { shopId: shop.id } }),
-    prisma.expense.aggregate({
-      where: { shopId: shop.id },
-      _sum: { amount: true },
-    }),
-    prisma.event.findMany({
-      where: { shopId: shop.id, status: { not: "CANCELLED" } },
-      select: { status: true, sellingAmount: true, estimatedBudget: true },
-    }),
-    prisma.booking.findMany({
-      where: { shopId: shop.id },
-      orderBy: { createdAt: "desc" },
-      take: 5,
-      include: { shopifyOrder: { select: { orderName: true } } },
-    }),
-    prisma.event.findMany({
-      where: {
-        shopId: shop.id,
-        eventDate: { gte: todayStart },
-        status: { notIn: ["COMPLETED", "CANCELLED"] },
-      },
-      orderBy: { eventDate: "asc" },
-      take: 5,
-      include: { customer: { select: { fullName: true } } },
-    }),
-    prisma.task.findMany({
-      where: { shopId: shop.id, status: { not: "COMPLETED" } },
-      orderBy: [{ dueDate: "asc" }],
-      take: 8,
-      include: { event: { select: { id: true, name: true } } },
-    }),
-    prisma.expense.findMany({
-      where: { shopId: shop.id },
-      orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }],
-      take: 5,
-      include: { event: { select: { id: true, name: true } } },
-    }),
-  ]);
-
-  const totalExpenses = sumDecimals([expenseAggregate._sum.amount]).toFixed(2);
-  const estimatedProfit = calculateDashboardEstimatedProfit(nonCancelledEventsForProfit);
+  const data = await getDashboardData(shop.id, shop.ianaTimezone);
 
   return {
     shop,
-    todayIso: todayStart.toISOString(),
-    stats: {
-      totalBookings,
-      totalEvents,
-      upcomingEventsCount,
-      completedEventsCount,
-      pendingBookings,
-      pendingTasksCount,
-      totalVendors,
-      totalExpenses,
-      estimatedProfit,
-    },
-    recentBookings: recentBookings.map((b) => ({
-      id: b.id,
-      customerName: b.customerName,
-      eventType: b.eventType,
-      eventDate: b.eventDate?.toISOString() ?? null,
-      bookingAmount: b.bookingAmount.toFixed(2),
-      currencyCode: b.currencyCode,
-      status: b.status,
-      orderName: b.shopifyOrder?.orderName ?? "Manual",
-    })),
-    upcomingEvents: upcomingEvents.map((e) => ({
-      id: e.id,
-      name: e.name,
-      customerName: e.customer.fullName,
-      eventDate: e.eventDate.toISOString(),
-      eventLocation: e.eventLocation,
-      status: e.status,
-    })),
-    pendingTasks: pendingTasks.map((t) => ({
-      id: t.id,
-      title: t.title,
-      eventId: t.event.id,
-      eventName: t.event.name,
-      dueDate: t.dueDate.toISOString(),
-      priority: t.priority,
-      status: t.status,
-      isOverdue: t.dueDate < todayStart,
-    })),
-    recentExpenses: recentExpenses.map((ex) => ({
-      id: ex.id,
-      title: ex.title,
-      category: ex.category,
-      eventId: ex.event.id,
-      eventName: ex.event.name,
-      amount: ex.amount.toFixed(2),
-      currencyCode: ex.currencyCode,
-      expenseDate: ex.expenseDate.toISOString(),
-    })),
+    ...data,
   };
 };
 
 export default function DashboardPage() {
-  const { shop, stats, recentBookings, upcomingEvents, pendingTasks, recentExpenses } =
-    useLoaderData<typeof loader>();
+  const {
+    shop,
+    stats,
+    recentBookings,
+    recentEvents,
+    upcomingEvents,
+    pendingTasks,
+    recentExpenses,
+  } = useLoaderData<typeof loader>();
 
   return (
     <s-page heading="EventFlow Dashboard" inlineSize="large">
@@ -229,42 +117,100 @@ export default function DashboardPage() {
         )}
       </s-section>
 
+      <s-section heading="Recent Events">
+        <s-stack direction="block" gap="small-200">
+          <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+            <s-text color="subdued">Latest created events (all statuses, including manual events)</s-text>
+            <s-link href="/app/events">View all</s-link>
+          </s-stack>
+          {recentEvents.length === 0 ? (
+            <EmptyStateCard
+              heading="No events yet"
+              subheading="Create an event manually or convert a confirmed booking to track it here."
+              actionLabel="Create Event"
+              actionHref="/app/events/new"
+            />
+          ) : (
+            <s-table variant="auto">
+              <s-table-header-row>
+                <s-table-header>Event</s-table-header>
+                <s-table-header>Customer</s-table-header>
+                <s-table-header>Type</s-table-header>
+                <s-table-header>Date</s-table-header>
+                <s-table-header>Amount</s-table-header>
+                <s-table-header>Source</s-table-header>
+                <s-table-header>Status</s-table-header>
+              </s-table-header-row>
+              <s-table-body>
+                {recentEvents.map((ev) => (
+                  <s-table-row key={ev.id}>
+                    <s-table-cell>
+                      <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                    </s-table-cell>
+                    <s-table-cell>{ev.customerName}</s-table-cell>
+                    <s-table-cell>{ev.eventType}</s-table-cell>
+                    <s-table-cell>
+                      <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                    </s-table-cell>
+                    <s-table-cell>
+                      <MoneyDisplay amount={ev.sellingAmount} currencyCode={ev.currencyCode} />
+                    </s-table-cell>
+                    <s-table-cell>{ev.source}</s-table-cell>
+                    <s-table-cell>
+                      <EventStatusBadge status={ev.status} />
+                    </s-table-cell>
+                  </s-table-row>
+                ))}
+              </s-table-body>
+            </s-table>
+          )}
+        </s-stack>
+      </s-section>
+
       <s-section heading="Upcoming Events">
-        {upcomingEvents.length === 0 ? (
-          <EmptyStateCard
-            heading="No upcoming events"
-            subheading="Convert a confirmed booking or create an event manually to track vendors, tasks, and expenses."
-            actionLabel="Create Event"
-            actionHref="/app/events/new"
-          />
-        ) : (
-          <s-table variant="auto">
-            <s-table-header-row>
-              <s-table-header>Event</s-table-header>
-              <s-table-header>Customer</s-table-header>
-              <s-table-header>Date</s-table-header>
-              <s-table-header>Location</s-table-header>
-              <s-table-header>Status</s-table-header>
-            </s-table-header-row>
-            <s-table-body>
-              {upcomingEvents.map((ev) => (
-                <s-table-row key={ev.id}>
-                  <s-table-cell>
-                    <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                  </s-table-cell>
-                  <s-table-cell>{ev.customerName}</s-table-cell>
-                  <s-table-cell>
-                    <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                  </s-table-cell>
-                  <s-table-cell>{ev.eventLocation}</s-table-cell>
-                  <s-table-cell>
-                    <EventStatusBadge status={ev.status} />
-                  </s-table-cell>
-                </s-table-row>
-              ))}
-            </s-table-body>
-          </s-table>
-        )}
+        <s-stack direction="block" gap="small-200">
+          <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+            <s-text color="subdued">
+              Non-cancelled, non-completed events dated today or later (sorted by date)
+            </s-text>
+            <s-link href="/app/events">View all</s-link>
+          </s-stack>
+          {upcomingEvents.length === 0 ? (
+            <EmptyStateCard
+              heading="No upcoming events"
+              subheading="Convert a confirmed booking or create an event manually to track vendors, tasks, and expenses."
+              actionLabel="Create Event"
+              actionHref="/app/events/new"
+            />
+          ) : (
+            <s-table variant="auto">
+              <s-table-header-row>
+                <s-table-header>Event</s-table-header>
+                <s-table-header>Customer</s-table-header>
+                <s-table-header>Date</s-table-header>
+                <s-table-header>Location</s-table-header>
+                <s-table-header>Status</s-table-header>
+              </s-table-header-row>
+              <s-table-body>
+                {upcomingEvents.map((ev) => (
+                  <s-table-row key={ev.id}>
+                    <s-table-cell>
+                      <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                    </s-table-cell>
+                    <s-table-cell>{ev.customerName}</s-table-cell>
+                    <s-table-cell>
+                      <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                    </s-table-cell>
+                    <s-table-cell>{ev.eventLocation}</s-table-cell>
+                    <s-table-cell>
+                      <EventStatusBadge status={ev.status} />
+                    </s-table-cell>
+                  </s-table-row>
+                ))}
+              </s-table-body>
+            </s-table>
+          )}
+        </s-stack>
       </s-section>
 
       <s-section heading="Pending Tasks">
