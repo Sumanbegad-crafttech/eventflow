@@ -18,7 +18,7 @@ import {
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
 } from "../lib/format";
-import { ListFiltersBar } from "../components/ListFiltersBar";
+import { FilterSelectField, ListFiltersBar } from "../components/ListFiltersBar";
 import {
   OverdueBadge,
   TaskPriorityBadge,
@@ -442,14 +442,12 @@ export default function TasksPage() {
             clearHref="/app/tasks"
             hasActiveFilters={hasActiveFilters}
           >
-            <input type="hidden" name="eventId" value={eventFilter} />
-            <input type="hidden" name="status" value={statusFilter} />
-            <input type="hidden" name="priority" value={priorityFilter} />
-            <input type="hidden" name="sort" value={sortFilter} />
-            <s-select
+            <FilterSelectField
+              name="eventId"
               label="Event"
               value={eventFilter}
-              onChange={(e) => setEventFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.eventId}
+              onValueChange={setEventFilter}
             >
               <s-option value="">All events</s-option>
               {events.map((ev) => (
@@ -457,11 +455,13 @@ export default function TasksPage() {
                   {ev.name}
                 </s-option>
               ))}
-            </s-select>
-            <s-select
+            </FilterSelectField>
+            <FilterSelectField
+              name="status"
               label="Status"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.status}
+              onValueChange={setStatusFilter}
             >
               <s-option value="">All statuses</s-option>
               <s-option value="OPEN">Pending (To Do &amp; In Progress)</s-option>
@@ -470,11 +470,13 @@ export default function TasksPage() {
                   {label}
                 </s-option>
               ))}
-            </s-select>
-            <s-select
+            </FilterSelectField>
+            <FilterSelectField
+              name="priority"
               label="Priority"
               value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.priority}
+              onValueChange={setPriorityFilter}
             >
               <s-option value="">All priorities</s-option>
               {Object.entries(TASK_PRIORITY_LABELS).map(([val, label]) => (
@@ -482,15 +484,17 @@ export default function TasksPage() {
                   {label}
                 </s-option>
               ))}
-            </s-select>
-            <s-select
+            </FilterSelectField>
+            <FilterSelectField
+              name="sort"
               label="Sort by Due Date"
               value={sortFilter}
-              onChange={(e) => setSortFilter(e.currentTarget.value ?? "asc")}
+              committedValue={filters.sort}
+              onValueChange={setSortFilter}
             >
               <s-option value="asc">Due Date (Earliest first, Completed last)</s-option>
               <s-option value="desc">Due Date (Latest first, Completed last)</s-option>
-            </s-select>
+            </FilterSelectField>
           </ListFiltersBar>
 
           {tasks.length === 0 ? (

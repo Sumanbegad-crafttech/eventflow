@@ -9,7 +9,12 @@ import { requireAuthenticatedShop } from "../models/shop.server";
 import { buildBookingsOrderBy } from "../models/list-queries.server";
 import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
-import { ListFiltersBar } from "../components/ListFiltersBar";
+import {
+  FilterDateField,
+  FilterSelectField,
+  FilterTextField,
+  ListFiltersBar,
+} from "../components/ListFiltersBar";
 import { PaginatedTable } from "../components/PaginatedTable";
 import { BookingStatusBadge, ShopifyPaymentBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
@@ -224,15 +229,12 @@ export default function BookingsListPage() {
             clearHref="/app/bookings"
             hasActiveFilters={hasActiveFilters}
           >
-            <input type="hidden" name="status" value={statusFilter} />
-            <input type="hidden" name="eventType" value={typeFilter} />
-            <input type="hidden" name="from" value={fromFilter} />
-            <input type="hidden" name="to" value={toFilter} />
-            <input type="hidden" name="sort" value={sortFilter} />
-            <s-select
+            <FilterSelectField
+              name="status"
               label="Booking Status"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.status}
+              onValueChange={setStatusFilter}
             >
               <s-option value="">All statuses</s-option>
               {Object.entries(BOOKING_STATUS_LABELS).map(([val, label]) => (
@@ -240,32 +242,38 @@ export default function BookingsListPage() {
                   {label}
                 </s-option>
               ))}
-            </s-select>
-            <s-text-field
+            </FilterSelectField>
+            <FilterTextField
+              name="eventType"
               label="Event Type"
-              autocomplete="off"
               placeholder="e.g. Wedding"
               value={typeFilter}
-              onInput={(e) => setTypeFilter(e.currentTarget.value ?? "")}
+              onValueChange={setTypeFilter}
             />
-            <s-date-field
+            <FilterDateField
+              name="from"
               label="Event From"
               value={fromFilter}
-              onChange={(e) => setFromFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.from}
+              onValueChange={setFromFilter}
             />
-            <s-date-field
+            <FilterDateField
+              name="to"
               label="Event To"
               value={toFilter}
-              onChange={(e) => setToFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.to}
+              onValueChange={setToFilter}
             />
-            <s-select
+            <FilterSelectField
+              name="sort"
               label="Sort by Event Date"
               value={sortFilter}
-              onChange={(e) => setSortFilter(e.currentTarget.value ?? "asc")}
+              committedValue={filters.sort}
+              onValueChange={setSortFilter}
             >
               <s-option value="asc">Event Date (Earliest first)</s-option>
               <s-option value="desc">Event Date (Latest first)</s-option>
-            </s-select>
+            </FilterSelectField>
           </ListFiltersBar>
 
           <s-text color="subdued">Showing {bookings.length} of {totalCount} bookings</s-text>

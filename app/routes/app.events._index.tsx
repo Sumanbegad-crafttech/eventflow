@@ -7,7 +7,12 @@ import { requireAuthenticatedShop } from "../models/shop.server";
 import { buildEventsListQuery } from "../models/list-queries.server";
 import { sumDecimals } from "../lib/finance.server";
 import { EVENT_STATUS_LABELS } from "../lib/format";
-import { ListFiltersBar } from "../components/ListFiltersBar";
+import {
+  FilterDateField,
+  FilterSelectField,
+  FilterTextField,
+  ListFiltersBar,
+} from "../components/ListFiltersBar";
 import { PaginatedTable } from "../components/PaginatedTable";
 import { EventStatusBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
@@ -146,16 +151,12 @@ export default function EventsListPage() {
             clearHref="/app/events"
             hasActiveFilters={hasActiveFilters}
           >
-            <input type="hidden" name="status" value={statusFilter} />
-            <input type="hidden" name="upcoming" value={upcomingFilter} />
-            <input type="hidden" name="eventType" value={typeFilter} />
-            <input type="hidden" name="from" value={fromFilter} />
-            <input type="hidden" name="to" value={toFilter} />
-            <input type="hidden" name="sort" value={sortFilter} />
-            <s-select
+            <FilterSelectField
+              name="status"
               label="Status"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.status}
+              onValueChange={setStatusFilter}
             >
               <s-option value="">All statuses</s-option>
               {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
@@ -163,40 +164,48 @@ export default function EventsListPage() {
                   {label}
                 </s-option>
               ))}
-            </s-select>
-            <s-select
+            </FilterSelectField>
+            <FilterSelectField
+              name="upcoming"
               label="View"
               value={upcomingFilter}
-              onChange={(e) => setUpcomingFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.upcoming}
+              onValueChange={setUpcomingFilter}
             >
               <s-option value="">All events</s-option>
               <s-option value="1">Upcoming (today+, active)</s-option>
-            </s-select>
-            <s-text-field
+            </FilterSelectField>
+            <FilterTextField
+              name="eventType"
               label="Event Type"
-              autocomplete="off"
               placeholder="e.g. Corporate"
               value={typeFilter}
-              onInput={(e) => setTypeFilter(e.currentTarget.value ?? "")}
+              onValueChange={setTypeFilter}
             />
-            <s-date-field
+            <FilterDateField
+              name="from"
               label="From"
               value={fromFilter}
-              onChange={(e) => setFromFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.from}
+              onValueChange={setFromFilter}
             />
-            <s-date-field
+            <FilterDateField
+              name="to"
               label="To"
               value={toFilter}
-              onChange={(e) => setToFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.to}
+              onValueChange={setToFilter}
             />
-            <s-select
+            <FilterSelectField
+              name="sort"
               label="Sort by Date"
               value={sortFilter}
-              onChange={(e) => setSortFilter(e.currentTarget.value ?? "asc")}
+              committedValue={filters.sort}
+              onValueChange={setSortFilter}
             >
               <s-option value="asc">Event Date (Earliest first)</s-option>
               <s-option value="desc">Event Date (Latest first)</s-option>
-            </s-select>
+            </FilterSelectField>
           </ListFiltersBar>
 
           <s-text color="subdued">Showing {events.length} of {totalCount} events</s-text>

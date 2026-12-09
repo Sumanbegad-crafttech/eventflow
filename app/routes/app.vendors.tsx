@@ -9,7 +9,7 @@ import { requireAuthenticatedShop } from "../models/shop.server";
 import { createVendor, deleteVendor, updateVendor } from "../models/vendor.server";
 import { parseFormWithSchema, vendorFormSchema } from "../lib/validation.server";
 import { VENDOR_CATEGORY_LABELS } from "../lib/format";
-import { ListFiltersBar } from "../components/ListFiltersBar";
+import { FilterSelectField, ListFiltersBar } from "../components/ListFiltersBar";
 import { PaginatedTable } from "../components/PaginatedTable";
 import { VendorCategoryBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
@@ -447,11 +447,12 @@ export default function VendorsPage() {
             clearHref="/app/vendors"
             hasActiveFilters={hasActiveFilters}
           >
-            <input type="hidden" name="category" value={categoryFilter} />
-            <s-select
+            <FilterSelectField
+              name="category"
               label="Service Category"
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.category}
+              onValueChange={setCategoryFilter}
             >
               <s-option value="">All categories</s-option>
               {Object.entries(VENDOR_CATEGORY_LABELS).map(([val, label]) => (
@@ -459,7 +460,7 @@ export default function VendorsPage() {
                   {label}
                 </s-option>
               ))}
-            </s-select>
+            </FilterSelectField>
           </ListFiltersBar>
 
           <s-text color="subdued">Showing {vendors.length} of {totalCount} vendors</s-text>

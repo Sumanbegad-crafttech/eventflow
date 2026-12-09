@@ -11,7 +11,11 @@ import { createExpense, deleteExpense, updateExpense } from "../models/expense.s
 import { expenseFormSchema, parseFormWithSchema } from "../lib/validation.server";
 import { sumDecimals } from "../lib/finance.server";
 import { EXPENSE_CATEGORY_LABELS, formatMoney } from "../lib/format";
-import { ListFiltersBar } from "../components/ListFiltersBar";
+import {
+  FilterDateField,
+  FilterSelectField,
+  ListFiltersBar,
+} from "../components/ListFiltersBar";
 import { SummaryCard } from "../components/SummaryCard";
 import { ExpenseCategoryBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
@@ -409,15 +413,12 @@ export default function ExpensesPage() {
             clearHref="/app/expenses"
             hasActiveFilters={hasActiveFilters}
           >
-            <input type="hidden" name="eventId" value={eventFilter} />
-            <input type="hidden" name="category" value={categoryFilter} />
-            <input type="hidden" name="from" value={fromFilter} />
-            <input type="hidden" name="to" value={toFilter} />
-            <input type="hidden" name="sort" value={sortFilter} />
-            <s-select
+            <FilterSelectField
+              name="eventId"
               label="Event"
               value={eventFilter}
-              onChange={(e) => setEventFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.eventId}
+              onValueChange={setEventFilter}
             >
               <s-option value="">All events</s-option>
               {events.map((ev) => (
@@ -425,11 +426,13 @@ export default function ExpensesPage() {
                   {ev.name}
                 </s-option>
               ))}
-            </s-select>
-            <s-select
+            </FilterSelectField>
+            <FilterSelectField
+              name="category"
               label="Category"
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.category}
+              onValueChange={setCategoryFilter}
             >
               <s-option value="">All categories</s-option>
               {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
@@ -437,25 +440,31 @@ export default function ExpensesPage() {
                   {label}
                 </s-option>
               ))}
-            </s-select>
-            <s-date-field
+            </FilterSelectField>
+            <FilterDateField
+              name="from"
               label="From"
               value={fromFilter}
-              onChange={(e) => setFromFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.from}
+              onValueChange={setFromFilter}
             />
-            <s-date-field
+            <FilterDateField
+              name="to"
               label="To"
               value={toFilter}
-              onChange={(e) => setToFilter(e.currentTarget.value ?? "")}
+              committedValue={filters.to}
+              onValueChange={setToFilter}
             />
-            <s-select
+            <FilterSelectField
+              name="sort"
               label="Sort by Date"
               value={sortFilter}
-              onChange={(e) => setSortFilter(e.currentTarget.value ?? "desc")}
+              committedValue={filters.sort}
+              onValueChange={setSortFilter}
             >
               <s-option value="desc">Expense Date (Newest first)</s-option>
               <s-option value="asc">Expense Date (Oldest first)</s-option>
-            </s-select>
+            </FilterSelectField>
           </ListFiltersBar>
 
           {expenses.length === 0 ? (
