@@ -24,7 +24,7 @@ import { EventStatusBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
-import { DateBlockBadge, InitialsAvatar } from "../components/DesignPrimitives";
+import { DateBlockBadge, InitialsAvatar, SectionHeader } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 const EVENT_TABS: StatusTabItem[] = [
@@ -188,89 +188,101 @@ export default function EventsListPage() {
         Create Event
       </s-button>
 
-      <s-section>
-        <s-stack direction="block" gap="base">
-          <ListFiltersBar
-            action="/app/events"
-            searchPlaceholder="Search events, customer, location..."
-            searchValue={filters.q}
-            clearHref="/app/events"
-            hasActiveFilters={hasActiveFilters}
-            tabs={EVENT_TABS}
-            activeTabId={activeTabId}
-            hiddenParams={{ status: filters.status, upcoming: filters.upcoming }}
-            extraFilterCount={extraFilterCount}
-            chips={chips}
-            showApplyInPanel
-            onClearChip={(keys) => {
-              if (keys.includes("eventType")) setTypeFilter("");
-              if (keys.includes("from")) setFromFilter("");
-              if (keys.includes("to")) setToFilter("");
-            }}
-          >
-            <FilterTextField
-              name="eventType"
-              label="Event Type"
-              placeholder="e.g. Corporate"
-              value={typeFilter}
-              onValueChange={setTypeFilter}
-            />
-            <FilterDateField
-              name="from"
-              label="From"
-              value={fromFilter}
-              committedValue={filters.from}
-              onValueChange={setFromFilter}
-            />
-            <FilterDateField
-              name="to"
-              label="To"
-              value={toFilter}
-              committedValue={filters.to}
-              onValueChange={setToFilter}
-            />
-          </ListFiltersBar>
+      <s-stack direction="block" gap="base">
+        <div className="ef-hero ef-card--events">
+          <SectionHeader
+            title="Events Workspace"
+            subtitle="Track confirmed weddings, corporate functions, budgets, and execution progress"
+            icon="calendar"
+            topic="events"
+          />
+        </div>
 
-          <div className="ef-result-bar">
-            <s-text color="subdued">
-              {formatResultRange({
-                totalCount,
-                page: filters.page,
-                pageSize,
-                itemCount: events.length,
-                nounPlural: "events",
-              })}
-            </s-text>
-            <s-stack direction="inline" gap="small-100">
-              <s-button
-                variant={viewMode === "table" ? "primary" : "secondary"}
-                icon="list-bulleted"
-                onClick={() => setViewMode("table")}
-              >
-                Table
-              </s-button>
-              <s-button
-                variant={viewMode === "cards" ? "primary" : "secondary"}
-                icon="grid"
-                onClick={() => setViewMode("cards")}
-              >
-                Cards
-              </s-button>
-            </s-stack>
-          </div>
+        <ListFiltersBar
+          action="/app/events"
+          searchPlaceholder="Search events, customer, location..."
+          searchValue={filters.q}
+          clearHref="/app/events"
+          hasActiveFilters={hasActiveFilters}
+          tabs={EVENT_TABS}
+          activeTabId={activeTabId}
+          hiddenParams={{ status: filters.status, upcoming: filters.upcoming }}
+          extraFilterCount={extraFilterCount}
+          chips={chips}
+          topic="events"
+          showApplyInPanel
+          onClearChip={(keys) => {
+            if (keys.includes("eventType")) setTypeFilter("");
+            if (keys.includes("from")) setFromFilter("");
+            if (keys.includes("to")) setToFilter("");
+          }}
+        >
+          <FilterTextField
+            name="eventType"
+            label="Event Type"
+            placeholder="e.g. Corporate"
+            value={typeFilter}
+            onValueChange={setTypeFilter}
+          />
+          <FilterDateField
+            name="from"
+            label="From"
+            value={fromFilter}
+            committedValue={filters.from}
+            onValueChange={setFromFilter}
+          />
+          <FilterDateField
+            name="to"
+            label="To"
+            value={toFilter}
+            committedValue={filters.to}
+            onValueChange={setToFilter}
+          />
+        </ListFiltersBar>
 
-          {events.length === 0 ? (
-            <EmptyStateCard
-              heading="No events yet"
-              subheading="Create your first event manually or convert a confirmed booking."
-              actionLabel="Create Event"
-              actionHref="/app/events/new"
-            />
-          ) : viewMode === "cards" ? (
-            <s-stack direction="block" gap="base">
-              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(300px, 1fr))" gap="base">
-                {events.map((ev, idx) => (
-                  <div key={ev.id} className="ef-list-card">
+        <section className="ef-card ef-card--events">
+          <s-stack direction="block" gap="base">
+            <div className="ef-result-bar">
+              <s-text color="subdued">
+                {formatResultRange({
+                  totalCount,
+                  page: filters.page,
+                  pageSize,
+                  itemCount: events.length,
+                  nounPlural: "events",
+                })}
+              </s-text>
+              <s-stack direction="inline" gap="small-100">
+                <s-button
+                  variant={viewMode === "table" ? "primary" : "secondary"}
+                  icon="list-bulleted"
+                  onClick={() => setViewMode("table")}
+                >
+                  Table
+                </s-button>
+                <s-button
+                  variant={viewMode === "cards" ? "primary" : "secondary"}
+                  icon="grid"
+                  onClick={() => setViewMode("cards")}
+                >
+                  Cards
+                </s-button>
+              </s-stack>
+            </div>
+
+            {events.length === 0 ? (
+              <EmptyStateCard
+                heading="No events yet"
+                subheading="Create your first event manually or convert a confirmed booking."
+                actionLabel="Create Event"
+                actionHref="/app/events/new"
+                tone="accent"
+              />
+            ) : viewMode === "cards" ? (
+              <s-stack direction="block" gap="base">
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(300px, 1fr))" gap="base">
+                  {events.map((ev, idx) => (
+                    <div key={ev.id} className="ef-list-card ef-card--events">
                     <s-stack direction="block" gap="small-200">
                       <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="small-200">
                         <s-stack direction="inline" alignItems="center" gap="small-200">
@@ -348,7 +360,7 @@ export default function EventsListPage() {
               ) : null}
             </s-stack>
           ) : (
-            <div className="ef-table-wrap">
+            <div className="ef-table-wrap ef-topic--events">
               <PaginatedTable
                 hasNextPage={hasNextPage}
                 hasPreviousPage={hasPreviousPage}
@@ -419,8 +431,9 @@ export default function EventsListPage() {
               </PaginatedTable>
             </div>
           )}
-        </s-stack>
-      </s-section>
+          </s-stack>
+        </section>
+      </s-stack>
     </s-page>
   );
 }
