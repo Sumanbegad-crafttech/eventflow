@@ -26,6 +26,7 @@ import {
   updateEventVendorSchema,
 } from "../lib/validation.server";
 import { calculateEventFinancials } from "../lib/finance.server";
+import { getDaysUntilLabel, getRelativeDueLabel } from "../lib/display-helpers";
 import {
   EVENT_STATUS_LABELS,
   EXPENSE_CATEGORY_LABELS,
@@ -46,10 +47,28 @@ import {
 } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
-import { SummaryCard } from "../components/SummaryCard";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
+import {
+  DateBlockBadge,
+  InitialsAvatar,
+  ProgressBar,
+  SectionHeader,
+} from "../components/DesignPrimitives";
+import { CategoryBreakdownChart, type CategoryDatum } from "../components/MiniCharts";
+
+const EXPENSE_TONE_MAP: Record<string, CategoryDatum["tone"]> = {
+  DECORATION: "accent",
+  CATERING: "warm",
+  PHOTOGRAPHY: "info",
+  VIDEOGRAPHY: "info",
+  VENUE: "success",
+  SOUND_LIGHTING: "warning",
+  TRANSPORT: "neutral",
+  STAFF: "accent",
+  OTHER: "neutral",
+};
 
 interface ActionResponse {
   ok: boolean;
@@ -142,6 +161,28 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     agreedVendorCharges: event.eventVendors.map((ev) => ev.agreedCharge ?? ev.vendor.charges),
   });
 
+  const expenseTotalsByCategory = new Map<string, number>();
+  for (const ex of event.expenses) {
+    expenseTotalsByCategory.set(
+      ex.category,
+      (expenseTotalsByCategory.get(ex.category) ?? 0) + Number(ex.amount.toString()),
+    );
+  }
+  const expenseBreakdown: CategoryDatum[] = Array.from(expenseTotalsByCategory.entries())
+    .map(([key, amount]) => ({
+      key,
+      label: EXPENSE_CATEGORY_LABELS[key as keyof typeof EXPENSE_CATEGORY_LABELS] ?? key,
+      amount,
+      tone: EXPENSE_TONE_MAP[key] ?? "neutral",
+    }))
+    .sort((a, b) => b.amount - a.amount);
+
+  const daysUntilLabel = getDaysUntilLabel(
+    event.eventDate,
+    event.status,
+    shop.ianaTimezone,
+  );
+
   return {
     shop,
     shopVendors: shopVendors.map((v) => ({
@@ -160,6 +201,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       name: event.name,
       eventType: event.eventType,
       eventDate: event.eventDate.toISOString(),
+      daysUntilLabel,
       eventLocation: event.eventLocation,
       guestCount: event.guestCount,
       packageTitle: event.packageTitle,
@@ -193,6 +235,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         priority: t.priority,
         status: t.status,
         isOverdue: t.status !== "COMPLETED" && t.dueDate < todayStart,
+        relativeDueLabel: getRelativeDueLabel(t.dueDate, t.status, shop.ianaTimezone),
       })),
       expenses: event.expenses.map((ex) => ({
         id: ex.id,
@@ -204,6 +247,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         expenseDateYmd: ex.expenseDate.toISOString().slice(0, 10),
         description: ex.description ?? "",
       })),
+      expenseBreakdown,
       financials,
     },
   };
@@ -433,6 +477,9 @@ export default function EventDetailPage() {
   const shopify = useAppBridge();
 
   const [eventStatus, setEventStatus] = useState(event.status);
+  const [activeTab, setActiveTab] = useState<
+    "all" | "overview" | "financials" | "vendors" | "tasks" | "expenses"
+  >("all");
 
   // Vendor assignment state
   const firstSelectableVendor =
@@ -497,6 +544,23 @@ export default function EventDetailPage() {
   const isSubmitting = fetcher.state !== "idle";
   const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
   const { financials } = event;
+  const completedTasksCount = event.tasks.filter((t) => t.status === "COMPLETED").length;
+  const estimatedBudgetNum = Number(financials.estimatedBudget);
+  const actualExpensesNum = Number(financials.actualExpenses);
+  const budgetTone =
+    estimatedBudgetNum > 0 && actualExpensesNum > estimatedBudgetNum
+      ? "critical"
+      : estimatedBudgetNum > 0 && actualExpensesNum / estimatedBudgetNum >= 0.8
+        ? "warning"
+        : "success";
+  const estProfitNum = Number(financials.estimatedProfit);
+  const actProfitNum = Number(financials.actualProfit);
+
+  const showOverview = activeTab === "all" || activeTab === "overview";
+  const showFinancials = activeTab === "all" || activeTab === "financials";
+  const showVendors = activeTab === "all" || activeTab === "vendors";
+  const showTasks = activeTab === "all" || activeTab === "tasks";
+  const showExpenses = activeTab === "all" || activeTab === "expenses";
 
   const submitForm = (entries: Record<string, string>) => {
     const fd = new FormData();
@@ -517,131 +581,373 @@ export default function EventDetailPage() {
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
-      <s-section heading="Financial Summary">
-        <s-grid gridTemplateColumns="repeat(auto-fit, minmax(170px, 1fr))" gap="base">
-          <SummaryCard
-            label="Selling Amount (Revenue)"
-            value={formatMoney(financials.sellingAmount, event.currencyCode)}
-          />
-          <SummaryCard
-            label="Estimated Budget"
-            value={formatMoney(financials.estimatedBudget, event.currencyCode)}
-          />
-          <SummaryCard
-            label="Actual Expenses"
-            value={formatMoney(financials.actualExpenses, event.currencyCode)}
-            subtitle="Sum of recorded expenses"
-          />
-          <SummaryCard
-            label="Estimated Profit"
-            value={formatMoney(financials.estimatedProfit, event.currencyCode)}
-            subtitle="Selling − Estimated Budget"
-          />
-          <SummaryCard
-            label="Actual Profit"
-            value={formatMoney(financials.actualProfit, event.currencyCode)}
-            subtitle="Selling − Actual Expenses"
-          />
-          <SummaryCard
-            label="Agreed Vendor Charges"
-            value={formatMoney(financials.agreedVendorCharges, event.currencyCode)}
-            subtitle="Reference total (not auto-expensed)"
-          />
-        </s-grid>
-      </s-section>
+      {/* Hero Header */}
+      <s-section>
+        <div className="ef-hero">
+          <s-stack direction="block" gap="base">
+            <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="base">
+              <s-stack direction="inline" alignItems="center" gap="base">
+                <DateBlockBadge value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
+                <s-stack direction="block" gap="small-100">
+                  <s-stack direction="inline" alignItems="center" gap="small-200">
+                    <s-badge tone="info" icon="calendar">
+                      {event.eventType}
+                    </s-badge>
+                    <EventStatusBadge status={event.status} />
+                    {event.daysUntilLabel ? (
+                      <s-badge
+                        tone={event.daysUntilLabel === "Today" ? "caution" : "info"}
+                        icon="clock"
+                      >
+                        {event.daysUntilLabel}
+                      </s-badge>
+                    ) : null}
+                  </s-stack>
+                  <s-stack direction="inline" alignItems="center" gap="base">
+                    <s-stack direction="inline" alignItems="center" gap="small-100">
+                      <s-icon type="calendar" size="small" />
+                      <DateDisplay value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
+                    </s-stack>
+                    <s-stack direction="inline" alignItems="center" gap="small-100">
+                      <s-icon type="location" size="small" />
+                      <s-text>{event.eventLocation}</s-text>
+                    </s-stack>
+                    <s-stack direction="inline" alignItems="center" gap="small-100">
+                      <s-icon type="person" size="small" />
+                      <s-text>{event.guestCount} guests</s-text>
+                    </s-stack>
+                  </s-stack>
+                </s-stack>
+              </s-stack>
 
-      <s-section heading="Event Information">
-        <s-stack direction="block" gap="small-200">
-          <s-stack direction="inline" gap="base" alignItems="end">
-            <EventStatusBadge status={event.status} />
-            <s-select
-              label="Update Status"
-              value={eventStatus}
-              onChange={(e) => setEventStatus(e.currentTarget.value as EventStatus)}
-            >
-              {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
-                <s-option key={val} value={val}>
-                  {label}
-                </s-option>
-              ))}
-            </s-select>
-            <s-button
-              variant="secondary"
-              onClick={() => submitForm({ intent: "updateEventStatus", status: eventStatus })}
-              {...(isSubmitting ? { loading: true } : {})}
-            >
-              Save Status
-            </s-button>
-            <s-button
-              variant="tertiary"
-              tone="critical"
-              commandFor="delete-event-modal"
-              command="--show"
-            >
-              Delete Event
-            </s-button>
-          </s-stack>
-          <s-paragraph>
-            <s-text>Event Type: </s-text>
-            {event.eventType}
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Event Date: </s-text>
-            <DateDisplay value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Location: </s-text>
-            {event.eventLocation}
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Guest Count: </s-text>
-            {event.guestCount}
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Package: </s-text>
-            {event.packageTitle || "Custom / Manual"}
-          </s-paragraph>
-          {event.bookingId ? (
-            <s-paragraph>
-              <s-text>Source Booking: </s-text>
-              <s-link href={`/app/bookings/${event.bookingId}`}>View Booking</s-link>
-            </s-paragraph>
-          ) : null}
-          {event.notes ? (
-            <s-paragraph>
-              <s-text>Notes: </s-text>
-              {event.notes}
-            </s-paragraph>
-          ) : null}
-        </s-stack>
-      </s-section>
+              <s-stack direction="inline" gap="small-200" alignItems="end">
+                <s-select
+                  label="Update Status"
+                  value={eventStatus}
+                  onChange={(e) => setEventStatus(e.currentTarget.value as EventStatus)}
+                >
+                  {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
+                    <s-option key={val} value={val}>
+                      {label}
+                    </s-option>
+                  ))}
+                </s-select>
+                <s-button
+                  variant="secondary"
+                  onClick={() => submitForm({ intent: "updateEventStatus", status: eventStatus })}
+                  {...(isSubmitting ? { loading: true } : {})}
+                >
+                  Save Status
+                </s-button>
+                <s-button
+                  variant="secondary"
+                  icon="edit"
+                  href={`/app/events/${event.id}/edit`}
+                >
+                  Edit
+                </s-button>
+                <s-button
+                  variant="tertiary"
+                  tone="critical"
+                  commandFor="delete-event-modal"
+                  command="--show"
+                >
+                  Delete
+                </s-button>
+              </s-stack>
+            </s-stack>
 
-      <s-section slot="aside" heading="Customer Information">
-        <s-stack direction="block" gap="small-100">
-          <s-text>{event.customer.fullName}</s-text>
-          <s-text color="subdued">{event.customer.email || "No email"}</s-text>
-          <s-text color="subdued">{event.customer.phone || "No phone"}</s-text>
-        </s-stack>
-      </s-section>
-
-      <s-section heading="Assigned Vendors">
-        <s-stack direction="block" gap="base">
-          {shopVendors.length > 0 ? (
-            <s-stack direction="inline" gap="base">
+            {/* Section Tabs */}
+            <s-stack direction="inline" gap="small-100">
               <s-button
-                variant="secondary"
-                onClick={() => {
-                  setEditingEvId(null);
-                  setVendorId(firstSelectableVendor?.id ?? "");
-                  setAgreedCharge(firstSelectableVendor?.charges ?? "");
-                  setVendorNotes("");
-                  setShowAssignVendor(true);
-                }}
+                variant={activeTab === "all" ? "primary" : "secondary"}
+                onClick={() => setActiveTab("all")}
               >
-                Assign Vendor
+                All Sections
+              </s-button>
+              <s-button
+                variant={activeTab === "overview" ? "primary" : "secondary"}
+                onClick={() => setActiveTab("overview")}
+              >
+                Overview
+              </s-button>
+              <s-button
+                variant={activeTab === "financials" ? "primary" : "secondary"}
+                onClick={() => setActiveTab("financials")}
+              >
+                Financial Summary
+              </s-button>
+              <s-button
+                variant={activeTab === "vendors" ? "primary" : "secondary"}
+                onClick={() => setActiveTab("vendors")}
+              >
+                Vendors ({event.assignedVendors.length})
+              </s-button>
+              <s-button
+                variant={activeTab === "tasks" ? "primary" : "secondary"}
+                onClick={() => setActiveTab("tasks")}
+              >
+                Tasks ({completedTasksCount}/{event.tasks.length})
+              </s-button>
+              <s-button
+                variant={activeTab === "expenses" ? "primary" : "secondary"}
+                onClick={() => setActiveTab("expenses")}
+              >
+                Expenses ({event.expenses.length})
               </s-button>
             </s-stack>
-          ) : null}
+          </s-stack>
+        </div>
+      </s-section>
+
+      {showFinancials ? (
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title="Financial Summary"
+                subtitle="Estimated vs Actual revenue, expenses, and profit"
+                icon="money"
+              />
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(180px, 1fr))" gap="base">
+                <div className="ef-kpi-card">
+                  <div className="ef-kpi-header">
+                    <span className="ef-kpi-label">Selling Amount</span>
+                    <s-badge tone="neutral" icon="money">Revenue</s-badge>
+                  </div>
+                  <div className="ef-kpi-value">
+                    <MoneyDisplay
+                      amount={financials.sellingAmount}
+                      currencyCode={event.currencyCode}
+                      emphasis="strong"
+                    />
+                  </div>
+                  <span className="ef-kpi-sub">Agreed client price</span>
+                </div>
+
+                <div className="ef-kpi-card">
+                  <div className="ef-kpi-header">
+                    <span className="ef-kpi-label">Estimated Budget</span>
+                    <s-badge tone="neutral" icon="info">Estimated</s-badge>
+                  </div>
+                  <div className="ef-kpi-value">
+                    <MoneyDisplay
+                      amount={financials.estimatedBudget}
+                      currencyCode={event.currencyCode}
+                      emphasis="strong"
+                    />
+                  </div>
+                  <span className="ef-kpi-sub">Planned event budget</span>
+                </div>
+
+                <div className="ef-kpi-card">
+                  <div className="ef-kpi-header">
+                    <span className="ef-kpi-label">Actual Expenses</span>
+                    <s-badge tone="info" icon="receipt-rupee">Actual</s-badge>
+                  </div>
+                  <div className="ef-kpi-value">
+                    <MoneyDisplay
+                      amount={financials.actualExpenses}
+                      currencyCode={event.currencyCode}
+                      emphasis="strong"
+                    />
+                  </div>
+                  <span className="ef-kpi-sub">Sum of recorded expenses</span>
+                </div>
+
+                <div className="ef-kpi-card">
+                  <div className="ef-kpi-header">
+                    <span className="ef-kpi-label">Estimated Profit</span>
+                    <s-badge tone={estProfitNum >= 0 ? "success" : "critical"} icon="info">
+                      Estimated
+                    </s-badge>
+                  </div>
+                  <div className="ef-kpi-value">
+                    <MoneyDisplay
+                      amount={financials.estimatedProfit}
+                      currencyCode={event.currencyCode}
+                      emphasis={estProfitNum >= 0 ? "positive" : "negative"}
+                    />
+                  </div>
+                  <span className="ef-kpi-sub">Selling − Estimated Budget</span>
+                </div>
+
+                <div className="ef-kpi-card">
+                  <div className="ef-kpi-header">
+                    <span className="ef-kpi-label">Actual Profit</span>
+                    <s-badge tone={actProfitNum >= 0 ? "success" : "critical"} icon="money">
+                      Actual
+                    </s-badge>
+                  </div>
+                  <div className="ef-kpi-value">
+                    <MoneyDisplay
+                      amount={financials.actualProfit}
+                      currencyCode={event.currencyCode}
+                      emphasis={actProfitNum >= 0 ? "positive" : "negative"}
+                    />
+                  </div>
+                  <span className="ef-kpi-sub">Selling − Actual Expenses</span>
+                </div>
+
+                <div className="ef-kpi-card">
+                  <div className="ef-kpi-header">
+                    <span className="ef-kpi-label">Agreed Vendor Charges</span>
+                    <s-badge tone="neutral" icon="team">Reference</s-badge>
+                  </div>
+                  <div className="ef-kpi-value">
+                    <MoneyDisplay
+                      amount={financials.agreedVendorCharges}
+                      currencyCode={event.currencyCode}
+                      emphasis="strong"
+                    />
+                  </div>
+                  <span className="ef-kpi-sub">Reference total (not auto-expensed)</span>
+                </div>
+              </s-grid>
+
+              <ProgressBar
+                value={actualExpensesNum}
+                max={estimatedBudgetNum > 0 ? estimatedBudgetNum : actualExpensesNum || 1}
+                label="Budget Used (Actual Expenses vs Estimated Budget)"
+                valueLabel={
+                  estimatedBudgetNum > 0
+                    ? `${formatMoney(financials.actualExpenses, event.currencyCode)} of ${formatMoney(financials.estimatedBudget, event.currencyCode)} (${Math.round((actualExpensesNum / estimatedBudgetNum) * 100)}%)`
+                    : `${formatMoney(financials.actualExpenses, event.currencyCode)} recorded (no budget set)`
+                }
+                tone={budgetTone}
+              />
+            </s-stack>
+          </div>
+        </s-section>
+      ) : null}
+
+      {showOverview ? (
+        <s-section>
+          <div className="ef-two-col">
+            <div className="ef-card">
+              <s-stack direction="block" gap="base">
+                <SectionHeader
+                  title="Overview"
+                  subtitle="Event details, package, and planning notes"
+                  icon="calendar"
+                />
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(175px, 1fr))" gap="base">
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Event Type</s-text>
+                    <s-badge tone="info" icon="calendar">{event.eventType}</s-badge>
+                  </s-stack>
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Event Date</s-text>
+                    <DateDisplay value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
+                  </s-stack>
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Location</s-text>
+                    <s-stack direction="inline" alignItems="center" gap="small-100">
+                      <s-icon type="location" size="small" />
+                      <s-text>{event.eventLocation}</s-text>
+                    </s-stack>
+                  </s-stack>
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Guest Count</s-text>
+                    <s-stack direction="inline" alignItems="center" gap="small-100">
+                      <s-icon type="person" size="small" />
+                      <s-text>{event.guestCount} guests</s-text>
+                    </s-stack>
+                  </s-stack>
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Package</s-text>
+                    <s-text>{event.packageTitle || "Custom / Manual"}</s-text>
+                  </s-stack>
+                  {event.bookingId ? (
+                    <s-stack direction="block" gap="small-100">
+                      <s-text color="subdued">Source Booking</s-text>
+                      <s-link href={`/app/bookings/${event.bookingId}`}>View Booking</s-link>
+                    </s-stack>
+                  ) : null}
+                </s-grid>
+
+                <s-stack direction="block" gap="small-100">
+                  <s-text color="subdued">Notes</s-text>
+                  <div className="ef-quote-box">
+                    {event.notes ? (
+                      <span>{event.notes}</span>
+                    ) : (
+                      <span className="ef-muted">No event notes added yet.</span>
+                    )}
+                  </div>
+                </s-stack>
+              </s-stack>
+            </div>
+
+            <div className="ef-card">
+              <s-stack direction="block" gap="base">
+                <SectionHeader
+                  title="Customer Information"
+                  subtitle="Event contact"
+                  icon="person"
+                />
+                <s-stack direction="inline" alignItems="center" gap="base">
+                  <InitialsAvatar name={event.customer.fullName} />
+                  <s-stack direction="block" gap="small-100">
+                    <s-heading>{event.customer.fullName}</s-heading>
+                    <s-text color="subdued">{event.customer.email || "No email"}</s-text>
+                    <s-text color="subdued">{event.customer.phone || "No phone"}</s-text>
+                  </s-stack>
+                </s-stack>
+                {event.customer.email || event.customer.phone ? (
+                  <s-stack direction="inline" gap="small-200">
+                    {event.customer.email ? (
+                      <s-button
+                        variant="secondary"
+                        icon="email"
+                        href={`mailto:${event.customer.email}`}
+                      >
+                        Email
+                      </s-button>
+                    ) : null}
+                    {event.customer.phone ? (
+                      <s-button
+                        variant="secondary"
+                        icon="phone"
+                        href={`tel:${event.customer.phone}`}
+                      >
+                        Call
+                      </s-button>
+                    ) : null}
+                  </s-stack>
+                ) : null}
+              </s-stack>
+            </div>
+          </div>
+        </s-section>
+      ) : null}
+
+      {showVendors ? (
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title={`Assigned Vendors (${event.assignedVendors.length})`}
+                subtitle="Vendors booked for this event with contact links and agreed charges"
+                icon="team"
+              />
+              {shopVendors.length > 0 ? (
+                <s-stack direction="inline" gap="base">
+                  <s-button
+                    variant="secondary"
+                    icon="plus"
+                    onClick={() => {
+                      setEditingEvId(null);
+                      setVendorId(firstSelectableVendor?.id ?? "");
+                      setAgreedCharge(firstSelectableVendor?.charges ?? "");
+                      setVendorNotes("");
+                      setShowAssignVendor(true);
+                    }}
+                  >
+                    Assign Vendor
+                  </s-button>
+                </s-stack>
+              ) : null}
 
           {showAssignVendor ? (
             <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
@@ -763,79 +1069,113 @@ export default function EventDetailPage() {
               }
             />
           ) : (
-            <s-table variant="auto">
-              <s-table-header-row>
-                <s-table-header>Vendor</s-table-header>
-                <s-table-header>Business</s-table-header>
-                <s-table-header>Category</s-table-header>
-                <s-table-header>Contact</s-table-header>
-                <s-table-header>Agreed Charge</s-table-header>
-                <s-table-header>Notes</s-table-header>
-                <s-table-header>Actions</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {event.assignedVendors.map((v) => (
-                  <s-table-row key={v.id}>
-                    <s-table-cell>{v.vendorName}</s-table-cell>
-                    <s-table-cell>{v.businessName}</s-table-cell>
-                    <s-table-cell>
-                      <VendorCategoryBadge category={v.serviceCategory} />
-                    </s-table-cell>
-                    <s-table-cell>{v.contactNumber}</s-table-cell>
-                    <s-table-cell>
-                      <MoneyDisplay amount={v.agreedCharge} currencyCode={v.currencyCode} />
-                    </s-table-cell>
-                    <s-table-cell>{v.notes || "—"}</s-table-cell>
-                    <s-table-cell>
-                      <s-stack direction="inline" gap="small-100">
-                        <s-button
-                          variant="secondary"
-                          onClick={() => {
-                            setEditingEvId(v.id);
-                            setAgreedCharge(v.agreedCharge);
-                            setVendorNotes(v.notes);
-                            setShowAssignVendor(true);
-                          }}
-                        >
-                          Edit
-                        </s-button>
-                        <s-button
-                          variant="tertiary"
-                          tone="critical"
-                          commandFor="remove-vendor-modal"
-                          command="--show"
-                          onClick={() => setRemoveVendorTarget({ id: v.id, name: v.vendorName })}
-                        >
-                          Remove
-                        </s-button>
+            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(270px, 1fr))" gap="base">
+              {event.assignedVendors.map((v) => (
+                <div key={v.id} className="ef-list-card">
+                  <s-stack direction="block" gap="small-200">
+                    <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="small-200">
+                      <s-stack direction="inline" alignItems="center" gap="small-200">
+                        <InitialsAvatar name={v.vendorName} />
+                        <s-stack direction="block" gap="small-100">
+                          <s-heading>{v.vendorName}</s-heading>
+                          <s-text color="subdued">{v.businessName}</s-text>
+                        </s-stack>
                       </s-stack>
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </s-table>
-          )}
-        </s-stack>
-      </s-section>
+                      <VendorCategoryBadge category={v.serviceCategory} />
+                    </s-stack>
 
-      <s-section heading="Event Tasks">
-        <s-stack direction="block" gap="base">
-          <s-stack direction="inline" gap="base">
-            <s-button
-              variant="secondary"
-              onClick={() => {
-                setEditingTaskId(null);
-                setTaskTitle("");
-                setTaskDescription("");
-                setTaskDueDate(event.eventDate.slice(0, 10));
-                setTaskPriority("MEDIUM");
-                setTaskStatus("TODO");
-                setShowTaskForm(true);
-              }}
-            >
-              Add Task
-            </s-button>
-          </s-stack>
+                    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+                      <s-button
+                        variant="secondary"
+                        icon="phone"
+                        href={`tel:${v.contactNumber}`}
+                      >
+                        {v.contactNumber}
+                      </s-button>
+                      <s-stack direction="block" gap="small-100">
+                        <s-text color="subdued">Agreed Charge</s-text>
+                        <MoneyDisplay
+                          amount={v.agreedCharge}
+                          currencyCode={v.currencyCode}
+                          emphasis="strong"
+                        />
+                      </s-stack>
+                    </s-stack>
+
+                    {v.notes ? (
+                      <s-text color="subdued">{v.notes}</s-text>
+                    ) : null}
+
+                    <s-divider />
+
+                    <s-stack direction="inline" justifyContent="end" gap="small-100">
+                      <s-button
+                        variant="secondary"
+                        icon="edit"
+                        onClick={() => {
+                          setEditingEvId(v.id);
+                          setAgreedCharge(v.agreedCharge);
+                          setVendorNotes(v.notes);
+                          setShowAssignVendor(true);
+                        }}
+                      >
+                        Edit
+                      </s-button>
+                      <s-button
+                        variant="tertiary"
+                        tone="critical"
+                        commandFor="remove-vendor-modal"
+                        command="--show"
+                        onClick={() => setRemoveVendorTarget({ id: v.id, name: v.vendorName })}
+                      >
+                        Remove
+                      </s-button>
+                    </s-stack>
+                  </s-stack>
+                </div>
+              ))}
+            </s-grid>
+          )}
+            </s-stack>
+          </div>
+        </s-section>
+      ) : null}
+
+      {showTasks ? (
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title={`Event Tasks (${event.tasks.length})`}
+                subtitle="Track milestones, priorities, and overdue tasks"
+                icon="clipboard-checklist"
+              />
+              {event.tasks.length > 0 ? (
+                <ProgressBar
+                  value={completedTasksCount}
+                  max={event.tasks.length}
+                  label="Task Progress"
+                  valueLabel={`${completedTasksCount} of ${event.tasks.length} done`}
+                  tone={completedTasksCount === event.tasks.length ? "success" : "accent"}
+                />
+              ) : null}
+              <s-stack direction="inline" gap="base">
+                <s-button
+                  variant="secondary"
+                  icon="plus"
+                  onClick={() => {
+                    setEditingTaskId(null);
+                    setTaskTitle("");
+                    setTaskDescription("");
+                    setTaskDueDate(event.eventDate.slice(0, 10));
+                    setTaskPriority("MEDIUM");
+                    setTaskStatus("TODO");
+                    setShowTaskForm(true);
+                  }}
+                >
+                  Add Task
+                </s-button>
+              </s-stack>
 
           {showTaskForm ? (
             <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
@@ -925,35 +1265,40 @@ export default function EventDetailPage() {
               }}
             />
           ) : (
-            <s-table variant="auto">
-              <s-table-header-row>
-                <s-table-header>Task</s-table-header>
-                <s-table-header>Due Date</s-table-header>
-                <s-table-header>Priority</s-table-header>
-                <s-table-header>Status</s-table-header>
-                <s-table-header>Actions</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {event.tasks.map((t) => (
-                  <s-table-row key={t.id}>
-                    <s-table-cell>{t.title}</s-table-cell>
-                    <s-table-cell>
-                      <s-stack direction="inline" gap="small-100" alignItems="center">
-                        <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
-                        {t.isOverdue ? <OverdueBadge /> : null}
+            <s-stack direction="block" gap="small-200">
+              {event.tasks.map((t) => {
+                const isDone = t.status === "COMPLETED";
+                return (
+                  <div
+                    key={t.id}
+                    className={`ef-list-card ${t.isOverdue ? "ef-list-card--overdue" : ""}`}
+                  >
+                    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+                      <s-stack direction="block" gap="small-100">
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <span className={isDone ? "ef-strikethrough ef-muted" : undefined}>
+                            <s-heading>{t.title}</s-heading>
+                          </span>
+                          {t.isOverdue ? <OverdueBadge /> : null}
+                          <TaskPriorityBadge priority={t.priority} />
+                          <TaskStatusBadge status={t.status} />
+                        </s-stack>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
+                          {t.relativeDueLabel ? (
+                            <s-text color={t.isOverdue ? "subdued" : "subdued"}>
+                              ({t.relativeDueLabel})
+                            </s-text>
+                          ) : null}
+                        </s-stack>
+                        {t.description ? <s-text color="subdued">{t.description}</s-text> : null}
                       </s-stack>
-                    </s-table-cell>
-                    <s-table-cell>
-                      <TaskPriorityBadge priority={t.priority} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <TaskStatusBadge status={t.status} />
-                    </s-table-cell>
-                    <s-table-cell>
+
                       <s-stack direction="inline" gap="small-100">
-                        {t.status !== "COMPLETED" ? (
+                        {!isDone ? (
                           <s-button
                             variant="secondary"
+                            icon="check-circle"
                             onClick={() =>
                               submitForm({
                                 intent: "updateTaskStatus",
@@ -967,6 +1312,7 @@ export default function EventDetailPage() {
                         ) : null}
                         <s-button
                           variant="secondary"
+                          icon="edit"
                           onClick={() => {
                             setEditingTaskId(t.id);
                             setTaskTitle(t.title);
@@ -989,33 +1335,50 @@ export default function EventDetailPage() {
                           Delete
                         </s-button>
                       </s-stack>
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </s-table>
+                    </s-stack>
+                  </div>
+                );
+              })}
+            </s-stack>
           )}
-        </s-stack>
-      </s-section>
+            </s-stack>
+          </div>
+        </s-section>
+      ) : null}
 
-      <s-section heading="Event Expenses">
-        <s-stack direction="block" gap="base">
-          <s-stack direction="inline" gap="base">
-            <s-button
-              variant="secondary"
-              onClick={() => {
-                setEditingExpenseId(null);
-                setExpenseTitle("");
-                setExpenseCategory("DECORATION");
-                setExpenseAmount("");
-                setExpenseDate(new Date().toISOString().slice(0, 10));
-                setExpenseDescription("");
-                setShowExpenseForm(true);
-              }}
-            >
-              Add Expense
-            </s-button>
-          </s-stack>
+      {showExpenses ? (
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title={`Event Expenses (${event.expenses.length})`}
+                subtitle="Recorded costs and category breakdown"
+                icon="receipt-rupee"
+              />
+              {event.expenseBreakdown.length > 0 ? (
+                <CategoryBreakdownChart
+                  title="Expense Breakdown by Category"
+                  data={event.expenseBreakdown}
+                  currencyCode={event.currencyCode}
+                />
+              ) : null}
+              <s-stack direction="inline" gap="base">
+                <s-button
+                  variant="secondary"
+                  icon="plus"
+                  onClick={() => {
+                    setEditingExpenseId(null);
+                    setExpenseTitle("");
+                    setExpenseCategory("DECORATION");
+                    setExpenseAmount("");
+                    setExpenseDate(new Date().toISOString().slice(0, 10));
+                    setExpenseDescription("");
+                    setShowExpenseForm(true);
+                  }}
+                >
+                  Add Expense
+                </s-button>
+              </s-stack>
 
           {showExpenseForm ? (
             <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
@@ -1102,61 +1465,70 @@ export default function EventDetailPage() {
               }}
             />
           ) : (
-            <s-table variant="auto">
-              <s-table-header-row>
-                <s-table-header>Expense</s-table-header>
-                <s-table-header>Category</s-table-header>
-                <s-table-header>Date</s-table-header>
-                <s-table-header>Amount</s-table-header>
-                <s-table-header>Actions</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {event.expenses.map((ex) => (
-                  <s-table-row key={ex.id}>
-                    <s-table-cell>{ex.title}</s-table-cell>
-                    <s-table-cell>
-                      <ExpenseCategoryBadge category={ex.category} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <DateDisplay value={ex.expenseDate} ianaTimezone={shop.ianaTimezone} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <MoneyDisplay amount={ex.amount} currencyCode={ex.currencyCode} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <s-stack direction="inline" gap="small-100">
-                        <s-button
-                          variant="secondary"
-                          onClick={() => {
-                            setEditingExpenseId(ex.id);
-                            setExpenseTitle(ex.title);
-                            setExpenseCategory(ex.category);
-                            setExpenseAmount(ex.amount);
-                            setExpenseDate(ex.expenseDateYmd);
-                            setExpenseDescription(ex.description);
-                            setShowExpenseForm(true);
-                          }}
-                        >
-                          Edit
-                        </s-button>
-                        <s-button
-                          variant="tertiary"
-                          tone="critical"
-                          commandFor="delete-event-expense-modal"
-                          command="--show"
-                          onClick={() => setDeleteExpenseTarget({ id: ex.id, title: ex.title })}
-                        >
-                          Delete
-                        </s-button>
-                      </s-stack>
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </s-table>
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>Expense</s-table-header>
+                  <s-table-header>Category</s-table-header>
+                  <s-table-header>Date</s-table-header>
+                  <s-table-header format="numeric">Amount</s-table-header>
+                  <s-table-header>Actions</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {event.expenses.map((ex) => (
+                    <s-table-row key={ex.id}>
+                      <s-table-cell>{ex.title}</s-table-cell>
+                      <s-table-cell>
+                        <ExpenseCategoryBadge category={ex.category} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={ex.expenseDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay
+                          amount={ex.amount}
+                          currencyCode={ex.currencyCode}
+                          emphasis="strong"
+                        />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" gap="small-100">
+                          <s-button
+                            variant="secondary"
+                            icon="edit"
+                            onClick={() => {
+                              setEditingExpenseId(ex.id);
+                              setExpenseTitle(ex.title);
+                              setExpenseCategory(ex.category);
+                              setExpenseAmount(ex.amount);
+                              setExpenseDate(ex.expenseDateYmd);
+                              setExpenseDescription(ex.description);
+                              setShowExpenseForm(true);
+                            }}
+                          >
+                            Edit
+                          </s-button>
+                          <s-button
+                            variant="tertiary"
+                            tone="critical"
+                            commandFor="delete-event-expense-modal"
+                            command="--show"
+                            onClick={() => setDeleteExpenseTarget({ id: ex.id, title: ex.title })}
+                          >
+                            Delete
+                          </s-button>
+                        </s-stack>
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </s-table>
+            </div>
           )}
-        </s-stack>
-      </s-section>
+            </s-stack>
+          </div>
+        </s-section>
+      ) : null}
 
       <ConfirmModal
         id="delete-event-modal"
