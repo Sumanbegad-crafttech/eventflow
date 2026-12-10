@@ -373,14 +373,24 @@ export default function ExpensesPage() {
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
-      {showForm ? (
-        <s-section>
-          <div className="ef-card">
+      <s-stack direction="block" gap="base">
+        <div className="ef-hero ef-card--expenses">
+          <SectionHeader
+            title="Expenses Ledger"
+            subtitle="Track actual event costs, category mix, and filtered totals"
+            icon="receipt-rupee"
+            topic="expenses"
+          />
+        </div>
+
+        {showForm ? (
+          <div className="ef-card ef-card--expenses">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={editingId ? "Edit Expense" : "Record New Expense"}
                 subtitle="Log actual spending against an event to keep profit accurate"
                 icon="receipt-rupee"
+                topic="expenses"
               />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                 <s-text-field
@@ -464,132 +474,140 @@ export default function ExpensesPage() {
               </s-stack>
             </s-stack>
           </div>
-        </s-section>
-      ) : null}
+        ) : null}
 
-      <s-section heading="Expense Summary">
-        <s-stack direction="block" gap="base">
-          <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
-            <SummaryCard
-              label="Filtered Total"
-              value={formatMoney(filteredTotal, shop.currencyCode)}
-              subtitle="Sum of matching recorded expenses"
+        <section className="ef-card ef-card--expenses">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title="Expense Summary"
+              subtitle="Filtered spend metrics and category distribution"
               icon="receipt-rupee"
-              tone="warm"
+              topic="expenses"
             />
-            <SummaryCard
-              label="Number of Entries"
-              value={expenses.length}
-              subtitle={hasActiveFilters ? "Matching current filters" : "Across all events"}
-              icon="list-bulleted"
-              tone="info"
-            />
-            <SummaryCard
-              label="Top Category"
-              value={topCategory ? topCategory.label : "None"}
-              subtitle={
-                topCategory
-                  ? formatMoney(topCategory.amount, shop.currencyCode)
-                  : "No expenses in view"
-              }
-              icon="chart-vertical"
-              tone="accent"
-            />
-          </s-grid>
-
-          {categoryBreakdown.length > 0 ? (
-            <CategoryBreakdownChart
-              title="Category Breakdown"
-              subtitle="Distribution for current filter selection"
-              data={categoryBreakdown}
-              currencyCode={shop.currencyCode}
-            />
-          ) : null}
-
-          {perEventTotals.length > 0 ? (
-            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(210px, 1fr))" gap="base">
-              {perEventTotals.map((row) => (
-                <SummaryCard
-                  key={row.eventId}
-                  label={row.eventName}
-                  value={formatMoney(row.total, shop.currencyCode)}
-                  subtitle={`${row.count} expense(s)`}
-                  href={`/app/events/${row.eventId}`}
-                  icon="calendar"
-                  tone="neutral"
-                />
-              ))}
+            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+              <SummaryCard
+                label="Filtered Total"
+                value={formatMoney(filteredTotal, shop.currencyCode)}
+                subtitle="Sum of matching recorded expenses"
+                icon="receipt-rupee"
+                tone="expenses"
+              />
+              <SummaryCard
+                label="Number of Entries"
+                value={expenses.length}
+                subtitle={hasActiveFilters ? "Matching current filters" : "Across all events"}
+                icon="list-bulleted"
+                tone="customer"
+              />
+              <SummaryCard
+                label="Top Category"
+                value={topCategory ? topCategory.label : "None"}
+                subtitle={
+                  topCategory
+                    ? formatMoney(topCategory.amount, shop.currencyCode)
+                    : "No expenses in view"
+                }
+                icon="chart-vertical"
+                tone="bookings"
+              />
             </s-grid>
-          ) : null}
-        </s-stack>
-      </s-section>
 
-      <s-section>
-        <div className="ef-card">
+            {categoryBreakdown.length > 0 ? (
+              <CategoryBreakdownChart
+                title="Category Breakdown"
+                subtitle="Distribution for current filter selection"
+                data={categoryBreakdown}
+                currencyCode={shop.currencyCode}
+                topic="expenses"
+              />
+            ) : null}
+
+            {perEventTotals.length > 0 ? (
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(210px, 1fr))" gap="base">
+                {perEventTotals.map((row) => (
+                  <SummaryCard
+                    key={row.eventId}
+                    label={row.eventName}
+                    value={formatMoney(row.total, shop.currencyCode)}
+                    subtitle={`${row.count} expense(s)`}
+                    href={`/app/events/${row.eventId}`}
+                    icon="calendar"
+                    tone="events"
+                  />
+                ))}
+              </s-grid>
+            ) : null}
+          </s-stack>
+        </section>
+
+        <ListFiltersBar
+          action="/app/expenses"
+          searchPlaceholder="Search title, description, or event..."
+          searchValue={filters.q}
+          clearHref="/app/expenses"
+          hasActiveFilters={hasActiveFilters}
+          extraFilterCount={extraFilterCount}
+          chips={chips}
+          topic="expenses"
+          onClearChip={(keys) => {
+            if (keys.includes("eventId")) setEventFilter("");
+            if (keys.includes("category")) setCategoryFilter("");
+            if (keys.includes("from")) setFromFilter("");
+            if (keys.includes("to")) setToFilter("");
+          }}
+        >
+          <FilterSelectField
+            name="eventId"
+            label="Event"
+            value={eventFilter}
+            committedValue={filters.eventId}
+            onValueChange={setEventFilter}
+          >
+            <s-option value="">All events</s-option>
+            {events.map((ev) => (
+              <s-option key={ev.id} value={ev.id}>
+                {ev.name}
+              </s-option>
+            ))}
+          </FilterSelectField>
+          <FilterSelectField
+            name="category"
+            label="Category"
+            value={categoryFilter}
+            committedValue={filters.category}
+            onValueChange={setCategoryFilter}
+          >
+            <s-option value="">All categories</s-option>
+            {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
+              <s-option key={val} value={val}>
+                {label}
+              </s-option>
+            ))}
+          </FilterSelectField>
+          <FilterDateField
+            name="from"
+            label="From"
+            value={fromFilter}
+            committedValue={filters.from}
+            onValueChange={setFromFilter}
+          />
+          <FilterDateField
+            name="to"
+            label="To"
+            value={toFilter}
+            committedValue={filters.to}
+            onValueChange={setToFilter}
+          />
+        </ListFiltersBar>
+
+        <section className="ef-card ef-card--expenses">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Recorded Expenses"
               subtitle="Newest expenses shown first"
               icon="receipt-rupee"
+              topic="expenses"
             />
-            <ListFiltersBar
-              action="/app/expenses"
-              searchPlaceholder="Search title, description, or event..."
-              searchValue={filters.q}
-              clearHref="/app/expenses"
-              hasActiveFilters={hasActiveFilters}
-              extraFilterCount={extraFilterCount}
-              chips={chips}
-              onClearChip={(keys) => {
-                if (keys.includes("eventId")) setEventFilter("");
-                if (keys.includes("category")) setCategoryFilter("");
-                if (keys.includes("from")) setFromFilter("");
-                if (keys.includes("to")) setToFilter("");
-              }}
-            >
-              <FilterSelectField
-                name="eventId"
-                label="Event"
-                value={eventFilter}
-                committedValue={filters.eventId}
-                onValueChange={setEventFilter}
-              >
-                <s-option value="">All events</s-option>
-                {events.map((ev) => (
-                  <s-option key={ev.id} value={ev.id}>
-                    {ev.name}
-                  </s-option>
-                ))}
-              </FilterSelectField>
-              <FilterSelectField
-                name="category"
-                label="Category"
-                value={categoryFilter}
-                committedValue={filters.category}
-                onValueChange={setCategoryFilter}
-              >
-                <s-option value="">All categories</s-option>
-                {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
-                  <s-option key={val} value={val}>
-                    {label}
-                  </s-option>
-                ))}
-              </FilterSelectField>
-              <FilterDateField
-                name="from"
-                label="From"
-                value={fromFilter}
-                committedValue={filters.from}
-                onValueChange={setFromFilter}
-              />
-              <FilterDateField
-                name="to"
-                label="To"
-                value={toFilter}
-                committedValue={filters.to}
-                onValueChange={setToFilter}
-              />
-            </ListFiltersBar>
 
             <div className="ef-result-bar">
               <s-text color="subdued">
@@ -627,12 +645,13 @@ export default function ExpensesPage() {
                     ? "/app/events/new"
                     : undefined
               }
+              tone="warning"
               onAction={
                 !hasActiveFilters && events.length > 0 ? openCreateForm : undefined
               }
             />
           ) : (
-            <div className="ef-table-wrap">
+            <div className="ef-table-wrap ef-topic--expenses">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -684,11 +703,33 @@ export default function ExpensesPage() {
                   ))}
                 </s-table-body>
               </s-table>
+              <div
+                className="ef-table-summary-row"
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "12px",
+                  padding: "12px 16px",
+                  borderTop: "1px solid var(--ef-topic-border)",
+                }}
+              >
+                <s-stack direction="inline" alignItems="center" gap="small-200">
+                  <strong>Filtered Total</strong>
+                  <s-text color="subdued">({expenses.length} entry(s))</s-text>
+                </s-stack>
+                <MoneyDisplay
+                  amount={filteredTotal}
+                  currencyCode={shop.currencyCode}
+                  emphasis="strong"
+                />
+              </div>
             </div>
           )}
           </s-stack>
-        </div>
-      </s-section>
+        </section>
+      </s-stack>
 
       <ConfirmModal
         id="delete-expense-modal"
