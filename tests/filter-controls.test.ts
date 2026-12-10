@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  countActiveExtraFilters,
+  findActiveTabId,
+  formatResultRange,
   isValidIsoDateOrEmpty,
   resolveSelectOptionValue,
   serializeFormEntries,
   shouldAutoSubmitDateChange,
   shouldAutoSubmitSelectChange,
+  type StatusTabItem,
 } from "../app/lib/filter-controls";
 
 describe("ListFiltersBar Auto-Submit Filter Controls", () => {
@@ -76,5 +80,46 @@ describe("ListFiltersBar Auto-Submit Filter Controls", () => {
     expect(resolveSelectOptionValue("All priorities", options)).toBe("");
     expect(resolveSelectOptionValue("HIGH", options)).toBe("HIGH");
     expect(resolveSelectOptionValue("", options)).toBe("");
+  });
+
+  it("formats result ranges accurately across pages and empty states", () => {
+    expect(formatResultRange({ totalCount: 0, itemCount: 0, nounPlural: "bookings" })).toBe(
+      "Showing 0 of 0 bookings",
+    );
+    expect(
+      formatResultRange({
+        totalCount: 24,
+        page: 1,
+        pageSize: 10,
+        itemCount: 10,
+        nounPlural: "events",
+      }),
+    ).toBe("Showing 1 to 10 of 24 events");
+    expect(
+      formatResultRange({
+        totalCount: 24,
+        page: 3,
+        pageSize: 10,
+        itemCount: 4,
+        nounPlural: "events",
+      }),
+    ).toBe("Showing 21 to 24 of 24 events");
+  });
+
+  it("counts active extra filters and resolves active status tabs cleanly", () => {
+    expect(countActiveExtraFilters(["", undefined, "   ", null])).toBe(0);
+    expect(countActiveExtraFilters(["Wedding", "2026-12-01", ""])).toBe(2);
+
+    const eventTabs: StatusTabItem[] = [
+      { id: "upcoming", label: "Upcoming", params: { status: "", upcoming: "1" } },
+      { id: "in_progress", label: "In Progress", params: { status: "IN_PROGRESS", upcoming: "" } },
+      { id: "completed", label: "Completed", params: { status: "COMPLETED", upcoming: "" } },
+      { id: "cancelled", label: "Cancelled", params: { status: "CANCELLED", upcoming: "" } },
+      { id: "all", label: "All", params: { status: "", upcoming: "" } },
+    ];
+    expect(findActiveTabId(eventTabs, { status: "", upcoming: "1" })).toBe("upcoming");
+    expect(findActiveTabId(eventTabs, { status: "COMPLETED", upcoming: "" })).toBe("completed");
+    expect(findActiveTabId(eventTabs, { status: "", upcoming: "" })).toBe("all");
+    expect(findActiveTabId(eventTabs, { status: "NEW", upcoming: "" })).toBeUndefined();
   });
 });

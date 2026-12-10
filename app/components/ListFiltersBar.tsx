@@ -1,5 +1,14 @@
 import type { ReactNode } from "react";
-import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState } from "react";
+import {
+  Children,
+  createContext,
+  isValidElement,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Form, useSubmit } from "react-router";
 import {
   isValidIsoDateOrEmpty,
@@ -7,6 +16,8 @@ import {
   serializeFormEntries,
   shouldAutoSubmitDateChange,
   shouldAutoSubmitSelectChange,
+  type ActiveFilterChip,
+  type StatusTabItem,
 } from "../lib/filter-controls";
 
 interface ListFiltersContextValue {
@@ -161,6 +172,13 @@ interface ListFiltersBarProps {
   searchValue?: string;
   clearHref: string;
   hasActiveFilters?: boolean;
+  tabs?: StatusTabItem[];
+  activeTabId?: string;
+  hiddenParams?: Record<string, string>;
+  extraFilterCount?: number;
+  chips?: ActiveFilterChip[];
+  onClearChip?: (clearKeys: string[]) => void;
+  showApplyInPanel?: boolean;
   children?: ReactNode;
 }
 
@@ -179,10 +197,18 @@ export function ListFiltersBar({
   searchValue = "",
   clearHref,
   hasActiveFilters = false,
+  tabs,
+  activeTabId,
+  hiddenParams,
+  extraFilterCount = 0,
+  chips = [],
+  onClearChip,
+  showApplyInPanel = false,
   children,
 }: ListFiltersBarProps) {
+  const panelId = useId();
   const [query, setQuery] = useState(searchValue);
-  const [mobileOpen, setMobileOpen] = useState(hasActiveFilters);
+  const [panelOpen, setPanelOpen] = useState(extraFilterCount > 0);
   const formRef = useRef<HTMLFormElement | null>(null);
   const searchRef = useRef<(HTMLElement & { value?: string }) | null>(null);
   const lastDispatchedRef = useRef<{ qs: string; at: number }>({ qs: "", at: 0 });
@@ -195,10 +221,10 @@ export function ListFiltersBar({
   }, [searchValue]);
 
   useEffect(() => {
-    if (hasActiveFilters) {
-      setMobileOpen(true);
+    if (extraFilterCount > 0) {
+      setPanelOpen(true);
     }
-  }, [hasActiveFilters]);
+  }, [extraFilterCount]);
 
   const syncFormDomRef = useRef<
     (overrides?: Record<string, string>) => HTMLFormElement | null
@@ -208,13 +234,21 @@ export function ListFiltersBar({
     const form = formRef.current;
     if (!form) return null;
 
-    const searchEl = searchRef.current;
-    if (searchEl) {
-      const latestQuery = readInputDomValue(searchEl);
+    const hiddenSearch = form.querySelector<HTMLInputElement>(
+      `input[name="${searchName}"]`,
+    );
+    if (overrides && Object.prototype.hasOwnProperty.call(overrides, searchName)) {
+      const nextSearch = overrides[searchName];
+      setQuery(nextSearch);
+      if (hiddenSearch) {
+        hiddenSearch.value = nextSearch;
+      }
+      if (searchRef.current) {
+        searchRef.current.value = nextSearch;
+      }
+    } else if (searchRef.current) {
+      const latestQuery = readInputDomValue(searchRef.current);
       setQuery(latestQuery);
-      const hiddenSearch = form.querySelector<HTMLInputElement>(
-        `input[name="${searchName}"]`,
-      );
       if (hiddenSearch) {
         hiddenSearch.value = latestQuery;
       }
@@ -316,6 +350,19 @@ export function ListFiltersBar({
     },
   };
 
+  const handleSelectTab = (tab: StatusTabItem) => {
+    dispatchSubmitRef.current(tab.params);
+  };
+
+  const handleRemoveChip = (chip: ActiveFilterChip) => {
+    onClearChip?.(chip.clearKeys);
+    const overrides: Record<string, string> = {};
+    for (const key of chip.clearKeys) {
+      overrides[key] = "";
+    }
+    dispatchSubmitRef.current(overrides);
+  };
+
   return (
     <ListFiltersContext.Provider value={contextValue}>
       <div className="ef-filter-card">
@@ -328,48 +375,104 @@ export function ListFiltersBar({
           }}
         >
           <input type="hidden" name={searchName} value={query} />
+          {hiddenParams
+            ? Object.entries(hiddenParams).map(([name, val]) => (
+                <input key={name} type="hidden" name={name} value={val} />
+              ))
+            : null}
+
           <s-stack direction="block" gap="small-200">
-            <div className="ef-filter-mobile-bar">
-              <s-text color="subdued">Search &amp; Filters</s-text>
+            {tabs && tabs.length > 0 ? (
+              <div className="ef-status-tabs" role="tablist" aria-label="Status filter tabs">
+                {tabs.map((tab) => {
+                  const isActive = tab.id === activeTabId;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className={`ef-tab-btn ${isActive ? "ef-tab-btn--active" : ""}`}
+                      onClick={() => handleSelectTab(tab)}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            <div className="ef-toolbar-row">
+              <div className="ef-toolbar-search">
+                <s-search-field
+                  ref={searchRef as never}
+                  label={searchLabel}
+                  labelAccessibilityVisibility="exclusive"
+                  placeholder={searchPlaceholder}
+                  autocomplete="off"
+                  value={query}
+                  onInput={(e) => setQuery(e.currentTarget.value ?? "")}
+                  onChange={(e) => setQuery(e.currentTarget.value ?? "")}
+                />
+              </div>
+
               {children ? (
-                <s-button
-                  type="button"
-                  variant="secondary"
-                  icon="filter"
-                  onClick={() => setMobileOpen((prev) => !prev)}
-                >
-                  {mobileOpen ? "Hide Filters" : "Filters"}
-                </s-button>
+                <div className="ef-toolbar-actions">
+                  <button
+                    type="button"
+                    className="ef-filter-toggle-btn"
+                    aria-expanded={panelOpen}
+                    aria-controls={panelId}
+                    onClick={() => setPanelOpen((prev) => !prev)}
+                  >
+                    <s-icon type="filter" size="small" />
+                    <span>Filters</span>
+                    {extraFilterCount > 0 ? (
+                      <span className="ef-filter-count-badge">{extraFilterCount}</span>
+                    ) : null}
+                  </button>
+                </div>
               ) : null}
             </div>
-            <s-stack direction="inline" gap="base" alignItems="end">
-              <s-search-field
-                ref={searchRef as never}
-                label={searchLabel}
-                placeholder={searchPlaceholder}
-                autocomplete="off"
-                value={query}
-                onInput={(e) => setQuery(e.currentTarget.value ?? "")}
-                onChange={(e) => setQuery(e.currentTarget.value ?? "")}
-              />
-              <div
-                className={
-                  mobileOpen
-                    ? "ef-filter-fields"
-                    : "ef-filter-fields ef-filter-fields--collapsed"
-                }
-              >
-                {children}
+
+            {children ? (
+              <div id={panelId} className="ef-filters-panel" hidden={!panelOpen}>
+                <s-stack direction="block" gap="small-200">
+                  <div className="ef-filters-panel-grid">{children}</div>
+                  {showApplyInPanel ? (
+                    <s-stack direction="inline" justifyContent="end" gap="small-200">
+                      <s-button type="submit" variant="secondary">
+                        Apply Filters
+                      </s-button>
+                    </s-stack>
+                  ) : null}
+                </s-stack>
               </div>
-              <s-button type="submit" variant="secondary">
-                Apply Filters
-              </s-button>
-              {hasActiveFilters ? (
-                <s-button href={clearHref} variant="tertiary">
-                  Clear
-                </s-button>
-              ) : null}
-            </s-stack>
+            ) : null}
+
+            {chips.length > 0 || hasActiveFilters ? (
+              <div className="ef-chips-row" aria-label="Active filters">
+                {chips.map((chip) => (
+                  <span key={chip.key} className="ef-filter-chip">
+                    <span className="ef-filter-chip-label">{chip.label}:</span>
+                    <span className="ef-filter-chip-value">{chip.valueLabel}</span>
+                    <button
+                      type="button"
+                      className="ef-filter-chip-remove"
+                      aria-label={`Remove ${chip.label} filter`}
+                      onClick={() => handleRemoveChip(chip)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                {hasActiveFilters ? (
+                  <s-button href={clearHref} variant="tertiary">
+                    Clear all
+                  </s-button>
+                ) : null}
+              </div>
+            ) : null}
           </s-stack>
         </Form>
       </div>

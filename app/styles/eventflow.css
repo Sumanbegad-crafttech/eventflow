@@ -381,12 +381,213 @@
   padding: 12px 14px;
 }
 
-.ef-filter-mobile-bar {
+.ef-status-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ef-border);
+  scrollbar-width: thin;
+}
+
+.ef-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--ef-radius-pill);
+  background: transparent;
+  color: var(--ef-text-subdued);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--ef-transition), color var(--ef-transition), border-color var(--ef-transition);
+}
+
+.ef-tab-btn:hover {
+  color: var(--ef-text);
+  background: var(--ef-surface);
+}
+
+.ef-tab-btn:focus-visible {
+  outline: 2px solid var(--ef-accent);
+  outline-offset: 2px;
+}
+
+.ef-tab-btn--active {
+  background: var(--ef-accent-soft);
+  color: var(--ef-accent);
+  border-color: var(--ef-accent-border);
+}
+
+.ef-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ef-toolbar-search {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.ef-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ef-filter-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-sm);
+  background: var(--ef-surface);
+  color: var(--ef-text);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--ef-transition), background var(--ef-transition);
+}
+
+.ef-filter-toggle-btn:hover {
+  border-color: var(--ef-accent-border);
+}
+
+.ef-filter-toggle-btn:focus-visible {
+  outline: 2px solid var(--ef-accent);
+  outline-offset: 2px;
+}
+
+.ef-filter-toggle-btn[aria-expanded="true"] {
+  border-color: var(--ef-accent-border);
+  background: var(--ef-accent-soft);
+  color: var(--ef-accent);
+}
+
+.ef-filter-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--ef-radius-pill);
+  background: var(--ef-accent);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ef-filters-panel {
+  border-top: 1px solid var(--ef-border);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+
+.ef-filters-panel[hidden] {
   display: none;
 }
 
-.ef-filter-fields {
-  display: contents;
+.ef-filters-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.ef-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.ef-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 6px 2px 10px;
+  border: 1px solid var(--ef-accent-border);
+  border-radius: var(--ef-radius-pill);
+  background: var(--ef-surface);
+  color: var(--ef-text);
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.ef-filter-chip-label {
+  color: var(--ef-text-subdued);
+  font-weight: 500;
+}
+
+.ef-filter-chip-value {
+  font-weight: 600;
+}
+
+.ef-filter-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--ef-accent-soft);
+  color: var(--ef-accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ef-filter-chip-remove:hover {
+  background: var(--ef-accent);
+  color: #ffffff;
+}
+
+.ef-filter-chip-remove:focus-visible {
+  outline: 2px solid var(--ef-accent);
+  outline-offset: 1px;
+}
+
+.ef-result-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .ef-toolbar-search {
+    flex-basis: 100%;
+  }
+
+  .ef-filters-panel-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ef-tab-btn,
+  .ef-filter-toggle-btn {
+    min-height: 40px;
+  }
 }
 
 .ef-two-col {

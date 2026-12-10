@@ -58,3 +58,66 @@ export function resolveSelectOptionValue(
   }
   return rawValue;
 }
+
+export interface StatusTabItem {
+  id: string;
+  label: string;
+  params: Record<string, string>;
+}
+
+export interface ActiveFilterChip {
+  key: string;
+  label: string;
+  valueLabel: string;
+  clearKeys: string[];
+}
+
+/**
+ * Formats a human-readable result range line above list tables,
+ * e.g. "Showing 1 to 10 of 24 bookings" or "Showing 0 of 0 bookings".
+ */
+export function formatResultRange(params: {
+  totalCount: number;
+  page?: number;
+  pageSize?: number;
+  itemCount: number;
+  nounPlural?: string;
+}): string {
+  const { totalCount, page = 1, pageSize = 20, itemCount, nounPlural } = params;
+  const suffix = nounPlural ? ` ${nounPlural}` : "";
+  if (totalCount <= 0 || itemCount <= 0) {
+    return `Showing 0 of 0${suffix}`;
+  }
+  const safePage = Math.max(1, page);
+  const start = (safePage - 1) * pageSize + 1;
+  const end = Math.min(totalCount, start + itemCount - 1);
+  return `Showing ${start} to ${end} of ${totalCount}${suffix}`;
+}
+
+/**
+ * Counts how many secondary/extra filter values inside the collapsible panel are active.
+ */
+export function countActiveExtraFilters(
+  values: Array<string | null | undefined>,
+): number {
+  return values.filter((val) => Boolean(val && val.trim().length > 0)).length;
+}
+
+/**
+ * Finds the matching status tab ID for the current query parameters.
+ */
+export function findActiveTabId(
+  tabs: StatusTabItem[],
+  currentParams: Record<string, string>,
+): string | undefined {
+  for (const tab of tabs) {
+    const matches = Object.entries(tab.params).every(
+      ([k, expected]) => (currentParams[k] ?? "") === expected,
+    );
+    if (matches) {
+      return tab.id;
+    }
+  }
+  return undefined;
+}
+
