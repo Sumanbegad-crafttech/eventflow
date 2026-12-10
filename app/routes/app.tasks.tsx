@@ -20,6 +20,13 @@ import {
 } from "../lib/format";
 import { FilterSelectField, ListFiltersBar } from "../components/ListFiltersBar";
 import {
+  countActiveExtraFilters,
+  findActiveTabId,
+  formatResultRange,
+  type ActiveFilterChip,
+  type StatusTabItem,
+} from "../lib/filter-controls";
+import {
   OverdueBadge,
   TaskPriorityBadge,
   TaskStatusBadge,
@@ -38,6 +45,19 @@ interface ActionResponse {
   fieldErrors?: Record<string, string>;
 }
 
+const TASK_TABS: StatusTabItem[] = [
+  { id: "all", label: "All", params: { status: "" } },
+  { id: "OPEN", label: "Pending", params: { status: "OPEN" } },
+  { id: "OVERDUE", label: "Overdue", params: { status: "OVERDUE" } },
+  { id: "COMPLETED", label: "Completed", params: { status: "COMPLETED" } },
+];
+
+const TASK_TAB_STATUS_LABELS: Record<string, string> = {
+  OPEN: "Pending",
+  OVERDUE: "Overdue",
+  ...TASK_STATUS_LABELS,
+};
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
   const url = new URL(request.url);
@@ -46,15 +66,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const priorityParam = url.searchParams.get("priority")?.trim() ?? "";
   const eventIdParam = url.searchParams.get("eventId")?.trim() ?? "";
 
+  const todayStart = getShopTodayStartUtc(shop.ianaTimezone);
+
   const where = buildTasksWhere({
     shopId: shop.id,
     q,
     status: statusParam,
     priority: priorityParam,
     eventId: eventIdParam,
+    todayStart,
   });
-
-  const todayStart = getShopTodayStartUtc(shop.ianaTimezone);
 
   const [events, tasks] = await Promise.all([
     prisma.event.findMany({
@@ -181,7 +202,6 @@ export default function TasksPage() {
   const shopify = useAppBridge();
 
   const [eventFilter, setEventFilter] = useState(filters.eventId);
-  const [statusFilter, setStatusFilter] = useState(filters.status);
   const [priorityFilter, setPriorityFilter] = useState(filters.priority);
 
   const [showForm, setShowForm] = useState(false);
@@ -196,9 +216,8 @@ export default function TasksPage() {
 
   useEffect(() => {
     setEventFilter(filters.eventId);
-    setStatusFilter(filters.status);
     setPriorityFilter(filters.priority);
-  }, [filters.eventId, filters.status, filters.priority]);
+  }, [filters.eventId, filters.priority]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) {
@@ -221,6 +240,43 @@ export default function TasksPage() {
   const hasActiveFilters = Boolean(
     filters.q || filters.status || filters.priority || filters.eventId,
   );
+  const extraFilterCount = countActiveExtraFilters([filters.eventId, filters.priority]);
+  const activeTabId =
+    findActiveTabId(TASK_TABS, { status: filters.status }) ?? (filters.status ? undefined : "all");
+  const eventNameById = new Map(events.map((ev) => [ev.id, ev.name]));
+  const chips: ActiveFilterChip[] = [
+    ...(filters.q ? [{ key: "q", label: "Search", valueLabel: filters.q, clearKeys: ["q"] }] : []),
+    ...(filters.status
+      ? [
+          {
+            key: "status",
+            label: "Status",
+            valueLabel: TASK_TAB_STATUS_LABELS[filters.status] ?? filters.status,
+            clearKeys: ["status"],
+          },
+        ]
+      : []),
+    ...(filters.eventId
+      ? [
+          {
+            key: "eventId",
+            label: "Event",
+            valueLabel: eventNameById.get(filters.eventId) ?? filters.eventId,
+            clearKeys: ["eventId"],
+          },
+        ]
+      : []),
+    ...(filters.priority
+      ? [
+          {
+            key: "priority",
+            label: "Priority",
+            valueLabel: TASK_PRIORITY_LABELS[filters.priority] ?? filters.priority,
+            clearKeys: ["priority"],
+          },
+        ]
+      : []),
+  ];
 
   const openCreateForm = () => {
     setEditingId(null);
@@ -454,7 +510,7 @@ export default function TasksPage() {
               : undefined
           }
         >
-          <s-stack direction="block" gap="base">
+          <s-stack direction="block" gap="small-200">
             <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
               <SectionHeader
                 title="Overdue Tasks"
@@ -468,14 +524,9 @@ export default function TasksPage() {
                 {overdueTasks.length} overdue
               </s-badge>
             </s-stack>
-            {overdueTasks.length === 0 ? (
-              <EmptyStateCard
-                heading="No overdue tasks"
-                subheading="Tasks whose due date has passed (in your store's timezone) and are not Completed appear here."
-              />
-            ) : (
-              renderTaskRows(overdueTasks, "delete-task-modal")
-            )}
+            {overdueTasks.length > 0
+              ? renderTaskRows(overdueTasks, "delete-task-modal")
+              : null}
           </s-stack>
         </div>
       </s-section>
@@ -483,67 +534,63 @@ export default function TasksPage() {
       <s-section>
         <div className="ef-card">
           <s-stack direction="block" gap="base">
-            <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
-              <SectionHeader
-                title="All Tasks"
-                subtitle="Open tasks ordered by due date first; completed tasks at the bottom"
-                icon="clipboard-checklist"
-              />
-              <s-badge tone="neutral" icon="clipboard-checklist">
-                {tasks.length} task(s)
-              </s-badge>
-            </s-stack>
             <ListFiltersBar
-            action="/app/tasks"
-            searchPlaceholder="Search task title or event..."
-            searchValue={filters.q}
-            clearHref="/app/tasks"
-            hasActiveFilters={hasActiveFilters}
-          >
-            <FilterSelectField
-              name="eventId"
-              label="Event"
-              value={eventFilter}
-              committedValue={filters.eventId}
-              onValueChange={setEventFilter}
+              action="/app/tasks"
+              searchPlaceholder="Search task title or event..."
+              searchValue={filters.q}
+              clearHref="/app/tasks"
+              hasActiveFilters={hasActiveFilters}
+              tabs={TASK_TABS}
+              activeTabId={activeTabId}
+              hiddenParams={{ status: filters.status }}
+              extraFilterCount={extraFilterCount}
+              chips={chips}
+              onClearChip={(keys) => {
+                if (keys.includes("eventId")) setEventFilter("");
+                if (keys.includes("priority")) setPriorityFilter("");
+              }}
             >
-              <s-option value="">All events</s-option>
-              {events.map((ev) => (
-                <s-option key={ev.id} value={ev.id}>
-                  {ev.name}
-                </s-option>
-              ))}
-            </FilterSelectField>
-            <FilterSelectField
-              name="status"
-              label="Status"
-              value={statusFilter}
-              committedValue={filters.status}
-              onValueChange={setStatusFilter}
-            >
-              <s-option value="">All statuses</s-option>
-              <s-option value="OPEN">Pending (To Do &amp; In Progress)</s-option>
-              {Object.entries(TASK_STATUS_LABELS).map(([val, label]) => (
-                <s-option key={val} value={val}>
-                  {label}
-                </s-option>
-              ))}
-            </FilterSelectField>
-            <FilterSelectField
-              name="priority"
-              label="Priority"
-              value={priorityFilter}
-              committedValue={filters.priority}
-              onValueChange={setPriorityFilter}
-            >
-              <s-option value="">All priorities</s-option>
-              {Object.entries(TASK_PRIORITY_LABELS).map(([val, label]) => (
-                <s-option key={val} value={val}>
-                  {label}
-                </s-option>
-              ))}
-            </FilterSelectField>
-          </ListFiltersBar>
+              <FilterSelectField
+                name="eventId"
+                label="Event"
+                value={eventFilter}
+                committedValue={filters.eventId}
+                onValueChange={setEventFilter}
+              >
+                <s-option value="">All events</s-option>
+                {events.map((ev) => (
+                  <s-option key={ev.id} value={ev.id}>
+                    {ev.name}
+                  </s-option>
+                ))}
+              </FilterSelectField>
+              <FilterSelectField
+                name="priority"
+                label="Priority"
+                value={priorityFilter}
+                committedValue={filters.priority}
+                onValueChange={setPriorityFilter}
+              >
+                <s-option value="">All priorities</s-option>
+                {Object.entries(TASK_PRIORITY_LABELS).map(([val, label]) => (
+                  <s-option key={val} value={val}>
+                    {label}
+                  </s-option>
+                ))}
+              </FilterSelectField>
+            </ListFiltersBar>
+
+            <div className="ef-result-bar">
+              <s-text color="subdued">
+                {formatResultRange({
+                  totalCount: tasks.length,
+                  page: 1,
+                  pageSize: tasks.length || 1,
+                  itemCount: tasks.length,
+                  nounPlural: "tasks",
+                })}
+              </s-text>
+            </div>
 
           {tasks.length === 0 ? (
             <EmptyStateCard

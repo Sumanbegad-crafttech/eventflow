@@ -95,6 +95,7 @@ export function buildTasksWhere(params: {
   status?: string;
   priority?: string;
   eventId?: string;
+  todayStart?: Date;
 }): Prisma.TaskWhereInput {
   const q = params.q?.trim() ?? "";
   const status = params.status?.trim() ?? "";
@@ -104,6 +105,9 @@ export function buildTasksWhere(params: {
   const where: Prisma.TaskWhereInput = { shopId: params.shopId };
   if (status === "OPEN") {
     where.status = { in: ["TODO", "IN_PROGRESS"] };
+  } else if (status === "OVERDUE" && params.todayStart) {
+    where.status = { not: "COMPLETED" };
+    where.dueDate = { lt: params.todayStart };
   } else if (VALID_TASK_STATUSES.has(status)) {
     where.status = status as TaskStatus;
   }
