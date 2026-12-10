@@ -23,6 +23,17 @@ import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { SectionHeader } from "../components/DesignPrimitives";
+import { CategoryBreakdownChart, type CategoryDatum } from "../components/MiniCharts";
+
+const EXPENSE_CHART_TONES: Record<string, CategoryDatum["tone"]> = {
+  DECORATION: "accent",
+  CATERING: "warm",
+  PHOTOGRAPHY: "info",
+  TRANSPORTATION: "warning",
+  VENUE: "success",
+  OTHER: "neutral",
+};
 
 const VALID_CATEGORIES = new Set(Object.keys(EXPENSE_CATEGORY_LABELS));
 
@@ -100,12 +111,28 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     total: sumDecimals(entry.amounts).toFixed(2),
   }));
 
+  const byCategoryMap = new Map<string, Prisma.Decimal[]>();
+  for (const ex of expenses) {
+    const arr = byCategoryMap.get(ex.category) ?? [];
+    arr.push(ex.amount);
+    byCategoryMap.set(ex.category, arr);
+  }
+  const categoryBreakdown: CategoryDatum[] = Array.from(byCategoryMap.entries())
+    .map(([key, amounts]) => ({
+      key,
+      label: EXPENSE_CATEGORY_LABELS[key as keyof typeof EXPENSE_CATEGORY_LABELS] ?? key,
+      amount: Number(sumDecimals(amounts).toFixed(2)),
+      tone: EXPENSE_CHART_TONES[key] ?? "neutral",
+    }))
+    .sort((a, b) => b.amount - a.amount);
+
   return {
     shop,
     events,
     filters: { q, category: categoryParam, eventId: eventIdParam, from, to },
     filteredTotal,
     perEventTotals,
+    categoryBreakdown,
     expenses: expenses.map((ex) => ({
       id: ex.id,
       title: ex.title,
@@ -199,8 +226,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function ExpensesPage() {
-  const { shop, events, filters, filteredTotal, perEventTotals, expenses } =
-    useLoaderData<typeof loader>();
+  const {
+    shop,
+    events,
+    filters,
+    filteredTotal,
+    perEventTotals,
+    categoryBreakdown,
+    expenses,
+  } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
 
@@ -280,14 +314,16 @@ export default function ExpensesPage() {
     fetcher.submit(fd, { method: "post" });
   };
 
+  const topCategory = categoryBreakdown[0] ?? null;
+
   return (
     <s-page heading="Expenses" inlineSize="large">
       {events.length > 0 ? (
-        <s-button slot="primary-action" variant="primary" onClick={openCreateForm}>
+        <s-button slot="primary-action" variant="primary" icon="plus" onClick={openCreateForm}>
           Add Expense
         </s-button>
       ) : (
-        <s-button slot="primary-action" variant="primary" href="/app/events/new">
+        <s-button slot="primary-action" variant="primary" icon="plus" href="/app/events/new">
           Create Event First
         </s-button>
       )}
@@ -297,112 +333,170 @@ export default function ExpensesPage() {
       ) : null}
 
       {showForm ? (
-        <s-section heading={editingId ? "Edit Expense" : "Record New Expense"}>
-          <s-stack direction="block" gap="base">
-            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
-              <s-text-field
-                label="Expense Title"
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title={editingId ? "Edit Expense" : "Record New Expense"}
+                subtitle="Log actual spending against an event to keep profit accurate"
+                icon="receipt-rupee"
+              />
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                <s-text-field
+                  label="Expense Title"
+                  autocomplete="off"
+                  value={title}
+                  onInput={(e) => setTitle(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.title}
+                  required
+                />
+                <s-select
+                  label="Related Event"
+                  value={eventId}
+                  onChange={(e) => setEventId(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.eventId}
+                >
+                  {events.map((ev) => (
+                    <s-option key={ev.id} value={ev.id}>
+                      {ev.name}
+                    </s-option>
+                  ))}
+                </s-select>
+                <s-select
+                  label="Category"
+                  value={category}
+                  onChange={(e) => setCategory(e.currentTarget.value ?? "OTHER")}
+                >
+                  {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
+                    <s-option key={val} value={val}>
+                      {label}
+                    </s-option>
+                  ))}
+                </s-select>
+                <s-money-field
+                  label="Amount"
+                  autocomplete="off"
+                  currencyCode={(shop.currencyCode ?? "XXX") as never}
+                  value={amount}
+                  onInput={(e) => setAmount(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.amount}
+                  required
+                />
+                <s-date-field
+                  label="Expense Date"
+                  value={expenseDate}
+                  onChange={(e) => setExpenseDate(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.expenseDate}
+                  required
+                />
+              </s-grid>
+              <s-text-area
+                label="Description"
                 autocomplete="off"
-                value={title}
-                onInput={(e) => setTitle(e.currentTarget.value ?? "")}
-                error={fieldErrors?.title}
-                required
+                value={description}
+                rows={2}
+                onInput={(e) => setDescription(e.currentTarget.value ?? "")}
               />
-              <s-select
-                label="Related Event"
-                value={eventId}
-                onChange={(e) => setEventId(e.currentTarget.value ?? "")}
-                error={fieldErrors?.eventId}
-              >
-                {events.map((ev) => (
-                  <s-option key={ev.id} value={ev.id}>
-                    {ev.name}
-                  </s-option>
-                ))}
-              </s-select>
-              <s-select
-                label="Category"
-                value={category}
-                onChange={(e) => setCategory(e.currentTarget.value ?? "OTHER")}
-              >
-                {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
-                  <s-option key={val} value={val}>
-                    {label}
-                  </s-option>
-                ))}
-              </s-select>
-              <s-money-field
-                label="Amount"
-                autocomplete="off"
-                currencyCode={(shop.currencyCode ?? "XXX") as never}
-                value={amount}
-                onInput={(e) => setAmount(e.currentTarget.value ?? "")}
-                error={fieldErrors?.amount}
-                required
-              />
-              <s-date-field
-                label="Expense Date"
-                value={expenseDate}
-                onChange={(e) => setExpenseDate(e.currentTarget.value ?? "")}
-                error={fieldErrors?.expenseDate}
-                required
-              />
-            </s-grid>
-            <s-text-area
-              label="Description"
-              autocomplete="off"
-              value={description}
-              rows={2}
-              onInput={(e) => setDescription(e.currentTarget.value ?? "")}
-            />
-            <s-stack direction="inline" gap="base">
-              <s-button
-                variant="primary"
-                onClick={() =>
-                  submitForm({
-                    intent: editingId ? "update" : "create",
-                    ...(editingId ? { expenseId: editingId } : {}),
-                    eventId,
-                    title,
-                    category,
-                    amount,
-                    expenseDate,
-                    description,
-                  })
-                }
-                {...(isSubmitting ? { loading: true } : {})}
-              >
-                {editingId ? "Save Changes" : "Record Expense"}
-              </s-button>
-              <s-button variant="tertiary" onClick={() => setShowForm(false)}>
-                Cancel
-              </s-button>
+              <s-stack direction="inline" gap="base">
+                <s-button
+                  variant="primary"
+                  icon="check-circle"
+                  onClick={() =>
+                    submitForm({
+                      intent: editingId ? "update" : "create",
+                      ...(editingId ? { expenseId: editingId } : {}),
+                      eventId,
+                      title,
+                      category,
+                      amount,
+                      expenseDate,
+                      description,
+                    })
+                  }
+                  {...(isSubmitting ? { loading: true } : {})}
+                >
+                  {editingId ? "Save Changes" : "Record Expense"}
+                </s-button>
+                <s-button variant="tertiary" onClick={() => setShowForm(false)}>
+                  Cancel
+                </s-button>
+              </s-stack>
             </s-stack>
-          </s-stack>
+          </div>
         </s-section>
       ) : null}
 
       <s-section heading="Expense Summary">
-        <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
-          <SummaryCard
-            label="Filtered Expenses Total"
-            value={formatMoney(filteredTotal, shop.currencyCode)}
-            subtitle={`${expenses.length} recorded expense(s)`}
-          />
-          {perEventTotals.map((row) => (
+        <s-stack direction="block" gap="base">
+          <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
             <SummaryCard
-              key={row.eventId}
-              label={row.eventName}
-              value={formatMoney(row.total, shop.currencyCode)}
-              subtitle={`${row.count} expense(s)`}
+              label="Filtered Total"
+              value={formatMoney(filteredTotal, shop.currencyCode)}
+              subtitle="Sum of matching recorded expenses"
+              icon="receipt-rupee"
+              tone="warm"
             />
-          ))}
-        </s-grid>
+            <SummaryCard
+              label="Number of Entries"
+              value={expenses.length}
+              subtitle={hasActiveFilters ? "Matching current filters" : "Across all events"}
+              icon="list-bulleted"
+              tone="info"
+            />
+            <SummaryCard
+              label="Top Category"
+              value={topCategory ? topCategory.label : "None"}
+              subtitle={
+                topCategory
+                  ? formatMoney(topCategory.amount, shop.currencyCode)
+                  : "No expenses in view"
+              }
+              icon="chart-vertical"
+              tone="accent"
+            />
+          </s-grid>
+
+          {categoryBreakdown.length > 0 ? (
+            <CategoryBreakdownChart
+              title="Category Breakdown"
+              subtitle="Distribution for current filter selection"
+              data={categoryBreakdown}
+              currencyCode={shop.currencyCode}
+            />
+          ) : null}
+
+          {perEventTotals.length > 0 ? (
+            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(210px, 1fr))" gap="base">
+              {perEventTotals.map((row) => (
+                <SummaryCard
+                  key={row.eventId}
+                  label={row.eventName}
+                  value={formatMoney(row.total, shop.currencyCode)}
+                  subtitle={`${row.count} expense(s)`}
+                  href={`/app/events/${row.eventId}`}
+                  icon="calendar"
+                  tone="neutral"
+                />
+              ))}
+            </s-grid>
+          ) : null}
+        </s-stack>
       </s-section>
 
-      <s-section heading="Recorded Expenses">
-        <s-stack direction="block" gap="base">
-          <ListFiltersBar
+      <s-section>
+        <div className="ef-card">
+          <s-stack direction="block" gap="base">
+            <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+              <SectionHeader
+                title="Recorded Expenses"
+                subtitle="Newest expenses shown first"
+                icon="receipt-rupee"
+              />
+              <s-badge tone="neutral" icon="receipt-rupee">
+                {expenses.length} entry(ies)
+              </s-badge>
+            </s-stack>
+            <ListFiltersBar
             action="/app/expenses"
             searchPlaceholder="Search title, description, or event..."
             searchValue={filters.q}
@@ -482,55 +576,62 @@ export default function ExpensesPage() {
               }
             />
           ) : (
-            <s-table variant="auto">
-              <s-table-header-row>
-                <s-table-header>#</s-table-header>
-                <s-table-header>Expense</s-table-header>
-                <s-table-header>Related Event</s-table-header>
-                <s-table-header>Category</s-table-header>
-                <s-table-header>Date</s-table-header>
-                <s-table-header>Amount</s-table-header>
-                <s-table-header>Actions</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {expenses.map((ex, idx) => (
-                  <s-table-row key={ex.id}>
-                    <s-table-cell>{idx + 1}</s-table-cell>
-                    <s-table-cell>{ex.title}</s-table-cell>
-                    <s-table-cell>
-                      <s-link href={`/app/events/${ex.eventId}`}>{ex.eventName}</s-link>
-                    </s-table-cell>
-                    <s-table-cell>
-                      <ExpenseCategoryBadge category={ex.category} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <DateDisplay value={ex.expenseDate} ianaTimezone={shop.ianaTimezone} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <MoneyDisplay amount={ex.amount} currencyCode={ex.currencyCode} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <s-stack direction="inline" gap="small-100">
-                        <s-button variant="secondary" onClick={() => openEditForm(ex)}>
-                          Edit
-                        </s-button>
-                        <s-button
-                          variant="tertiary"
-                          tone="critical"
-                          commandFor="delete-expense-modal"
-                          command="--show"
-                          onClick={() => setDeleteTarget({ id: ex.id, title: ex.title })}
-                        >
-                          Delete
-                        </s-button>
-                      </s-stack>
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </s-table>
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Expense</s-table-header>
+                  <s-table-header>Related Event</s-table-header>
+                  <s-table-header>Category</s-table-header>
+                  <s-table-header>Date</s-table-header>
+                  <s-table-header format="numeric">Amount</s-table-header>
+                  <s-table-header>Actions</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {expenses.map((ex, idx) => (
+                    <s-table-row key={ex.id}>
+                      <s-table-cell>{idx + 1}</s-table-cell>
+                      <s-table-cell>{ex.title}</s-table-cell>
+                      <s-table-cell>
+                        <s-link href={`/app/events/${ex.eventId}`}>{ex.eventName}</s-link>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <ExpenseCategoryBadge category={ex.category} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={ex.expenseDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay
+                          amount={ex.amount}
+                          currencyCode={ex.currencyCode}
+                          emphasis="strong"
+                        />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" gap="small-100">
+                          <s-button variant="secondary" icon="edit" onClick={() => openEditForm(ex)}>
+                            Edit
+                          </s-button>
+                          <s-button
+                            variant="tertiary"
+                            tone="critical"
+                            commandFor="delete-expense-modal"
+                            command="--show"
+                            onClick={() => setDeleteTarget({ id: ex.id, title: ex.title })}
+                          >
+                            Delete
+                          </s-button>
+                        </s-stack>
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </s-table>
+            </div>
           )}
-        </s-stack>
+          </s-stack>
+        </div>
       </s-section>
 
       <ConfirmModal
