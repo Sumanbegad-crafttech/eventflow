@@ -9,10 +9,16 @@ import { sumDecimals } from "../lib/finance.server";
 import { EVENT_STATUS_LABELS } from "../lib/format";
 import {
   FilterDateField,
-  FilterSelectField,
   FilterTextField,
   ListFiltersBar,
 } from "../components/ListFiltersBar";
+import {
+  countActiveExtraFilters,
+  findActiveTabId,
+  formatResultRange,
+  type ActiveFilterChip,
+  type StatusTabItem,
+} from "../lib/filter-controls";
 import { PaginatedTable } from "../components/PaginatedTable";
 import { EventStatusBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
@@ -21,6 +27,13 @@ import { EmptyStateCard } from "../components/EmptyStateCard";
 import { DateBlockBadge, InitialsAvatar } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
+const EVENT_TABS: StatusTabItem[] = [
+  { id: "all", label: "All", params: { status: "", upcoming: "" } },
+  { id: "upcoming", label: "Upcoming", params: { status: "", upcoming: "1" } },
+  { id: "IN_PROGRESS", label: "In Progress", params: { status: "IN_PROGRESS", upcoming: "" } },
+  { id: "COMPLETED", label: "Completed", params: { status: "COMPLETED", upcoming: "" } },
+  { id: "CANCELLED", label: "Cancelled", params: { status: "CANCELLED", upcoming: "" } },
+];
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -95,20 +108,16 @@ export default function EventsListPage() {
     useLoaderData<typeof loader>();
   const navigate = useNavigate();
 
-  const [statusFilter, setStatusFilter] = useState(filters.status);
-  const [upcomingFilter, setUpcomingFilter] = useState(filters.upcoming);
   const [typeFilter, setTypeFilter] = useState(filters.eventType);
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   useEffect(() => {
-    setStatusFilter(filters.status);
-    setUpcomingFilter(filters.upcoming);
     setTypeFilter(filters.eventType);
     setFromFilter(filters.from);
     setToFilter(filters.to);
-  }, [filters.status, filters.upcoming, filters.eventType, filters.from, filters.to]);
+  }, [filters.eventType, filters.from, filters.to]);
 
   const goToPage = (targetPage: number) => {
     const params = new URLSearchParams();
@@ -130,6 +139,48 @@ export default function EventsListPage() {
       filters.from ||
       filters.to,
   );
+  const extraFilterCount = countActiveExtraFilters([
+    filters.eventType,
+    filters.from,
+    filters.to,
+  ]);
+  const activeTabId =
+    findActiveTabId(EVENT_TABS, {
+      status: filters.status,
+      upcoming: filters.upcoming,
+    }) ?? (filters.status ? undefined : "all");
+  const chips: ActiveFilterChip[] = [
+    ...(filters.q ? [{ key: "q", label: "Search", valueLabel: filters.q, clearKeys: ["q"] }] : []),
+    ...(filters.status
+      ? [
+          {
+            key: "status",
+            label: "Status",
+            valueLabel: EVENT_STATUS_LABELS[filters.status] ?? filters.status,
+            clearKeys: ["status"],
+          },
+        ]
+      : []),
+    ...(!filters.status && filters.upcoming === "1"
+      ? [{ key: "upcoming", label: "View", valueLabel: "Upcoming", clearKeys: ["upcoming"] }]
+      : []),
+    ...(filters.eventType
+      ? [
+          {
+            key: "eventType",
+            label: "Event Type",
+            valueLabel: filters.eventType,
+            clearKeys: ["eventType"],
+          },
+        ]
+      : []),
+    ...(filters.from
+      ? [{ key: "from", label: "From", valueLabel: filters.from, clearKeys: ["from"] }]
+      : []),
+    ...(filters.to
+      ? [{ key: "to", label: "To", valueLabel: filters.to, clearKeys: ["to"] }]
+      : []),
+  ];
 
   return (
     <s-page heading="Events" inlineSize="large">
@@ -145,31 +196,18 @@ export default function EventsListPage() {
             searchValue={filters.q}
             clearHref="/app/events"
             hasActiveFilters={hasActiveFilters}
+            tabs={EVENT_TABS}
+            activeTabId={activeTabId}
+            hiddenParams={{ status: filters.status, upcoming: filters.upcoming }}
+            extraFilterCount={extraFilterCount}
+            chips={chips}
+            showApplyInPanel
+            onClearChip={(keys) => {
+              if (keys.includes("eventType")) setTypeFilter("");
+              if (keys.includes("from")) setFromFilter("");
+              if (keys.includes("to")) setToFilter("");
+            }}
           >
-            <FilterSelectField
-              name="status"
-              label="Status"
-              value={statusFilter}
-              committedValue={filters.status}
-              onValueChange={setStatusFilter}
-            >
-              <s-option value="">All statuses</s-option>
-              {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
-                <s-option key={val} value={val}>
-                  {label}
-                </s-option>
-              ))}
-            </FilterSelectField>
-            <FilterSelectField
-              name="upcoming"
-              label="View"
-              value={upcomingFilter}
-              committedValue={filters.upcoming}
-              onValueChange={setUpcomingFilter}
-            >
-              <s-option value="">All events</s-option>
-              <s-option value="1">Upcoming (today+, active)</s-option>
-            </FilterSelectField>
             <FilterTextField
               name="eventType"
               label="Event Type"
@@ -193,15 +231,16 @@ export default function EventsListPage() {
             />
           </ListFiltersBar>
 
-          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
-            <s-stack direction="inline" alignItems="center" gap="small-200">
-              <s-text color="subdued">
-                Showing {events.length} of {totalCount} events
-              </s-text>
-              <s-badge tone="neutral" icon="calendar">
-                {totalCount} total
-              </s-badge>
-            </s-stack>
+          <div className="ef-result-bar">
+            <s-text color="subdued">
+              {formatResultRange({
+                totalCount,
+                page: filters.page,
+                pageSize,
+                itemCount: events.length,
+                nounPlural: "events",
+              })}
+            </s-text>
             <s-stack direction="inline" gap="small-100">
               <s-button
                 variant={viewMode === "table" ? "primary" : "secondary"}
@@ -218,7 +257,7 @@ export default function EventsListPage() {
                 Cards
               </s-button>
             </s-stack>
-          </s-stack>
+          </div>
 
           {events.length === 0 ? (
             <EmptyStateCard
