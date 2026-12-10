@@ -582,8 +582,8 @@ export default function EventDetailPage() {
       ) : null}
 
       {/* Hero Header */}
-      <s-section>
-        <div className="ef-hero">
+      <s-stack direction="block" gap="base">
+        <div className="ef-hero ef-card--events">
           <s-stack direction="block" gap="base">
             <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="base">
               <s-stack direction="inline" alignItems="center" gap="base">
@@ -698,19 +698,18 @@ export default function EventDetailPage() {
             </s-stack>
           </s-stack>
         </div>
-      </s-section>
 
       {showFinancials ? (
-        <s-section>
-          <div className="ef-card">
+          <div className="ef-card ef-card--profit">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title="Financial Summary"
                 subtitle="Estimated vs Actual revenue, expenses, and profit"
                 icon="money"
+                topic="profit"
               />
-              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(180px, 1fr))" gap="base">
-                <div className="ef-kpi-card">
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                <div className="ef-kpi-card ef-card--neutral">
                   <div className="ef-kpi-header">
                     <span className="ef-kpi-label">Selling Amount</span>
                     <s-badge tone="neutral" icon="money">Revenue</s-badge>
@@ -725,7 +724,7 @@ export default function EventDetailPage() {
                   <span className="ef-kpi-sub">Agreed client price</span>
                 </div>
 
-                <div className="ef-kpi-card">
+                <div className="ef-kpi-card ef-card--neutral">
                   <div className="ef-kpi-header">
                     <span className="ef-kpi-label">Estimated Budget</span>
                     <s-badge tone="neutral" icon="info">Estimated</s-badge>
@@ -740,7 +739,7 @@ export default function EventDetailPage() {
                   <span className="ef-kpi-sub">Planned event budget</span>
                 </div>
 
-                <div className="ef-kpi-card">
+                <div className="ef-kpi-card ef-card--expenses">
                   <div className="ef-kpi-header">
                     <span className="ef-kpi-label">Actual Expenses</span>
                     <s-badge tone="info" icon="receipt-rupee">Actual</s-badge>
@@ -755,7 +754,9 @@ export default function EventDetailPage() {
                   <span className="ef-kpi-sub">Sum of recorded expenses</span>
                 </div>
 
-                <div className="ef-kpi-card">
+                <div
+                  className={`ef-kpi-card ${estProfitNum >= 0 ? "ef-card--positive" : "ef-card--negative"}`}
+                >
                   <div className="ef-kpi-header">
                     <span className="ef-kpi-label">Estimated Profit</span>
                     <s-badge tone={estProfitNum >= 0 ? "success" : "critical"} icon="info">
@@ -772,7 +773,9 @@ export default function EventDetailPage() {
                   <span className="ef-kpi-sub">Selling − Estimated Budget</span>
                 </div>
 
-                <div className="ef-kpi-card">
+                <div
+                  className={`ef-kpi-card ${actProfitNum >= 0 ? "ef-card--positive" : "ef-card--negative"}`}
+                >
                   <div className="ef-kpi-header">
                     <span className="ef-kpi-label">Actual Profit</span>
                     <s-badge tone={actProfitNum >= 0 ? "success" : "critical"} icon="money">
@@ -789,7 +792,7 @@ export default function EventDetailPage() {
                   <span className="ef-kpi-sub">Selling − Actual Expenses</span>
                 </div>
 
-                <div className="ef-kpi-card">
+                <div className="ef-kpi-card ef-card--neutral">
                   <div className="ef-kpi-header">
                     <span className="ef-kpi-label">Agreed Vendor Charges</span>
                     <s-badge tone="neutral" icon="team">Reference</s-badge>
@@ -818,18 +821,17 @@ export default function EventDetailPage() {
               />
             </s-stack>
           </div>
-        </s-section>
       ) : null}
 
       {showOverview ? (
-        <s-section>
           <div className="ef-two-col">
-            <div className="ef-card">
+            <div className="ef-card ef-card--events">
               <s-stack direction="block" gap="base">
                 <SectionHeader
                   title="Overview"
                   subtitle="Event details, package, and planning notes"
                   icon="calendar"
+                  topic="events"
                 />
                 <s-grid gridTemplateColumns="repeat(auto-fit, minmax(175px, 1fr))" gap="base">
                   <s-stack direction="block" gap="small-100">
@@ -879,12 +881,13 @@ export default function EventDetailPage() {
               </s-stack>
             </div>
 
-            <div className="ef-card">
+            <div className="ef-card ef-card--customer">
               <s-stack direction="block" gap="base">
                 <SectionHeader
                   title="Customer Information"
                   subtitle="Event contact"
                   icon="person"
+                  topic="customer"
                 />
                 <s-stack direction="inline" alignItems="center" gap="base">
                   <InitialsAvatar name={event.customer.fullName} />
@@ -919,17 +922,16 @@ export default function EventDetailPage() {
               </s-stack>
             </div>
           </div>
-        </s-section>
       ) : null}
 
       {showVendors ? (
-        <s-section>
-          <div className="ef-card">
+          <div className="ef-card ef-card--vendors">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={`Assigned Vendors (${event.assignedVendors.length})`}
                 subtitle="Vendors booked for this event with contact links and agreed charges"
                 icon="team"
+                topic="vendors"
               />
               {shopVendors.length > 0 ? (
                 <s-stack direction="inline" gap="base">
@@ -1056,6 +1058,7 @@ export default function EventDetailPage() {
               }
               actionLabel={shopVendors.length === 0 ? "Go to Vendors" : "Assign Vendor"}
               actionHref={shopVendors.length === 0 ? "/app/vendors" : undefined}
+              tone="info"
               onAction={
                 shopVendors.length === 0
                   ? undefined
@@ -1071,7 +1074,7 @@ export default function EventDetailPage() {
           ) : (
             <s-grid gridTemplateColumns="repeat(auto-fit, minmax(270px, 1fr))" gap="base">
               {event.assignedVendors.map((v) => (
-                <div key={v.id} className="ef-list-card">
+                <div key={v.id} className="ef-list-card ef-card--vendors">
                   <s-stack direction="block" gap="small-200">
                     <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="small-200">
                       <s-stack direction="inline" alignItems="center" gap="small-200">
@@ -1138,17 +1141,16 @@ export default function EventDetailPage() {
           )}
             </s-stack>
           </div>
-        </s-section>
       ) : null}
 
       {showTasks ? (
-        <s-section>
-          <div className="ef-card">
+          <div className="ef-card ef-card--tasks">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={`Event Tasks (${event.tasks.length})`}
                 subtitle="Track milestones, priorities, and overdue tasks"
                 icon="clipboard-checklist"
+                topic="tasks"
               />
               {event.tasks.length > 0 ? (
                 <ProgressBar
@@ -1258,6 +1260,7 @@ export default function EventDetailPage() {
               heading="No tasks for this event"
               subheading="Create tasks for this event to track deadlines and progress."
               actionLabel="Add Task"
+              tone="warning"
               onAction={() => {
                 setEditingTaskId(null);
                 setTaskDueDate(event.eventDate.slice(0, 10));
@@ -1271,7 +1274,7 @@ export default function EventDetailPage() {
                 return (
                   <div
                     key={t.id}
-                    className={`ef-list-card ${t.isOverdue ? "ef-list-card--overdue" : ""}`}
+                    className={`ef-list-card ${t.isOverdue ? "ef-list-card--overdue" : "ef-card--tasks"}`}
                   >
                     <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
                       <s-stack direction="block" gap="small-100">
@@ -1343,23 +1346,23 @@ export default function EventDetailPage() {
           )}
             </s-stack>
           </div>
-        </s-section>
       ) : null}
 
       {showExpenses ? (
-        <s-section>
-          <div className="ef-card">
+          <div className="ef-card ef-card--expenses">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={`Event Expenses (${event.expenses.length})`}
                 subtitle="Recorded costs and category breakdown"
                 icon="receipt-rupee"
+                topic="expenses"
               />
               {event.expenseBreakdown.length > 0 ? (
                 <CategoryBreakdownChart
                   title="Expense Breakdown by Category"
                   data={event.expenseBreakdown}
                   currencyCode={event.currencyCode}
+                  topic="expenses"
                 />
               ) : null}
               <s-stack direction="inline" gap="base">
@@ -1459,13 +1462,14 @@ export default function EventDetailPage() {
               heading="No expenses recorded"
               subheading="Record event costs to calculate actual profit."
               actionLabel="Add Expense"
+              tone="warning"
               onAction={() => {
                 setEditingExpenseId(null);
                 setShowExpenseForm(true);
               }}
             />
           ) : (
-            <div className="ef-table-wrap">
+            <div className="ef-table-wrap ef-topic--expenses">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>Expense</s-table-header>
@@ -1527,8 +1531,8 @@ export default function EventDetailPage() {
           )}
             </s-stack>
           </div>
-        </s-section>
       ) : null}
+      </s-stack>
 
       <ConfirmModal
         id="delete-event-modal"
