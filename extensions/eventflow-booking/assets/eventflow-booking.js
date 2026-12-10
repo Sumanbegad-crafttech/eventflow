@@ -37,6 +37,11 @@
       errNodes[i].textContent = "";
       errNodes[i].hidden = true;
     }
+    var inputs = container.querySelectorAll(".ef-input--error");
+    for (var j = 0; j < inputs.length; j++) {
+      inputs[j].classList.remove("ef-input--error");
+      inputs[j].removeAttribute("aria-invalid");
+    }
     var banner = container.querySelector("[data-ef-banner]");
     if (banner) {
       banner.textContent = "";
@@ -49,6 +54,11 @@
     if (errNode) {
       errNode.textContent = message;
       errNode.hidden = false;
+    }
+    var input = container.querySelector('[name="' + fieldName + '"]');
+    if (input) {
+      input.classList.add("ef-input--error");
+      input.setAttribute("aria-invalid", "true");
     }
   }
 
@@ -66,11 +76,26 @@
 
     var form = container.querySelector("form.ef-booking-form");
     var submitBtn = container.querySelector("[data-ef-submit]");
+    var submitLabel = container.querySelector("[data-ef-submit-label]");
     var initialVariantId = container.dataset.initialVariantId || "";
     var requirePhone = container.dataset.requirePhone === "true";
     var redirectTarget = container.dataset.redirectTarget || "cart";
+    var isSubmitting = false;
 
     if (!form || !submitBtn) return;
+
+    form.addEventListener("input", function (evt) {
+      var el = evt.target;
+      if (el && el.name && el.classList.contains("ef-input--error")) {
+        el.classList.remove("ef-input--error");
+        el.removeAttribute("aria-invalid");
+        var errNode = container.querySelector('[data-ef-error="' + el.name + '"]');
+        if (errNode) {
+          errNode.textContent = "";
+          errNode.hidden = true;
+        }
+      }
+    });
 
     var dateInput = form.querySelector('[name="event_date"]');
     if (dateInput) {
@@ -87,6 +112,7 @@
 
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
+      if (isSubmitting) return;
       clearErrors(container);
 
       var fullName = String(form.full_name.value || "").trim();
@@ -101,40 +127,40 @@
       var valid = true;
 
       if (!fullName) {
-        setFieldError(container, "full_name", "Full name is required.");
+        setFieldError(container, "full_name", "Please enter your full name.");
         valid = false;
       }
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        setFieldError(container, "email", "Please enter a valid email address.");
+        setFieldError(container, "email", "Please enter a valid email address so we can send confirmation.");
         valid = false;
       }
       if (requirePhone && !phone) {
-        setFieldError(container, "phone", "Phone number is required.");
+        setFieldError(container, "phone", "Please enter a phone number so our team can reach you.");
         valid = false;
       }
       if (!eventType) {
-        setFieldError(container, "event_type", "Please select an event type.");
+        setFieldError(container, "event_type", "Please choose your event type.");
         valid = false;
       }
       if (!eventDate || !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
-        setFieldError(container, "event_date", "Please select a valid event date.");
+        setFieldError(container, "event_date", "Please pick an event date.");
         valid = false;
       } else if (eventDate < getTodayLocalYmd()) {
-        setFieldError(container, "event_date", "Event date cannot be in the past.");
+        setFieldError(container, "event_date", "Please choose today or a future event date.");
         valid = false;
       }
       if (!eventLocation) {
-        setFieldError(container, "event_location", "Event location is required.");
+        setFieldError(container, "event_location", "Please enter your venue or city.");
         valid = false;
       }
       var guestsNum = Number.parseInt(guestsRaw, 10);
       if (!/^\d+$/.test(guestsRaw) || !Number.isInteger(guestsNum) || guestsNum < 1) {
-        setFieldError(container, "guests", "Number of guests must be at least 1.");
+        setFieldError(container, "guests", "Please enter at least 1 guest.");
         valid = false;
       }
 
       if (!valid) {
-        showBanner(container, "Please fix the highlighted booking fields before continuing.");
+        showBanner(container, "Please review the highlighted booking fields before continuing.");
         return;
       }
 
@@ -144,9 +170,16 @@
         return;
       }
 
-      var defaultBtnText = submitBtn.textContent;
+      isSubmitting = true;
+      var defaultBtnText = submitLabel ? submitLabel.textContent : submitBtn.textContent;
       submitBtn.disabled = true;
-      submitBtn.textContent = "Adding to cart...";
+      submitBtn.classList.add("is-loading");
+      submitBtn.setAttribute("aria-busy", "true");
+      if (submitLabel) {
+        submitLabel.textContent = "Adding to cart...";
+      } else {
+        submitBtn.textContent = "Adding to cart...";
+      }
 
       var root =
         (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || "/";
@@ -202,8 +235,15 @@
           container,
           err && err.message ? err.message : "Could not add this package to cart.",
         );
+        isSubmitting = false;
         submitBtn.disabled = false;
-        submitBtn.textContent = defaultBtnText;
+        submitBtn.classList.remove("is-loading");
+        submitBtn.removeAttribute("aria-busy");
+        if (submitLabel) {
+          submitLabel.textContent = defaultBtnText;
+        } else {
+          submitBtn.textContent = defaultBtnText;
+        }
       }
     });
   }

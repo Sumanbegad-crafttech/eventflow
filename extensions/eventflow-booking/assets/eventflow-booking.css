@@ -1,11 +1,23 @@
 .ef-booking-card {
+  --ef-sf-accent: var(--ef-accent-custom, #4338ca);
+  --ef-sf-accent-contrast: #ffffff;
+  --ef-sf-radius: var(--ef-radius-custom, 12px);
+  --ef-sf-border: rgba(128, 128, 128, 0.28);
+  --ef-sf-muted-bg: rgba(128, 128, 128, 0.07);
+  --ef-sf-card-bg: rgba(128, 128, 128, 0.025);
+  --ef-sf-input-bg: rgba(128, 128, 128, 0.04);
+  --ef-sf-danger: #c62828;
+  --ef-sf-danger-bg: rgba(198, 40, 40, 0.08);
+  --ef-sf-danger-border: rgba(198, 40, 40, 0.35);
+
   font-family: inherit;
-  border: 1px solid rgba(0, 0, 0, 0.14);
-  border-radius: 8px;
-  padding: 20px;
-  margin: 16px 0;
-  background: #ffffff;
+  border: 1px solid var(--ef-sf-border);
+  border-radius: var(--ef-sf-radius);
+  padding: 24px;
+  margin: 20px 0;
+  background: var(--ef-sf-card-bg);
   color: inherit;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
   box-sizing: border-box;
 }
 
@@ -15,27 +27,107 @@
   box-sizing: border-box;
 }
 
-.ef-booking-heading {
-  margin: 0 0 8px 0;
-  font-size: 1.25rem;
-  line-height: 1.3;
-  font-weight: 600;
+.ef-booking-header {
+  margin-bottom: 14px;
 }
 
-.ef-booking-package {
-  margin: 0 0 16px 0;
-  font-size: 0.95rem;
-  opacity: 0.85;
+.ef-booking-heading {
+  margin: 0;
+  font-family: inherit;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: inherit;
+}
+
+.ef-booking-subtitle {
+  margin: 6px 0 0;
+  font-size: 0.94rem;
+  line-height: 1.45;
+  color: inherit;
+  opacity: 0.82;
+}
+
+.ef-booking-package-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border-radius: calc(var(--ef-sf-radius) * 0.7);
+  background: var(--ef-sf-muted-bg);
+  border: 1px solid var(--ef-sf-border);
+}
+
+.ef-package-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ef-package-kicker {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.75;
+}
+
+.ef-package-title {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: inherit;
+}
+
+.ef-package-price {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ef-sf-accent);
+  font-variant-numeric: tabular-nums;
 }
 
 .ef-form-banner {
-  padding: 10px 12px;
-  margin-bottom: 14px;
-  border-radius: 6px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  padding: 11px 14px;
+  margin-bottom: 16px;
+  border-radius: calc(var(--ef-sf-radius) * 0.65);
+  background: var(--ef-sf-danger-bg);
+  border: 1px solid var(--ef-sf-danger-border);
+  color: var(--ef-sf-danger);
   font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.ef-step-group {
+  margin: 0 0 18px 0;
+  padding: 0;
+  border: none;
+}
+
+.ef-step-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: inherit;
+}
+
+.ef-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ef-sf-accent);
+  color: var(--ef-sf-accent-contrast);
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .ef-grid {
@@ -44,75 +136,149 @@
   gap: 14px;
 }
 
+.ef-field-span-2 {
+  grid-column: span 2;
+}
+
 @media (max-width: 640px) {
+  .ef-booking-card {
+    padding: 18px 16px;
+  }
+
   .ef-grid {
     grid-template-columns: 1fr;
+  }
+
+  .ef-field-span-2 {
+    grid-column: span 1;
   }
 }
 
 .ef-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-}
-
-.ef-field-full {
-  margin-top: 14px;
+  gap: 6px;
 }
 
 .ef-label {
-  font-size: 0.9rem;
-  font-weight: 500;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: inherit;
+}
+
+.ef-req {
+  color: var(--ef-sf-danger);
 }
 
 .ef-input {
   width: 100%;
-  min-height: 42px;
-  padding: 8px 10px;
+  min-height: 44px;
+  padding: 10px 12px;
   font-family: inherit;
   font-size: 0.95rem;
-  border: 1px solid rgba(0, 0, 0, 0.25);
-  border-radius: 6px;
+  border: 1px solid var(--ef-sf-border);
+  border-radius: calc(var(--ef-sf-radius) * 0.65);
+  background: var(--ef-sf-input-bg);
+  color: inherit;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.ef-input option {
   background: #ffffff;
   color: #111827;
 }
 
-.ef-input:focus {
-  outline: 2px solid currentColor;
-  outline-offset: 1px;
+.ef-input::placeholder {
+  color: inherit;
+  opacity: 0.56;
+}
+
+.ef-input:focus-visible {
+  outline: none;
+  border-color: var(--ef-sf-accent);
+  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.22);
+}
+
+.ef-input--error {
+  border-color: var(--ef-sf-danger);
 }
 
 .ef-textarea {
-  min-height: 84px;
+  min-height: 92px;
   resize: vertical;
 }
 
 .ef-error {
   margin: 0;
-  font-size: 0.85rem;
-  color: #b91c1c;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--ef-sf-danger);
 }
 
 .ef-submit-btn {
-  margin-top: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
   width: 100%;
-  min-height: 46px;
-  padding: 12px 18px;
+  min-height: 48px;
+  padding: 13px 20px;
   font-family: inherit;
   font-size: 1rem;
   font-weight: 600;
   border: none;
-  border-radius: 6px;
-  background: #111827;
-  color: #ffffff;
+  border-radius: calc(var(--ef-sf-radius) * 0.75);
+  background: var(--ef-sf-accent);
+  color: var(--ef-sf-accent-contrast);
   cursor: pointer;
+  transition: transform 160ms ease, opacity 160ms ease, box-shadow 160ms ease;
 }
 
 .ef-submit-btn:hover:not(:disabled) {
-  opacity: 0.9;
+  opacity: 0.94;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+}
+
+.ef-submit-btn:focus-visible {
+  outline: 2px solid var(--ef-sf-accent);
+  outline-offset: 2px;
 }
 
 .ef-submit-btn:disabled {
-  opacity: 0.6;
+  opacity: 0.65;
   cursor: not-allowed;
+  transform: none;
+}
+
+.ef-submit-spinner {
+  display: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ef-spin 700ms linear infinite;
+}
+
+.ef-submit-btn.is-loading .ef-submit-spinner {
+  display: inline-block;
+}
+
+@keyframes ef-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-input,
+  .ef-submit-btn {
+    transition: none;
+  }
+
+  .ef-submit-spinner {
+    animation: none;
+  }
 }

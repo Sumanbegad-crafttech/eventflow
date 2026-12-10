@@ -11,153 +11,195 @@
     data-initial-variant-id="{{ ef_variant.id }}"
     data-require-phone="{{ block.settings.require_phone }}"
     data-redirect-target="{{ block.settings.post_add_redirect | default: 'cart' }}"
+    style="--ef-accent-custom: {{ block.settings.accent_color | default: '#4338ca' }}; --ef-radius-custom: {{ block.settings.corner_radius | default: 12 }}px;"
   >
-    {% if block.settings.heading != blank %}
-      <h2 class="ef-booking-heading">{{ block.settings.heading | escape }}</h2>
-    {% endif %}
+    <div class="ef-booking-header">
+      {% if block.settings.heading != blank %}
+        <h2 class="ef-booking-heading">{{ block.settings.heading | escape }}</h2>
+      {% endif %}
+      {% if block.settings.subtitle != blank %}
+        <p class="ef-booking-subtitle">{{ block.settings.subtitle | escape }}</p>
+      {% endif %}
+    </div>
 
-    <p class="ef-booking-package">
-      Selected package: <strong>{{ product.title | escape }}</strong>
-    </p>
+    <div class="ef-booking-package-bar">
+      <div class="ef-package-meta">
+        <span class="ef-package-kicker">Selected package</span>
+        <strong class="ef-package-title">
+          {{ product.title | escape }}{% if ef_variant and ef_variant.title != 'Default Title' %} — {{ ef_variant.title | escape }}{% endif %}
+        </strong>
+      </div>
+      {% if ef_variant %}
+        <span class="ef-package-price" data-ef-price>{{ ef_variant.price | money }}</span>
+      {% endif %}
+    </div>
 
     <div class="ef-form-banner" data-ef-banner hidden role="alert"></div>
 
     <form class="ef-booking-form" novalidate>
-      <div class="ef-grid">
-        <div class="ef-field">
-          <label class="ef-label" for="ef-name-{{ block.id }}">
-            Full Name <span aria-hidden="true">*</span>
-          </label>
-          <input
-            class="ef-input"
-            id="ef-name-{{ block.id }}"
-            name="full_name"
-            type="text"
-            autocomplete="name"
-            maxlength="120"
-            required
-          >
-          <p class="ef-error" data-ef-error="full_name" hidden></p>
+      <fieldset class="ef-step-group">
+        <legend class="ef-step-legend">
+          <span class="ef-step-badge" aria-hidden="true">1</span>
+          <span>Your details</span>
+        </legend>
+
+        <div class="ef-grid">
+          <div class="ef-field">
+            <label class="ef-label" for="ef-name-{{ block.id }}">
+              Full Name <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="ef-input"
+              id="ef-name-{{ block.id }}"
+              name="full_name"
+              type="text"
+              autocomplete="name"
+              maxlength="120"
+              placeholder="e.g. Priya Sharma"
+              required
+            >
+            <p class="ef-error" data-ef-error="full_name" hidden></p>
+          </div>
+
+          <div class="ef-field">
+            <label class="ef-label" for="ef-email-{{ block.id }}">
+              Email <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="ef-input"
+              id="ef-email-{{ block.id }}"
+              name="email"
+              type="email"
+              autocomplete="email"
+              maxlength="160"
+              placeholder="you@example.com"
+              required
+            >
+            <p class="ef-error" data-ef-error="email" hidden></p>
+          </div>
+
+          <div class="ef-field ef-field-span-2">
+            <label class="ef-label" for="ef-phone-{{ block.id }}">
+              Phone Number{% if block.settings.require_phone %} <span class="ef-req" aria-hidden="true">*</span>{% endif %}
+            </label>
+            <input
+              class="ef-input"
+              id="ef-phone-{{ block.id }}"
+              name="phone"
+              type="tel"
+              autocomplete="tel"
+              maxlength="40"
+              placeholder="+91 98765 43210"
+              {% if block.settings.require_phone %}required{% endif %}
+            >
+            <p class="ef-error" data-ef-error="phone" hidden></p>
+          </div>
         </div>
+      </fieldset>
+
+      <fieldset class="ef-step-group">
+        <legend class="ef-step-legend">
+          <span class="ef-step-badge" aria-hidden="true">2</span>
+          <span>Event details</span>
+        </legend>
+
+        <div class="ef-grid">
+          <div class="ef-field">
+            <label class="ef-label" for="ef-type-{{ block.id }}">
+              Event Type <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <select class="ef-input" id="ef-type-{{ block.id }}" name="event_type" required>
+              <option value="">Select event type</option>
+              {% for raw_type in ef_types %}
+                {% assign clean_type = raw_type | strip %}
+                {% if clean_type != blank %}
+                  <option value="{{ clean_type | escape }}">{{ clean_type | escape }}</option>
+                {% endif %}
+              {% endfor %}
+            </select>
+            <p class="ef-error" data-ef-error="event_type" hidden></p>
+          </div>
+
+          <div class="ef-field">
+            <label class="ef-label" for="ef-date-{{ block.id }}">
+              Event Date <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="ef-input"
+              id="ef-date-{{ block.id }}"
+              name="event_date"
+              type="date"
+              min="{{ 'now' | date: '%Y-%m-%d' }}"
+              required
+            >
+            <p class="ef-error" data-ef-error="event_date" hidden></p>
+          </div>
+
+          <div class="ef-field">
+            <label class="ef-label" for="ef-guests-{{ block.id }}">
+              Number of Guests <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="ef-input"
+              id="ef-guests-{{ block.id }}"
+              name="guests"
+              type="number"
+              min="1"
+              max="100000"
+              step="1"
+              value="50"
+              autocomplete="off"
+              placeholder="e.g. 150"
+              required
+            >
+            <p class="ef-error" data-ef-error="guests" hidden></p>
+          </div>
+
+          <div class="ef-field">
+            <label class="ef-label" for="ef-location-{{ block.id }}">
+              Event Location <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="ef-input"
+              id="ef-location-{{ block.id }}"
+              name="event_location"
+              type="text"
+              autocomplete="off"
+              maxlength="200"
+              placeholder="Venue name, street, or city"
+              required
+            >
+            <p class="ef-error" data-ef-error="event_location" hidden></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="ef-step-group">
+        <legend class="ef-step-legend">
+          <span class="ef-step-badge" aria-hidden="true">3</span>
+          <span>Requirements</span>
+        </legend>
 
         <div class="ef-field">
-          <label class="ef-label" for="ef-email-{{ block.id }}">
-            Email <span aria-hidden="true">*</span>
+          <label class="ef-label" for="ef-req-{{ block.id }}">
+            Additional Requirements
           </label>
-          <input
-            class="ef-input"
-            id="ef-email-{{ block.id }}"
-            name="email"
-            type="email"
-            autocomplete="email"
-            maxlength="160"
-            required
-          >
-          <p class="ef-error" data-ef-error="email" hidden></p>
-        </div>
-
-        <div class="ef-field">
-          <label class="ef-label" for="ef-phone-{{ block.id }}">
-            Phone Number{% if block.settings.require_phone %} <span aria-hidden="true">*</span>{% endif %}
-          </label>
-          <input
-            class="ef-input"
-            id="ef-phone-{{ block.id }}"
-            name="phone"
-            type="tel"
-            autocomplete="tel"
-            maxlength="40"
-            {% if block.settings.require_phone %}required{% endif %}
-          >
-          <p class="ef-error" data-ef-error="phone" hidden></p>
-        </div>
-
-        <div class="ef-field">
-          <label class="ef-label" for="ef-type-{{ block.id }}">
-            Event Type <span aria-hidden="true">*</span>
-          </label>
-          <select class="ef-input" id="ef-type-{{ block.id }}" name="event_type" required>
-            <option value="">Select event type</option>
-            {% for raw_type in ef_types %}
-              {% assign clean_type = raw_type | strip %}
-              {% if clean_type != blank %}
-                <option value="{{ clean_type | escape }}">{{ clean_type | escape }}</option>
-              {% endif %}
-            {% endfor %}
-          </select>
-          <p class="ef-error" data-ef-error="event_type" hidden></p>
-        </div>
-
-        <div class="ef-field">
-          <label class="ef-label" for="ef-date-{{ block.id }}">
-            Event Date <span aria-hidden="true">*</span>
-          </label>
-          <input
-            class="ef-input"
-            id="ef-date-{{ block.id }}"
-            name="event_date"
-            type="date"
-            min="{{ 'now' | date: '%Y-%m-%d' }}"
-            required
-          >
-          <p class="ef-error" data-ef-error="event_date" hidden></p>
-        </div>
-
-        <div class="ef-field">
-          <label class="ef-label" for="ef-guests-{{ block.id }}">
-            Number of Guests <span aria-hidden="true">*</span>
-          </label>
-          <input
-            class="ef-input"
-            id="ef-guests-{{ block.id }}"
-            name="guests"
-            type="number"
-            min="1"
-            max="100000"
-            step="1"
-            value="50"
+          <textarea
+            class="ef-input ef-textarea"
+            id="ef-req-{{ block.id }}"
+            name="additional_requirements"
+            rows="3"
             autocomplete="off"
-            required
-          >
-          <p class="ef-error" data-ef-error="guests" hidden></p>
+            maxlength="2000"
+            placeholder="Decoration preferences, timing, dietary notes, or special requests..."
+          ></textarea>
+          <p class="ef-error" data-ef-error="additional_requirements" hidden></p>
         </div>
-      </div>
-
-      <div class="ef-field ef-field-full">
-        <label class="ef-label" for="ef-location-{{ block.id }}">
-          Event Location <span aria-hidden="true">*</span>
-        </label>
-        <input
-          class="ef-input"
-          id="ef-location-{{ block.id }}"
-          name="event_location"
-          type="text"
-          autocomplete="off"
-          maxlength="200"
-          placeholder="Venue name, street, or city"
-          required
-        >
-        <p class="ef-error" data-ef-error="event_location" hidden></p>
-      </div>
-
-      <div class="ef-field ef-field-full">
-        <label class="ef-label" for="ef-req-{{ block.id }}">
-          Additional Requirements
-        </label>
-        <textarea
-          class="ef-input ef-textarea"
-          id="ef-req-{{ block.id }}"
-          name="additional_requirements"
-          rows="3"
-          autocomplete="off"
-          maxlength="2000"
-          placeholder="Decoration preferences, timing, dietary notes, or special requests..."
-        ></textarea>
-        <p class="ef-error" data-ef-error="additional_requirements" hidden></p>
-      </div>
+      </fieldset>
 
       <button type="submit" class="ef-submit-btn" data-ef-submit>
-        {{ block.settings.button_label | default: 'Book this package' | escape }}
+        <span class="ef-submit-spinner" aria-hidden="true"></span>
+        <span data-ef-submit-label>{{ block.settings.button_label | default: 'Book this package' | escape }}</span>
       </button>
     </form>
   </div>
@@ -179,6 +221,28 @@
       "id": "heading",
       "label": "Heading",
       "default": "Book This Event Package"
+    },
+    {
+      "type": "text",
+      "id": "subtitle",
+      "label": "Reassuring subtitle",
+      "default": "Tell us about your event, we will take care of the rest."
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "Accent color",
+      "default": "#4338ca"
+    },
+    {
+      "type": "range",
+      "id": "corner_radius",
+      "label": "Corner radius",
+      "min": 4,
+      "max": 24,
+      "step": 2,
+      "unit": "px",
+      "default": 12
     },
     {
       "type": "text",
