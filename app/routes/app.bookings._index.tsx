@@ -12,10 +12,16 @@ import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
 import {
   FilterDateField,
-  FilterSelectField,
   FilterTextField,
   ListFiltersBar,
 } from "../components/ListFiltersBar";
+import {
+  countActiveExtraFilters,
+  findActiveTabId,
+  formatResultRange,
+  type ActiveFilterChip,
+  type StatusTabItem,
+} from "../lib/filter-controls";
 import { PaginatedTable } from "../components/PaginatedTable";
 import { BookingStatusBadge, ShopifyPaymentBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
@@ -27,6 +33,12 @@ import { DateBlockBadge, InitialsAvatar } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 const VALID_STATUSES = new Set(["PENDING", "CONFIRMED", "CANCELLED"]);
+const BOOKING_TABS: StatusTabItem[] = [
+  { id: "all", label: "All", params: { status: "" } },
+  { id: "PENDING", label: "Pending", params: { status: "PENDING" } },
+  { id: "CONFIRMED", label: "Confirmed", params: { status: "CONFIRMED" } },
+  { id: "CANCELLED", label: "Cancelled", params: { status: "CANCELLED" } },
+];
 
 interface ActionResponse {
   ok: boolean;
@@ -168,18 +180,16 @@ export default function BookingsListPage() {
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
 
-  const [statusFilter, setStatusFilter] = useState(filters.status);
   const [typeFilter, setTypeFilter] = useState(filters.eventType);
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
   const [confirmTarget, setConfirmTarget] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
-    setStatusFilter(filters.status);
     setTypeFilter(filters.eventType);
     setFromFilter(filters.from);
     setToFilter(filters.to);
-  }, [filters.status, filters.eventType, filters.from, filters.to]);
+  }, [filters.eventType, filters.from, filters.to]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok && fetcher.data.toast) {
@@ -207,6 +217,41 @@ export default function BookingsListPage() {
       filters.from ||
       filters.to,
   );
+  const extraFilterCount = countActiveExtraFilters([
+    filters.eventType,
+    filters.from,
+    filters.to,
+  ]);
+  const activeTabId = findActiveTabId(BOOKING_TABS, { status: filters.status }) ?? "all";
+  const chips: ActiveFilterChip[] = [
+    ...(filters.q ? [{ key: "q", label: "Search", valueLabel: filters.q, clearKeys: ["q"] }] : []),
+    ...(filters.status
+      ? [
+          {
+            key: "status",
+            label: "Status",
+            valueLabel: BOOKING_STATUS_LABELS[filters.status] ?? filters.status,
+            clearKeys: ["status"],
+          },
+        ]
+      : []),
+    ...(filters.eventType
+      ? [
+          {
+            key: "eventType",
+            label: "Event Type",
+            valueLabel: filters.eventType,
+            clearKeys: ["eventType"],
+          },
+        ]
+      : []),
+    ...(filters.from
+      ? [{ key: "from", label: "From", valueLabel: filters.from, clearKeys: ["from"] }]
+      : []),
+    ...(filters.to
+      ? [{ key: "to", label: "To", valueLabel: filters.to, clearKeys: ["to"] }]
+      : []),
+  ];
 
   return (
     <s-page heading="Bookings" inlineSize="large">
@@ -243,21 +288,18 @@ export default function BookingsListPage() {
             searchValue={filters.q}
             clearHref="/app/bookings"
             hasActiveFilters={hasActiveFilters}
+            tabs={BOOKING_TABS}
+            activeTabId={activeTabId}
+            hiddenParams={{ status: filters.status }}
+            extraFilterCount={extraFilterCount}
+            chips={chips}
+            showApplyInPanel
+            onClearChip={(keys) => {
+              if (keys.includes("eventType")) setTypeFilter("");
+              if (keys.includes("from")) setFromFilter("");
+              if (keys.includes("to")) setToFilter("");
+            }}
           >
-            <FilterSelectField
-              name="status"
-              label="Booking Status"
-              value={statusFilter}
-              committedValue={filters.status}
-              onValueChange={setStatusFilter}
-            >
-              <s-option value="">All statuses</s-option>
-              {Object.entries(BOOKING_STATUS_LABELS).map(([val, label]) => (
-                <s-option key={val} value={val}>
-                  {label}
-                </s-option>
-              ))}
-            </FilterSelectField>
             <FilterTextField
               name="eventType"
               label="Event Type"
@@ -281,14 +323,17 @@ export default function BookingsListPage() {
             />
           </ListFiltersBar>
 
-          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+          <div className="ef-result-bar">
             <s-text color="subdued">
-              Showing {bookings.length} of {totalCount} bookings
+              {formatResultRange({
+                totalCount,
+                page: filters.page,
+                pageSize,
+                itemCount: bookings.length,
+                nounPlural: "bookings",
+              })}
             </s-text>
-            <s-badge tone="neutral" icon="order">
-              {totalCount} total
-            </s-badge>
-          </s-stack>
+          </div>
 
           {bookings.length === 0 ? (
             <EmptyStateCard
