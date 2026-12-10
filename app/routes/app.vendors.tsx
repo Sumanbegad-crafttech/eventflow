@@ -385,14 +385,24 @@ export default function VendorsPage() {
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
-      {showForm ? (
-        <s-section>
-          <div className="ef-card">
+      <s-stack direction="block" gap="base">
+        <div className="ef-hero ef-card--vendors">
+          <SectionHeader
+            title="Vendors Directory"
+            subtitle="Manage photographers, decorators, caterers, and live date availability"
+            icon="team"
+            topic="vendors"
+          />
+        </div>
+
+        {showForm ? (
+          <div className="ef-card ef-card--vendors">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={formState.id ? "Edit Vendor" : "Add New Vendor"}
                 subtitle="Identity, contact details, service category, and standard rate"
                 icon="team"
+                topic="vendors"
               />
 
               <s-text color="subdued">Identity &amp; Category</s-text>
@@ -508,68 +518,69 @@ export default function VendorsPage() {
               </s-stack>
             </s-stack>
           </div>
-        </s-section>
-      ) : null}
+        ) : null}
 
-      <s-section>
-        <s-stack direction="block" gap="base">
-          <ListFiltersBar
-            action="/app/vendors"
-            searchPlaceholder="Search name, business, phone, or email..."
-            searchValue={filters.q}
-            clearHref="/app/vendors"
-            hasActiveFilters={hasActiveFilters}
-            tabs={VENDOR_TABS}
-            activeTabId={activeTabId}
-            hiddenParams={{ status: filters.status }}
-            extraFilterCount={extraFilterCount}
-            chips={chips}
-            onClearChip={(keys) => {
-              if (keys.includes("category")) setCategoryFilter("");
-            }}
+        <ListFiltersBar
+          action="/app/vendors"
+          searchPlaceholder="Search name, business, phone, or email..."
+          searchValue={filters.q}
+          clearHref="/app/vendors"
+          hasActiveFilters={hasActiveFilters}
+          tabs={VENDOR_TABS}
+          activeTabId={activeTabId}
+          hiddenParams={{ status: filters.status }}
+          extraFilterCount={extraFilterCount}
+          chips={chips}
+          topic="vendors"
+          onClearChip={(keys) => {
+            if (keys.includes("category")) setCategoryFilter("");
+          }}
+        >
+          <FilterSelectField
+            name="category"
+            label="Service Category"
+            value={categoryFilter}
+            committedValue={filters.category}
+            onValueChange={setCategoryFilter}
           >
-            <FilterSelectField
-              name="category"
-              label="Service Category"
-              value={categoryFilter}
-              committedValue={filters.category}
-              onValueChange={setCategoryFilter}
-            >
-              <s-option value="">All categories</s-option>
-              {Object.entries(VENDOR_CATEGORY_LABELS).map(([val, label]) => (
-                <s-option key={val} value={val}>
-                  {label}
-                </s-option>
-              ))}
-            </FilterSelectField>
-          </ListFiltersBar>
+            <s-option value="">All categories</s-option>
+            {Object.entries(VENDOR_CATEGORY_LABELS).map(([val, label]) => (
+              <s-option key={val} value={val}>
+                {label}
+              </s-option>
+            ))}
+          </FilterSelectField>
+        </ListFiltersBar>
 
-          <div className="ef-result-bar">
-            <s-text color="subdued">
-              {formatResultRange({
-                totalCount,
-                page: filters.page,
-                pageSize,
-                itemCount: vendors.length,
-                nounPlural: "vendors",
-              })}
-            </s-text>
-          </div>
+        <section className="ef-card ef-card--vendors">
+          <s-stack direction="block" gap="base">
+            <div className="ef-result-bar">
+              <s-text color="subdued">
+                {formatResultRange({
+                  totalCount,
+                  page: filters.page,
+                  pageSize,
+                  itemCount: vendors.length,
+                  nounPlural: "vendors",
+                })}
+              </s-text>
+            </div>
 
-          {vendors.length === 0 ? (
-            <EmptyStateCard
-              heading="No vendors found"
-              subheading={
-                hasActiveFilters
-                  ? "No vendors match your search or category filter."
-                  : "Add photographers, decorators, caterers, and other vendors you work with."
-              }
-              actionLabel={hasActiveFilters ? "Clear filters" : "Add Vendor"}
-              actionHref={hasActiveFilters ? "/app/vendors" : undefined}
-              onAction={hasActiveFilters ? undefined : openCreateForm}
-            />
-          ) : (
-            <div className="ef-table-wrap">
+            {vendors.length === 0 ? (
+              <EmptyStateCard
+                heading="No vendors found"
+                subheading={
+                  hasActiveFilters
+                    ? "No vendors match your search or category filter."
+                    : "Add photographers, decorators, caterers, and other vendors you work with."
+                }
+                actionLabel={hasActiveFilters ? "Clear filters" : "Add Vendor"}
+                actionHref={hasActiveFilters ? "/app/vendors" : undefined}
+                onAction={hasActiveFilters ? undefined : openCreateForm}
+                tone="info"
+              />
+            ) : (
+              <div className="ef-table-wrap ef-topic--vendors">
               <PaginatedTable
                 hasNextPage={hasNextPage}
                 hasPreviousPage={hasPreviousPage}
@@ -678,10 +689,11 @@ export default function VendorsPage() {
                   ))}
                 </s-table-body>
               </PaginatedTable>
-            </div>
-          )}
-        </s-stack>
-      </s-section>
+              </div>
+            )}
+          </s-stack>
+        </section>
+      </s-stack>
 
       <ConfirmModal
         id="delete-vendor-modal"
