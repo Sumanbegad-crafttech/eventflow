@@ -13,6 +13,7 @@ import {
 import { EVENT_STATUS_LABELS, formatDate } from "../lib/format";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { SectionHeader } from "../components/DesignPrimitives";
 
 interface ActionResponse {
   ok: false;
@@ -160,7 +161,7 @@ export default function EditEventPage() {
   };
 
   return (
-    <s-page heading={`Edit Event: ${event.name}`} inlineSize="base">
+    <s-page heading={`Edit Event: ${event.name}`} inlineSize="large">
       <s-button slot="secondary-actions" href={`/app/events/${event.id}`}>
         Back to Event
       </s-button>
@@ -171,114 +172,162 @@ export default function EditEventPage() {
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
-      <s-section heading="Event Details">
-        <s-stack direction="block" gap="base">
-          <s-text-field
-            label="Event Name"
-            autocomplete="off"
-            value={name}
-            onInput={(e) => setName(e.currentTarget.value ?? "")}
-            error={fieldErrors?.name}
-            required
-          />
-          <s-text-field
-            label="Event Type"
-            autocomplete="off"
-            value={eventType}
-            onInput={(e) => setEventType(e.currentTarget.value ?? "")}
-            error={fieldErrors?.eventType}
-            required
-          />
-          <s-date-field
-            label="Event Date"
-            value={eventDate}
-            onChange={(e) => setEventDate(e.currentTarget.value ?? "")}
-            error={fieldErrors?.eventDate}
-            required
-          />
-          <s-text-field
-            label="Event Location"
-            autocomplete="off"
-            value={eventLocation}
-            onInput={(e) => setEventLocation(e.currentTarget.value ?? "")}
-            error={fieldErrors?.eventLocation}
-            required
-          />
-          <s-number-field
-            label="Guest Count"
-            autocomplete="off"
-            value={guestCount}
-            min={1}
-            onInput={(e) => setGuestCount(e.currentTarget.value ?? "")}
-            error={fieldErrors?.guestCount}
-            required
-          />
-          <s-text-field
-            label="Selected Package"
-            autocomplete="off"
-            value={packageTitle}
-            onInput={(e) => setPackageTitle(e.currentTarget.value ?? "")}
-            error={fieldErrors?.packageTitle}
-          />
-          <s-money-field
-            label="Selling Amount"
-            autocomplete="off"
-            currencyCode={event.currencyCode as never}
-            value={sellingAmount}
-            onInput={(e) => setSellingAmount(e.currentTarget.value ?? "")}
-            error={fieldErrors?.sellingAmount}
-            required
-          />
-          <s-money-field
-            label="Estimated Budget"
-            autocomplete="off"
-            currencyCode={event.currencyCode as never}
-            min={MIN_EVENT_ESTIMATED_BUDGET}
-            details={
-              startedBelowMinimum
-                ? `Minimum ${MIN_EVENT_ESTIMATED_BUDGET} when editing (bookings start at 0.00 until budgeted)`
-                : `Minimum ${MIN_EVENT_ESTIMATED_BUDGET}`
-            }
-            value={estimatedBudget}
-            onInput={(e) => {
-              const val = e.currentTarget.value ?? "";
-              setEstimatedBudget(val);
-              if (clientBudgetError) {
-                setClientBudgetError(validateEstimatedBudgetClient(val));
-              }
-            }}
-            error={activeBudgetError}
-            required
-          />
-          <s-select
-            label="Status"
-            value={status}
-            onChange={(e) => setStatus(e.currentTarget.value ?? "NEW")}
-            error={fieldErrors?.status}
-          >
-            {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
-              <s-option key={val} value={val}>
-                {label}
-              </s-option>
-            ))}
-          </s-select>
-          <s-text-area
-            label="Notes"
-            autocomplete="off"
-            value={notes}
-            onInput={(e) => setNotes(e.currentTarget.value ?? "")}
-            error={fieldErrors?.notes}
-            rows={3}
-          />
+      <s-stack direction="block" gap="base">
+        {/* Section 1: Event Details */}
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title="Event Details"
+                subtitle="Update event title, date, location, status, and guest count"
+                icon="calendar"
+              />
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
+                <s-text-field
+                  label="Event Name"
+                  autocomplete="off"
+                  value={name}
+                  onInput={(e) => setName(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.name}
+                  required
+                />
+                <s-text-field
+                  label="Event Type"
+                  autocomplete="off"
+                  value={eventType}
+                  onInput={(e) => setEventType(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.eventType}
+                  required
+                />
+                <s-date-field
+                  label="Event Date"
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.eventDate}
+                  details="Changing the date validates assigned vendor availability"
+                  required
+                />
+                <s-text-field
+                  label="Event Location"
+                  autocomplete="off"
+                  value={eventLocation}
+                  onInput={(e) => setEventLocation(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.eventLocation}
+                  required
+                />
+                <s-number-field
+                  label="Guest Count"
+                  autocomplete="off"
+                  value={guestCount}
+                  min={1}
+                  onInput={(e) => setGuestCount(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.guestCount}
+                  required
+                />
+                <s-text-field
+                  label="Selected Package"
+                  autocomplete="off"
+                  value={packageTitle}
+                  onInput={(e) => setPackageTitle(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.packageTitle}
+                />
+                <s-select
+                  label="Status"
+                  value={status}
+                  onChange={(e) => setStatus(e.currentTarget.value ?? "NEW")}
+                  error={fieldErrors?.status}
+                >
+                  {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
+                    <s-option key={val} value={val}>
+                      {label}
+                    </s-option>
+                  ))}
+                </s-select>
+              </s-grid>
+            </s-stack>
+          </div>
+        </s-section>
+
+        {/* Section 2: Pricing & Budget */}
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title="Pricing & Budget"
+                subtitle="Client selling amount and estimated budget"
+                icon="money"
+              />
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
+                <s-money-field
+                  label="Selling Amount"
+                  autocomplete="off"
+                  currencyCode={event.currencyCode as never}
+                  value={sellingAmount}
+                  onInput={(e) => setSellingAmount(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.sellingAmount}
+                  details="Total agreed price charged to customer"
+                  required
+                />
+                <s-money-field
+                  label="Estimated Budget"
+                  autocomplete="off"
+                  currencyCode={event.currencyCode as never}
+                  min={MIN_EVENT_ESTIMATED_BUDGET}
+                  details={
+                    startedBelowMinimum
+                      ? `Minimum ${MIN_EVENT_ESTIMATED_BUDGET} when editing (bookings start at 0.00 until budgeted)`
+                      : `Minimum ${MIN_EVENT_ESTIMATED_BUDGET}`
+                  }
+                  value={estimatedBudget}
+                  onInput={(e) => {
+                    const val = e.currentTarget.value ?? "";
+                    setEstimatedBudget(val);
+                    if (clientBudgetError) {
+                      setClientBudgetError(validateEstimatedBudgetClient(val));
+                    }
+                  }}
+                  error={activeBudgetError}
+                  required
+                />
+              </s-grid>
+            </s-stack>
+          </div>
+        </s-section>
+
+        {/* Section 3: Notes */}
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title="Notes"
+                subtitle="Internal planning details for your team"
+                icon="note"
+              />
+              <s-text-area
+                label="Notes"
+                autocomplete="off"
+                value={notes}
+                onInput={(e) => setNotes(e.currentTarget.value ?? "")}
+                error={fieldErrors?.notes}
+                rows={3}
+              />
+            </s-stack>
+          </div>
+        </s-section>
+
+        <div className="ef-sticky-form-actions">
           <s-stack direction="inline" gap="base">
             <s-button
               variant="primary"
+              icon="check-circle"
               onClick={handleSave}
               {...(isSubmitting ? { loading: true } : {})}
             >
               Save Changes
             </s-button>
-            <s-button href={`/app/events/${event.id}`}>Cancel</s-button>
+            <s-button variant="secondary" href={`/app/events/${event.id}`}>
+              Cancel
+            </s-button>
             <s-button
               variant="tertiary"
               tone="critical"
@@ -288,8 +337,8 @@ export default function EditEventPage() {
               Delete Event
             </s-button>
           </s-stack>
-        </s-stack>
-      </s-section>
+        </div>
+      </s-stack>
 
       <ConfirmModal
         id="delete-event-edit-modal"

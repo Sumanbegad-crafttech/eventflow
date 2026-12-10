@@ -12,6 +12,7 @@ import {
 } from "../lib/event-form-validation";
 import { EVENT_STATUS_LABELS } from "../lib/format";
 import { FormErrorBanner } from "../components/FormErrorBanner";
+import { SectionHeader } from "../components/DesignPrimitives";
 
 interface ActionResponse {
   ok: false;
@@ -108,7 +109,7 @@ export default function NewEventPage() {
   };
 
   return (
-    <s-page heading="Create Event" inlineSize="base">
+    <s-page heading="Create Event" inlineSize="large">
       <s-button slot="secondary-actions" href="/app/events">
         Back to Events
       </s-button>
@@ -119,159 +120,224 @@ export default function NewEventPage() {
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
-      <s-section heading="Event Details">
-        <s-stack direction="block" gap="base">
-          <s-text-field
-            label="Event Name"
-            autocomplete="off"
-            value={name}
-            onInput={(e) => setName(e.currentTarget.value ?? "")}
-            error={fieldErrors?.name}
-            required
-            placeholder="e.g. Sharma Wedding"
-          />
-          <s-select
-            label="Customer"
-            value={customerId}
-            onChange={(e) => setCustomerId(e.currentTarget.value ?? "")}
-            error={fieldErrors?.customerId}
-          >
-            <s-option value="">Create new customer below</s-option>
-            {customers.map((c) => (
-              <s-option key={c.id} value={c.id}>
-                {c.fullName} {c.email ? `(${c.email})` : ""}
-              </s-option>
-            ))}
-          </s-select>
-          {!customerId ? (
+      <s-stack direction="block" gap="base">
+        {/* Section 1: Event Details */}
+        <s-section>
+          <div className="ef-card">
             <s-stack direction="block" gap="base">
-              <s-text-field
-                label="New Customer Full Name"
-                autocomplete="name"
-                value={customerName}
-                onInput={(e) => setCustomerName(e.currentTarget.value ?? "")}
-                error={fieldErrors?.customerName}
-                placeholder="Full name"
-                required
+              <SectionHeader
+                title="Event Details"
+                subtitle="Core event schedule, venue, and guest information"
+                icon="calendar"
               />
-              <s-email-field
-                label="New Customer Email"
-                autocomplete="email"
-                value={customerEmail}
-                onInput={(e) => setCustomerEmail(e.currentTarget.value ?? "")}
-                error={fieldErrors?.customerEmail}
-                placeholder="name@example.com"
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
+                <s-text-field
+                  label="Event Name"
+                  autocomplete="off"
+                  value={name}
+                  onInput={(e) => setName(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.name}
+                  details="Shown across Dashboard, Events, Tasks, and Expenses"
+                  required
+                  placeholder="e.g. Sharma Wedding"
+                />
+                <s-text-field
+                  label="Event Type"
+                  autocomplete="off"
+                  value={eventType}
+                  onInput={(e) => setEventType(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.eventType}
+                  details="Used for filtering and categorization"
+                  required
+                  placeholder="Wedding, Birthday, Corporate..."
+                />
+                <s-date-field
+                  label="Event Date"
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.eventDate}
+                  required
+                />
+                <s-text-field
+                  label="Event Location"
+                  autocomplete="off"
+                  value={eventLocation}
+                  onInput={(e) => setEventLocation(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.eventLocation}
+                  required
+                  placeholder="Venue / City"
+                />
+                <s-number-field
+                  label="Guest Count"
+                  autocomplete="off"
+                  min={1}
+                  value={guestCount}
+                  onInput={(e) => setGuestCount(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.guestCount}
+                  details="Estimated headcount"
+                  required
+                />
+                <s-text-field
+                  label="Selected Package"
+                  autocomplete="off"
+                  value={packageTitle}
+                  onInput={(e) => setPackageTitle(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.packageTitle}
+                  placeholder="Optional package name"
+                />
+                <s-select
+                  label="Initial Status"
+                  value={status}
+                  onChange={(e) => setStatus(e.currentTarget.value ?? "NEW")}
+                  error={fieldErrors?.status}
+                >
+                  {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
+                    <s-option key={val} value={val}>
+                      {label}
+                    </s-option>
+                  ))}
+                </s-select>
+              </s-grid>
+            </s-stack>
+          </div>
+        </s-section>
+
+        {/* Section 2: Customer */}
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title="Customer"
+                subtitle="Link an existing customer or enter a new contact"
+                icon="person"
               />
-              <s-text-field
-                label="New Customer Phone"
+              <s-select
+                label="Customer"
+                value={customerId}
+                onChange={(e) => setCustomerId(e.currentTarget.value ?? "")}
+                error={fieldErrors?.customerId}
+                details="Choose an existing customer or leave blank to create one below"
+              >
+                <s-option value="">Create new customer below</s-option>
+                {customers.map((c) => (
+                  <s-option key={c.id} value={c.id}>
+                    {c.email ? `${c.fullName} (${c.email})` : c.fullName}
+                  </s-option>
+                ))}
+              </s-select>
+              {!customerId ? (
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                  <s-text-field
+                    label="New Customer Full Name"
+                    autocomplete="name"
+                    value={customerName}
+                    onInput={(e) => setCustomerName(e.currentTarget.value ?? "")}
+                    error={fieldErrors?.customerName}
+                    placeholder="Full name"
+                    required
+                  />
+                  <s-email-field
+                    label="New Customer Email"
+                    autocomplete="email"
+                    value={customerEmail}
+                    onInput={(e) => setCustomerEmail(e.currentTarget.value ?? "")}
+                    error={fieldErrors?.customerEmail}
+                    placeholder="name@example.com"
+                  />
+                  <s-text-field
+                    label="New Customer Phone"
+                    autocomplete="off"
+                    value={customerPhone}
+                    onInput={(e) => setCustomerPhone(e.currentTarget.value ?? "")}
+                    error={fieldErrors?.customerPhone}
+                    placeholder="+91 98765 43210"
+                  />
+                </s-grid>
+              ) : null}
+            </s-stack>
+          </div>
+        </s-section>
+
+        {/* Section 3: Money (Pricing & Budget) */}
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title="Pricing & Budget"
+                subtitle="Client selling price and internal estimated event budget"
+                icon="money"
+              />
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
+                <s-money-field
+                  label="Selling Amount"
+                  autocomplete="off"
+                  currencyCode={(shop.currencyCode ?? "XXX") as never}
+                  value={sellingAmount}
+                  onInput={(e) => setSellingAmount(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.sellingAmount}
+                  details="Total agreed price charged to customer"
+                  required
+                />
+                <s-money-field
+                  label="Estimated Budget"
+                  autocomplete="off"
+                  currencyCode={(shop.currencyCode ?? "XXX") as never}
+                  min={MIN_EVENT_ESTIMATED_BUDGET}
+                  details={`Minimum ${MIN_EVENT_ESTIMATED_BUDGET} (used to calculate estimated profit)`}
+                  value={estimatedBudget}
+                  onInput={(e) => {
+                    const val = e.currentTarget.value ?? "";
+                    setEstimatedBudget(val);
+                    if (clientBudgetError) {
+                      setClientBudgetError(validateEstimatedBudgetClient(val));
+                    }
+                  }}
+                  error={activeBudgetError}
+                  required
+                />
+              </s-grid>
+            </s-stack>
+          </div>
+        </s-section>
+
+        {/* Section 4: Notes */}
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title="Notes"
+                subtitle="Optional setup instructions, theme details, or special requests"
+                icon="note"
+              />
+              <s-text-area
+                label="Notes"
                 autocomplete="off"
-                value={customerPhone}
-                onInput={(e) => setCustomerPhone(e.currentTarget.value ?? "")}
-                error={fieldErrors?.customerPhone}
-                placeholder="+91 98765 43210"
+                value={notes}
+                onInput={(e) => setNotes(e.currentTarget.value ?? "")}
+                error={fieldErrors?.notes}
+                rows={3}
+                placeholder="Decor colors, venue access timings, special requirements..."
               />
             </s-stack>
-          ) : null}
-          <s-text-field
-            label="Event Type"
-            autocomplete="off"
-            value={eventType}
-            onInput={(e) => setEventType(e.currentTarget.value ?? "")}
-            error={fieldErrors?.eventType}
-            required
-            placeholder="Wedding, Birthday, Corporate..."
-          />
-          <s-date-field
-            label="Event Date"
-            value={eventDate}
-            onChange={(e) => setEventDate(e.currentTarget.value ?? "")}
-            error={fieldErrors?.eventDate}
-            required
-          />
-          <s-text-field
-            label="Event Location"
-            autocomplete="off"
-            value={eventLocation}
-            onInput={(e) => setEventLocation(e.currentTarget.value ?? "")}
-            error={fieldErrors?.eventLocation}
-            required
-            placeholder="Venue / City"
-          />
-          <s-number-field
-            label="Guest Count"
-            autocomplete="off"
-            min={1}
-            value={guestCount}
-            onInput={(e) => setGuestCount(e.currentTarget.value ?? "")}
-            error={fieldErrors?.guestCount}
-            required
-          />
-          <s-text-field
-            label="Selected Package"
-            autocomplete="off"
-            value={packageTitle}
-            onInput={(e) => setPackageTitle(e.currentTarget.value ?? "")}
-            error={fieldErrors?.packageTitle}
-            placeholder="Optional package name"
-          />
-          <s-money-field
-            label="Selling Amount"
-            autocomplete="off"
-            currencyCode={(shop.currencyCode ?? "XXX") as never}
-            value={sellingAmount}
-            onInput={(e) => setSellingAmount(e.currentTarget.value ?? "")}
-            error={fieldErrors?.sellingAmount}
-            required
-          />
-          <s-money-field
-            label="Estimated Budget"
-            autocomplete="off"
-            currencyCode={(shop.currencyCode ?? "XXX") as never}
-            min={MIN_EVENT_ESTIMATED_BUDGET}
-            details={`Minimum ${MIN_EVENT_ESTIMATED_BUDGET}`}
-            value={estimatedBudget}
-            onInput={(e) => {
-              const val = e.currentTarget.value ?? "";
-              setEstimatedBudget(val);
-              if (clientBudgetError) {
-                setClientBudgetError(validateEstimatedBudgetClient(val));
-              }
-            }}
-            error={activeBudgetError}
-            required
-          />
-          <s-select
-            label="Status"
-            value={status}
-            onChange={(e) => setStatus(e.currentTarget.value ?? "NEW")}
-            error={fieldErrors?.status}
-          >
-            {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
-              <s-option key={val} value={val}>
-                {label}
-              </s-option>
-            ))}
-          </s-select>
-          <s-text-area
-            label="Notes"
-            autocomplete="off"
-            value={notes}
-            onInput={(e) => setNotes(e.currentTarget.value ?? "")}
-            error={fieldErrors?.notes}
-            rows={3}
-          />
+          </div>
+        </s-section>
+
+        <div className="ef-sticky-form-actions">
           <s-stack direction="inline" gap="base">
             <s-button
               variant="primary"
+              icon="check-circle"
               onClick={handleSubmit}
               {...(isSubmitting ? { loading: true } : {})}
             >
               Create Event
             </s-button>
-            <s-button href="/app/events">Cancel</s-button>
+            <s-button variant="secondary" href="/app/events">
+              Cancel
+            </s-button>
           </s-stack>
-        </s-stack>
-      </s-section>
+        </div>
+      </s-stack>
     </s-page>
   );
 }
