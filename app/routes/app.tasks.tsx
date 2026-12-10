@@ -311,11 +311,11 @@ export default function TasksPage() {
       {rows.map((t, idx) => {
         const isDone = t.status === "COMPLETED";
         return (
-          <div
-            key={t.id}
-            className={`ef-list-card ${t.isOverdue ? "ef-list-card--overdue" : ""}`}
-            style={isDone ? { opacity: 0.72 } : undefined}
-          >
+                <div
+                  key={t.id}
+                  className={`ef-list-card ${t.isOverdue ? "ef-list-card--overdue" : "ef-card--tasks"}`}
+                  style={isDone ? { opacity: 0.72 } : undefined}
+                >
             <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
               <s-stack direction="inline" alignItems="start" gap="small-200">
                 {!isDone ? (
@@ -405,14 +405,24 @@ export default function TasksPage() {
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
-      {showForm ? (
-        <s-section>
-          <div className="ef-card">
+      <s-stack direction="block" gap="base">
+        <div className="ef-hero ef-card--tasks">
+          <SectionHeader
+            title="Tasks & Deadlines"
+            subtitle="Track overdue items first, manage priorities, and complete event milestones"
+            icon="clipboard-checklist"
+            topic="tasks"
+          />
+        </div>
+
+        {showForm ? (
+          <div className="ef-card ef-card--tasks">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={editingId ? "Edit Task" : "Add New Task"}
                 subtitle="Assign task deadlines, priorities, and linked event"
                 icon="clipboard-checklist"
+                topic="tasks"
               />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                 <s-text-field
@@ -498,17 +508,10 @@ export default function TasksPage() {
               </s-stack>
             </s-stack>
           </div>
-        </s-section>
-      ) : null}
+        ) : null}
 
-      <s-section>
         <div
-          className="ef-card"
-          style={
-            overdueTasks.length > 0
-              ? { borderLeft: "4px solid var(--ef-critical)", background: "var(--ef-critical-soft)" }
-              : undefined
-          }
+          className={`ef-card ${overdueTasks.length > 0 ? "ef-card--negative" : "ef-card--positive"}`}
         >
           <s-stack direction="block" gap="small-200">
             <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
@@ -516,6 +519,7 @@ export default function TasksPage() {
                 title="Overdue Tasks"
                 subtitle="Incomplete tasks past their due date in your store timezone"
                 icon="alert-circle"
+                topic={overdueTasks.length > 0 ? "expenses" : "profit"}
               />
               <s-badge
                 tone={overdueTasks.length > 0 ? "critical" : "success"}
@@ -529,57 +533,56 @@ export default function TasksPage() {
               : null}
           </s-stack>
         </div>
-      </s-section>
 
-      <s-section>
-        <div className="ef-card">
+        <ListFiltersBar
+          action="/app/tasks"
+          searchPlaceholder="Search task title or event..."
+          searchValue={filters.q}
+          clearHref="/app/tasks"
+          hasActiveFilters={hasActiveFilters}
+          tabs={TASK_TABS}
+          activeTabId={activeTabId}
+          hiddenParams={{ status: filters.status }}
+          extraFilterCount={extraFilterCount}
+          chips={chips}
+          topic="tasks"
+          onClearChip={(keys) => {
+            if (keys.includes("eventId")) setEventFilter("");
+            if (keys.includes("priority")) setPriorityFilter("");
+          }}
+        >
+          <FilterSelectField
+            name="eventId"
+            label="Event"
+            value={eventFilter}
+            committedValue={filters.eventId}
+            onValueChange={setEventFilter}
+          >
+            <s-option value="">All events</s-option>
+            {events.map((ev) => (
+              <s-option key={ev.id} value={ev.id}>
+                {ev.name}
+              </s-option>
+            ))}
+          </FilterSelectField>
+          <FilterSelectField
+            name="priority"
+            label="Priority"
+            value={priorityFilter}
+            committedValue={filters.priority}
+            onValueChange={setPriorityFilter}
+          >
+            <s-option value="">All priorities</s-option>
+            {Object.entries(TASK_PRIORITY_LABELS).map(([val, label]) => (
+              <s-option key={val} value={val}>
+                {label}
+              </s-option>
+            ))}
+          </FilterSelectField>
+        </ListFiltersBar>
+
+        <section className="ef-card ef-card--tasks">
           <s-stack direction="block" gap="base">
-            <ListFiltersBar
-              action="/app/tasks"
-              searchPlaceholder="Search task title or event..."
-              searchValue={filters.q}
-              clearHref="/app/tasks"
-              hasActiveFilters={hasActiveFilters}
-              tabs={TASK_TABS}
-              activeTabId={activeTabId}
-              hiddenParams={{ status: filters.status }}
-              extraFilterCount={extraFilterCount}
-              chips={chips}
-              onClearChip={(keys) => {
-                if (keys.includes("eventId")) setEventFilter("");
-                if (keys.includes("priority")) setPriorityFilter("");
-              }}
-            >
-              <FilterSelectField
-                name="eventId"
-                label="Event"
-                value={eventFilter}
-                committedValue={filters.eventId}
-                onValueChange={setEventFilter}
-              >
-                <s-option value="">All events</s-option>
-                {events.map((ev) => (
-                  <s-option key={ev.id} value={ev.id}>
-                    {ev.name}
-                  </s-option>
-                ))}
-              </FilterSelectField>
-              <FilterSelectField
-                name="priority"
-                label="Priority"
-                value={priorityFilter}
-                committedValue={filters.priority}
-                onValueChange={setPriorityFilter}
-              >
-                <s-option value="">All priorities</s-option>
-                {Object.entries(TASK_PRIORITY_LABELS).map(([val, label]) => (
-                  <s-option key={val} value={val}>
-                    {label}
-                  </s-option>
-                ))}
-              </FilterSelectField>
-            </ListFiltersBar>
-
             <div className="ef-result-bar">
               <s-text color="subdued">
                 {formatResultRange({
@@ -592,40 +595,41 @@ export default function TasksPage() {
               </s-text>
             </div>
 
-          {tasks.length === 0 ? (
-            <EmptyStateCard
-              heading="No tasks found"
-              subheading={
-                hasActiveFilters
-                  ? "No tasks match your current filters."
-                  : events.length === 0
-                    ? "Create an event first, then add tasks for that event."
-                    : "Create your first event task to track deadlines."
-              }
-              actionLabel={
-                hasActiveFilters
-                  ? "Clear filters"
-                  : events.length === 0
-                    ? "Create Event"
-                    : "Add Task"
-              }
-              actionHref={
-                hasActiveFilters
-                  ? "/app/tasks"
-                  : events.length === 0
-                    ? "/app/events/new"
-                    : undefined
-              }
-              onAction={
-                !hasActiveFilters && events.length > 0 ? openCreateForm : undefined
-              }
-            />
-          ) : (
-            renderTaskRows(tasks, "delete-task-modal")
-          )}
+            {tasks.length === 0 ? (
+              <EmptyStateCard
+                heading="No tasks found"
+                subheading={
+                  hasActiveFilters
+                    ? "No tasks match your current filters."
+                    : events.length === 0
+                      ? "Create an event first, then add tasks for that event."
+                      : "Create your first event task to track deadlines."
+                }
+                actionLabel={
+                  hasActiveFilters
+                    ? "Clear filters"
+                    : events.length === 0
+                      ? "Create Event"
+                      : "Add Task"
+                }
+                actionHref={
+                  hasActiveFilters
+                    ? "/app/tasks"
+                    : events.length === 0
+                      ? "/app/events/new"
+                      : undefined
+                }
+                tone="warning"
+                onAction={
+                  !hasActiveFilters && events.length > 0 ? openCreateForm : undefined
+                }
+              />
+            ) : (
+              renderTaskRows(tasks, "delete-task-modal")
+            )}
           </s-stack>
-        </div>
-      </s-section>
+        </section>
+      </s-stack>
 
       <ConfirmModal
         id="delete-task-modal"
