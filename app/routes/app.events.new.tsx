@@ -121,15 +121,24 @@ export default function NewEventPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
+        <div className="ef-hero ef-card--events">
+          <SectionHeader
+            title="Create Event"
+            subtitle="Set up a new manual event with schedule, customer contact, and pricing"
+            icon="calendar"
+            topic="events"
+          />
+        </div>
+
         {/* Section 1: Event Details */}
-        <s-section>
-          <div className="ef-card">
-            <s-stack direction="block" gap="base">
-              <SectionHeader
-                title="Event Details"
-                subtitle="Core event schedule, venue, and guest information"
-                icon="calendar"
-              />
+        <div className="ef-card ef-card--events">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title="Event Details"
+              subtitle="Core event schedule, venue, and guest information"
+              icon="calendar"
+              topic="events"
+            />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
                 <s-text-field
                   label="Event Name"
@@ -199,18 +208,17 @@ export default function NewEventPage() {
                 </s-select>
               </s-grid>
             </s-stack>
-          </div>
-        </s-section>
+        </div>
 
         {/* Section 2: Customer */}
-        <s-section>
-          <div className="ef-card">
-            <s-stack direction="block" gap="base">
-              <SectionHeader
-                title="Customer"
-                subtitle="Link an existing customer or enter a new contact"
-                icon="person"
-              />
+        <div className="ef-card ef-card--customer">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title="Customer"
+              subtitle="Link an existing customer or enter a new contact"
+              icon="person"
+              topic="customer"
+            />
               <s-select
                 label="Customer"
                 value={customerId}
@@ -255,18 +263,17 @@ export default function NewEventPage() {
                 </s-grid>
               ) : null}
             </s-stack>
-          </div>
-        </s-section>
+        </div>
 
         {/* Section 3: Money (Pricing & Budget) */}
-        <s-section>
-          <div className="ef-card">
-            <s-stack direction="block" gap="base">
-              <SectionHeader
-                title="Pricing & Budget"
-                subtitle="Client selling price and internal estimated event budget"
-                icon="money"
-              />
+        <div className="ef-card ef-card--profit">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title="Pricing & Budget"
+              subtitle="Client selling price and internal estimated event budget"
+              icon="money"
+              topic="profit"
+            />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
                 <s-money-field
                   label="Selling Amount"
@@ -297,18 +304,17 @@ export default function NewEventPage() {
                 />
               </s-grid>
             </s-stack>
-          </div>
-        </s-section>
+        </div>
 
         {/* Section 4: Notes */}
-        <s-section>
-          <div className="ef-card">
-            <s-stack direction="block" gap="base">
-              <SectionHeader
-                title="Notes"
-                subtitle="Optional setup instructions, theme details, or special requests"
-                icon="note"
-              />
+        <div className="ef-card ef-card--neutral">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title="Notes"
+              subtitle="Optional setup instructions, theme details, or special requests"
+              icon="note"
+              topic="neutral"
+            />
               <s-text-area
                 label="Notes"
                 autocomplete="off"
@@ -319,8 +325,7 @@ export default function NewEventPage() {
                 placeholder="Decor colors, venue access timings, special requirements..."
               />
             </s-stack>
-          </div>
-        </s-section>
+        </div>
 
         <div className="ef-sticky-form-actions">
           <s-stack direction="inline" gap="base">

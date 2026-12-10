@@ -173,15 +173,24 @@ export default function EditEventPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
+        <div className="ef-hero ef-card--events">
+          <SectionHeader
+            title={`Edit: ${event.name}`}
+            subtitle="Update schedule, pricing, budget, or planning notes"
+            icon="calendar"
+            topic="events"
+          />
+        </div>
+
         {/* Section 1: Event Details */}
-        <s-section>
-          <div className="ef-card">
-            <s-stack direction="block" gap="base">
-              <SectionHeader
-                title="Event Details"
-                subtitle="Update event title, date, location, status, and guest count"
-                icon="calendar"
-              />
+        <div className="ef-card ef-card--events">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title="Event Details"
+              subtitle="Update event title, date, location, status, and guest count"
+              icon="calendar"
+              topic="events"
+            />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
                 <s-text-field
                   label="Event Name"
@@ -245,18 +254,17 @@ export default function EditEventPage() {
                 </s-select>
               </s-grid>
             </s-stack>
-          </div>
-        </s-section>
+        </div>
 
         {/* Section 2: Pricing & Budget */}
-        <s-section>
-          <div className="ef-card">
-            <s-stack direction="block" gap="base">
-              <SectionHeader
-                title="Pricing & Budget"
-                subtitle="Client selling amount and estimated budget"
-                icon="money"
-              />
+        <div className="ef-card ef-card--profit">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title="Pricing & Budget"
+              subtitle="Client selling amount and estimated budget"
+              icon="money"
+              topic="profit"
+            />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
                 <s-money-field
                   label="Selling Amount"
@@ -291,18 +299,17 @@ export default function EditEventPage() {
                 />
               </s-grid>
             </s-stack>
-          </div>
-        </s-section>
+        </div>
 
         {/* Section 3: Notes */}
-        <s-section>
-          <div className="ef-card">
-            <s-stack direction="block" gap="base">
-              <SectionHeader
-                title="Notes"
-                subtitle="Internal planning details for your team"
-                icon="note"
-              />
+        <div className="ef-card ef-card--neutral">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title="Notes"
+              subtitle="Internal planning details for your team"
+              icon="note"
+              topic="neutral"
+            />
               <s-text-area
                 label="Notes"
                 autocomplete="off"
@@ -312,8 +319,7 @@ export default function EditEventPage() {
                 rows={3}
               />
             </s-stack>
-          </div>
-        </s-section>
+        </div>
 
         <div className="ef-sticky-form-actions">
           <s-stack direction="inline" gap="base">
