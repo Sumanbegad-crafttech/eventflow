@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 import {
   BOOKING_STATUS_LABELS,
   EVENT_STATUS_LABELS,
@@ -16,18 +17,34 @@ type BadgeTone =
   | "warning"
   | "critical";
 
+type PolarisIconName = JSX.IntrinsicElements["s-icon"]["type"];
+
 const BOOKING_TONES: Record<string, BadgeTone> = {
   PENDING: "warning",
   CONFIRMED: "success",
   CANCELLED: "critical",
 };
 
+const BOOKING_ICONS: Record<string, PolarisIconName> = {
+  PENDING: "clock",
+  CONFIRMED: "check-circle",
+  CANCELLED: "x-circle",
+};
+
 const EVENT_TONES: Record<string, BadgeTone> = {
   NEW: "info",
   CONFIRMED: "success",
-  IN_PROGRESS: "caution",
+  IN_PROGRESS: "info",
   COMPLETED: "success",
   CANCELLED: "critical",
+};
+
+const EVENT_ICONS: Record<string, PolarisIconName> = {
+  NEW: "star",
+  CONFIRMED: "check-circle",
+  IN_PROGRESS: "in-progress",
+  COMPLETED: "check-circle-filled",
+  CANCELLED: "x-circle",
 };
 
 const TASK_STATUS_TONES: Record<string, BadgeTone> = {
@@ -36,35 +53,88 @@ const TASK_STATUS_TONES: Record<string, BadgeTone> = {
   COMPLETED: "success",
 };
 
+const TASK_STATUS_ICONS: Record<string, PolarisIconName> = {
+  TODO: "circle",
+  IN_PROGRESS: "in-progress",
+  COMPLETED: "check-circle-filled",
+};
+
 const TASK_PRIORITY_TONES: Record<string, BadgeTone> = {
   LOW: "neutral",
-  MEDIUM: "caution",
+  MEDIUM: "warning",
   HIGH: "critical",
+};
+
+const TASK_PRIORITY_ICONS: Record<string, PolarisIconName> = {
+  LOW: "minus-circle",
+  MEDIUM: "clock",
+  HIGH: "alert-circle",
+};
+
+const EXPENSE_TONES: Record<string, BadgeTone> = {
+  DECORATION: "info",
+  CATERING: "warning",
+  PHOTOGRAPHY: "auto",
+  TRANSPORTATION: "caution",
+  VENUE: "success",
+  OTHER: "neutral",
+};
+
+const EXPENSE_ICONS: Record<string, PolarisIconName> = {
+  DECORATION: "flower",
+  CATERING: "food",
+  PHOTOGRAPHY: "camera",
+  TRANSPORTATION: "delivery",
+  VENUE: "store",
+  OTHER: "receipt-rupee",
 };
 
 export function BookingStatusBadge({ status }: { status: string }) {
   return (
-    <s-badge tone={BOOKING_TONES[status] ?? "neutral"}>
+    <s-badge
+      tone={BOOKING_TONES[status] ?? "neutral"}
+      icon={BOOKING_ICONS[status] ?? "info"}
+    >
       {BOOKING_STATUS_LABELS[status] ?? status}
     </s-badge>
   );
 }
 
 export function ShopifyPaymentBadge({ status }: { status: string | null | undefined }) {
-  if (!status) return <s-badge tone="neutral">Manual</s-badge>;
+  if (!status) {
+    return (
+      <s-badge tone="neutral" icon="note">
+        Manual
+      </s-badge>
+    );
+  }
   const normalized = status.toUpperCase();
   const tone: BadgeTone =
     normalized === "PAID"
       ? "success"
       : normalized === "REFUNDED" || normalized === "VOIDED"
         ? "critical"
-        : "caution";
-  return <s-badge tone={tone}>{normalized}</s-badge>;
+        : "warning";
+  const icon: PolarisIconName =
+    normalized === "PAID"
+      ? "check-circle"
+      : normalized === "REFUNDED" || normalized === "VOIDED"
+        ? "x-circle"
+        : "clock";
+  return (
+    <s-badge tone={tone} icon={icon}>
+      {normalized}
+    </s-badge>
+  );
 }
 
 export function EventStatusBadge({ status }: { status: string }) {
   return (
-    <s-badge tone={EVENT_TONES[status] ?? "neutral"}>
+    <s-badge
+      tone={EVENT_TONES[status] ?? "neutral"}
+      icon={EVENT_ICONS[status] ?? "calendar"}
+      color={status === "COMPLETED" ? "strong" : "base"}
+    >
       {EVENT_STATUS_LABELS[status] ?? status}
     </s-badge>
   );
@@ -72,7 +142,10 @@ export function EventStatusBadge({ status }: { status: string }) {
 
 export function TaskStatusBadge({ status }: { status: string }) {
   return (
-    <s-badge tone={TASK_STATUS_TONES[status] ?? "neutral"}>
+    <s-badge
+      tone={TASK_STATUS_TONES[status] ?? "neutral"}
+      icon={TASK_STATUS_ICONS[status] ?? "clipboard-checklist"}
+    >
       {TASK_STATUS_LABELS[status] ?? status}
     </s-badge>
   );
@@ -80,19 +153,38 @@ export function TaskStatusBadge({ status }: { status: string }) {
 
 export function TaskPriorityBadge({ priority }: { priority: string }) {
   return (
-    <s-badge tone={TASK_PRIORITY_TONES[priority] ?? "neutral"}>
+    <s-badge
+      tone={TASK_PRIORITY_TONES[priority] ?? "neutral"}
+      icon={TASK_PRIORITY_ICONS[priority] ?? "info"}
+    >
       {TASK_PRIORITY_LABELS[priority] ?? priority}
     </s-badge>
   );
 }
 
 export function OverdueBadge() {
-  return <s-badge tone="critical">Overdue</s-badge>;
+  return (
+    <s-badge tone="critical" icon="alert-triangle" color="strong">
+      Overdue
+    </s-badge>
+  );
+}
+
+export function AvailabilityBadge({ isBooked }: { isBooked: boolean }) {
+  return isBooked ? (
+    <s-badge tone="warning" icon="calendar-time">
+      Booked
+    </s-badge>
+  ) : (
+    <s-badge tone="success" icon="check-circle">
+      Free
+    </s-badge>
+  );
 }
 
 export function VendorCategoryBadge({ category }: { category: string }) {
   return (
-    <s-badge tone="info">
+    <s-badge tone="info" icon="team">
       {VENDOR_CATEGORY_LABELS[category] ?? category}
     </s-badge>
   );
@@ -100,7 +192,10 @@ export function VendorCategoryBadge({ category }: { category: string }) {
 
 export function ExpenseCategoryBadge({ category }: { category: string }) {
   return (
-    <s-badge tone="neutral">
+    <s-badge
+      tone={EXPENSE_TONES[category] ?? "neutral"}
+      icon={EXPENSE_ICONS[category] ?? "receipt-rupee"}
+    >
       {EXPENSE_CATEGORY_LABELS[category] ?? category}
     </s-badge>
   );

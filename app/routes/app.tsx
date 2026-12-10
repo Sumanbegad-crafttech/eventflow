@@ -1,10 +1,15 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Outlet, useLoaderData, useRouteError } from "react-router";
+import type { HeadersFunction, LinksFunction, LoaderFunctionArgs } from "react-router";
+import { Outlet, useLoaderData, useNavigation, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import type {} from "@shopify/app-bridge-react";
 
+import eventflowStylesUrl from "../styles/eventflow.css?url";
 import { requireAuthenticatedShop } from "../models/shop.server";
+
+export const links: LinksFunction = () => [
+  { rel: "stylesheet", href: eventflowStylesUrl },
+];
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -18,6 +23,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export default function App() {
   const { apiKey } = useLoaderData<typeof loader>();
+  const navigation = useNavigation();
+  const isNavigating = navigation.state === "loading";
 
   return (
     <AppProvider apiKey={apiKey}>
@@ -29,7 +36,14 @@ export default function App() {
         <s-link href="/app/tasks">Tasks</s-link>
         <s-link href="/app/expenses">Expenses</s-link>
       </s-app-nav>
-      <Outlet />
+      <div className="ef-shell">
+        {isNavigating ? (
+          <div style={{ padding: "8px 16px 0" }} aria-busy="true" aria-live="polite">
+            <div className="ef-skeleton" style={{ width: "100%", height: "4px" }} />
+          </div>
+        ) : null}
+        <Outlet />
+      </div>
     </AppProvider>
   );
 }

@@ -172,6 +172,7 @@ export function ListFiltersBar({
   children,
 }: ListFiltersBarProps) {
   const [query, setQuery] = useState(searchValue);
+  const [mobileOpen, setMobileOpen] = useState(hasActiveFilters);
   const formRef = useRef<HTMLFormElement | null>(null);
   const searchRef = useRef<(HTMLElement & { value?: string }) | null>(null);
   const lastDispatchedRef = useRef<{ qs: string; at: number }>({ qs: "", at: 0 });
@@ -182,6 +183,12 @@ export function ListFiltersBar({
   useEffect(() => {
     setQuery(searchValue);
   }, [searchValue]);
+
+  useEffect(() => {
+    if (hasActiveFilters) {
+      setMobileOpen(true);
+    }
+  }, [hasActiveFilters]);
 
   const syncFormDomRef = useRef<
     (overrides?: Record<string, string>) => HTMLFormElement | null
@@ -301,36 +308,61 @@ export function ListFiltersBar({
 
   return (
     <ListFiltersContext.Provider value={contextValue}>
-      <Form
-        ref={formRef}
-        method="get"
-        action={action}
-        onSubmit={() => {
-          syncFormDomRef.current();
-        }}
-      >
-        <input type="hidden" name={searchName} value={query} />
-        <s-stack direction="inline" gap="base" alignItems="end">
-          <s-search-field
-            ref={searchRef as never}
-            label={searchLabel}
-            placeholder={searchPlaceholder}
-            autocomplete="off"
-            value={query}
-            onInput={(e) => setQuery(e.currentTarget.value ?? "")}
-            onChange={(e) => setQuery(e.currentTarget.value ?? "")}
-          />
-          {children}
-          <s-button type="submit" variant="secondary">
-            Apply Filters
-          </s-button>
-          {hasActiveFilters ? (
-            <s-button href={clearHref} variant="tertiary">
-              Clear
-            </s-button>
-          ) : null}
-        </s-stack>
-      </Form>
+      <div className="ef-filter-card">
+        <Form
+          ref={formRef}
+          method="get"
+          action={action}
+          onSubmit={() => {
+            syncFormDomRef.current();
+          }}
+        >
+          <input type="hidden" name={searchName} value={query} />
+          <s-stack direction="block" gap="small-200">
+            <div className="ef-filter-mobile-bar">
+              <s-text color="subdued">Search &amp; Filters</s-text>
+              {children ? (
+                <s-button
+                  type="button"
+                  variant="secondary"
+                  icon="filter"
+                  onClick={() => setMobileOpen((prev) => !prev)}
+                >
+                  {mobileOpen ? "Hide Filters" : "Filters"}
+                </s-button>
+              ) : null}
+            </div>
+            <s-stack direction="inline" gap="base" alignItems="end">
+              <s-search-field
+                ref={searchRef as never}
+                label={searchLabel}
+                placeholder={searchPlaceholder}
+                autocomplete="off"
+                value={query}
+                onInput={(e) => setQuery(e.currentTarget.value ?? "")}
+                onChange={(e) => setQuery(e.currentTarget.value ?? "")}
+              />
+              <div
+                className={
+                  mobileOpen
+                    ? "ef-filter-fields"
+                    : "ef-filter-fields ef-filter-fields--collapsed"
+                }
+              >
+                {children}
+              </div>
+              <s-button type="submit" variant="secondary">
+                Apply Filters
+              </s-button>
+              {hasActiveFilters ? (
+                <s-button href={clearHref} variant="tertiary">
+                  Clear
+                </s-button>
+              ) : null}
+            </s-stack>
+          </s-stack>
+        </Form>
+      </div>
     </ListFiltersContext.Provider>
   );
 }

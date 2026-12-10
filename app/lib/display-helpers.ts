@@ -1,0 +1,136 @@
+import { getShopTodayStartUtc } from "./format";
+
+export type AvatarTone =
+  | "accent"
+  | "warm"
+  | "success"
+  | "info"
+  | "neutral";
+
+const AVATAR_TONES: AvatarTone[] = ["accent", "warm", "success", "info", "neutral"];
+
+export function getGreeting(ianaTimezone: string | null | undefined, now = new Date()): string {
+  const tz = ianaTimezone || "UTC";
+  let hour = now.getUTCHours();
+  try {
+    const formatted = new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: tz,
+    }).format(now);
+    const parsed = Number.parseInt(formatted, 10);
+    if (!Number.isNaN(parsed)) {
+      hour = parsed % 24;
+    }
+  } catch {
+    hour = now.getUTCHours();
+  }
+
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+export function getInitials(name: string | null | undefined): string {
+  const cleaned = (name ?? "").trim();
+  if (!cleaned) return "?";
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
+
+export function getAvatarTone(name: string | null | undefined): AvatarTone {
+  const str = (name ?? "").trim();
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) | 0;
+  }
+  const index = Math.abs(hash) % AVATAR_TONES.length;
+  return AVATAR_TONES[index];
+}
+
+export function getDateBadgeParts(
+  value: string | Date | null | undefined,
+  ianaTimezone: string | null | undefined,
+): { month: string; day: string; year: string } | null {
+  if (!value) return null;
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return null;
+  const tz = ianaTimezone || "UTC";
+  try {
+    const month = new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      timeZone: tz,
+    })
+      .format(date)
+      .toUpperCase();
+    const day = new Intl.DateTimeFormat("en-US", {
+      day: "numeric",
+      timeZone: tz,
+    }).format(date);
+    const year = new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      timeZone: tz,
+    }).format(date);
+    return { month, day, year };
+  } catch {
+    return {
+      month: date.toISOString().slice(5, 7),
+      day: date.toISOString().slice(8, 10),
+      year: date.toISOString().slice(0, 4),
+    };
+  }
+}
+
+function getDateCalendarStartUtc(
+  value: Date | string,
+  ianaTimezone: string | null | undefined,
+): Date | null {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return null;
+  return getShopTodayStartUtc(ianaTimezone, date);
+}
+
+export function getDaysUntilLabel(
+  eventDate: string | Date,
+  status: string,
+  ianaTimezone: string | null | undefined,
+  now = new Date(),
+): string | null {
+  if (status === "CANCELLED" || status === "COMPLETED") return null;
+  const todayStart = getShopTodayStartUtc(ianaTimezone, now);
+  const eventStart = getDateCalendarStartUtc(eventDate, ianaTimezone);
+  if (!eventStart) return null;
+
+  const diffDays = Math.round(
+    (eventStart.getTime() - todayStart.getTime()) / (24 * 60 * 60 * 1000),
+  );
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Tomorrow";
+  if (diffDays > 1) return `${diffDays} days to go`;
+  if (diffDays === -1) return "Yesterday";
+  return `${Math.abs(diffDays)} days ago`;
+}
+
+export function getRelativeDueLabel(
+  dueDate: string | Date,
+  status: string,
+  ianaTimezone: string | null | undefined,
+  now = new Date(),
+): string | null {
+  if (status === "COMPLETED") return null;
+  const todayStart = getShopTodayStartUtc(ianaTimezone, now);
+  const dueStart = getDateCalendarStartUtc(dueDate, ianaTimezone);
+  if (!dueStart) return null;
+
+  const diffDays = Math.round(
+    (dueStart.getTime() - todayStart.getTime()) / (24 * 60 * 60 * 1000),
+  );
+  if (diffDays < -1) return `${Math.abs(diffDays)} days overdue`;
+  if (diffDays === -1) return "1 day overdue";
+  if (diffDays === 0) return "Due today";
+  if (diffDays === 1) return "Due tomorrow";
+  return `Due in ${diffDays} days`;
+}

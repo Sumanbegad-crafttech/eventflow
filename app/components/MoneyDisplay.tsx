@@ -1,11 +1,25 @@
 import { formatMoney } from "../lib/format";
 
+export type MoneyEmphasis = "default" | "positive" | "negative" | "strong";
+
 export function MoneyDisplay({
   amount,
   currencyCode,
+  emphasis = "default",
 }: {
   amount: string | number;
   currencyCode: string | null | undefined;
+  emphasis?: MoneyEmphasis;
 }) {
-  return <s-text>{formatMoney(amount, currencyCode)}</s-text>;
+  const formatted = formatMoney(amount, currencyCode);
+  const className =
+    emphasis === "positive"
+      ? "ef-tabular ef-money-positive"
+      : emphasis === "negative"
+        ? "ef-tabular ef-money-negative"
+        : emphasis === "strong"
+          ? "ef-tabular ef-money-strong"
+          : "ef-tabular";
+
+  return <span className={className}>{formatted}</span>;
 }
