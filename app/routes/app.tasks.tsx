@@ -12,6 +12,7 @@ import {
 } from "../models/list-queries.server";
 import { createTask, deleteTask, updateTask, updateTaskStatus } from "../models/task.server";
 import { parseFormWithSchema, taskFormSchema, taskStatusEnum } from "../lib/validation.server";
+import { getRelativeDueLabel } from "../lib/display-helpers";
 import {
   getShopTodayStartUtc,
   TASK_PRIORITY_LABELS,
@@ -27,6 +28,7 @@ import { DateDisplay } from "../components/DateDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { SectionHeader } from "../components/DesignPrimitives";
 
 interface ActionResponse {
   ok: boolean;
@@ -79,6 +81,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     priority: t.priority,
     status: t.status,
     isOverdue: t.status !== "COMPLETED" && t.dueDate < todayStart,
+    relativeDueLabel: getRelativeDueLabel(t.dueDate, t.status, shop.ianaTimezone),
   }));
 
   return {
@@ -248,41 +251,22 @@ export default function TasksPage() {
   };
 
   const renderTaskRows = (rows: typeof tasks, modalId: string) => (
-    <s-table variant="auto">
-      <s-table-header-row>
-        <s-table-header>#</s-table-header>
-        <s-table-header>Task</s-table-header>
-        <s-table-header>Related Event</s-table-header>
-        <s-table-header>Due Date</s-table-header>
-        <s-table-header>Priority</s-table-header>
-        <s-table-header>Status</s-table-header>
-        <s-table-header>Actions</s-table-header>
-      </s-table-header-row>
-      <s-table-body>
-        {rows.map((t, idx) => (
-          <s-table-row key={t.id}>
-            <s-table-cell>{idx + 1}</s-table-cell>
-            <s-table-cell>{t.title}</s-table-cell>
-            <s-table-cell>
-              <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
-            </s-table-cell>
-            <s-table-cell>
-              <s-stack direction="inline" gap="small-100" alignItems="center">
-                <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
-                {t.isOverdue ? <OverdueBadge /> : null}
-              </s-stack>
-            </s-table-cell>
-            <s-table-cell>
-              <TaskPriorityBadge priority={t.priority} />
-            </s-table-cell>
-            <s-table-cell>
-              <TaskStatusBadge status={t.status} />
-            </s-table-cell>
-            <s-table-cell>
-              <s-stack direction="inline" gap="small-100">
-                {t.status !== "COMPLETED" ? (
+    <s-stack direction="block" gap="small-200">
+      {rows.map((t, idx) => {
+        const isDone = t.status === "COMPLETED";
+        return (
+          <div
+            key={t.id}
+            className={`ef-list-card ${t.isOverdue ? "ef-list-card--overdue" : ""}`}
+            style={isDone ? { opacity: 0.72 } : undefined}
+          >
+            <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+              <s-stack direction="inline" alignItems="start" gap="small-200">
+                {!isDone ? (
                   <s-button
                     variant="secondary"
+                    icon="check-circle"
+                    accessibilityLabel={`Mark ${t.title} complete`}
                     onClick={() =>
                       submitForm({
                         intent: "updateStatus",
@@ -293,8 +277,43 @@ export default function TasksPage() {
                   >
                     Complete
                   </s-button>
-                ) : null}
-                <s-button variant="secondary" onClick={() => openEditForm(t)}>
+                ) : (
+                  <s-badge tone="success" icon="check-circle">
+                    Done
+                  </s-badge>
+                )}
+
+                <s-stack direction="block" gap="small-100">
+                  <s-stack direction="inline" alignItems="center" gap="small-200">
+                    <s-text color="subdued">#{idx + 1}</s-text>
+                    <span className={isDone ? "ef-strikethrough ef-muted" : undefined}>
+                      <s-heading>{t.title}</s-heading>
+                    </span>
+                    {t.isOverdue ? <OverdueBadge /> : null}
+                    <TaskPriorityBadge priority={t.priority} />
+                    <TaskStatusBadge status={t.status} />
+                  </s-stack>
+
+                  <s-stack direction="inline" alignItems="center" gap="base">
+                    <s-stack direction="inline" alignItems="center" gap="small-100">
+                      <s-icon type="calendar" size="small" />
+                      <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
+                    </s-stack>
+                    <s-stack direction="inline" alignItems="center" gap="small-100">
+                      <s-icon type="clock" size="small" />
+                      <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
+                      {t.relativeDueLabel ? (
+                        <s-text color="subdued">({t.relativeDueLabel})</s-text>
+                      ) : null}
+                    </s-stack>
+                  </s-stack>
+
+                  {t.description ? <s-text color="subdued">{t.description}</s-text> : null}
+                </s-stack>
+              </s-stack>
+
+              <s-stack direction="inline" gap="small-100">
+                <s-button variant="secondary" icon="edit" onClick={() => openEditForm(t)}>
                   Edit
                 </s-button>
                 <s-button
@@ -307,21 +326,21 @@ export default function TasksPage() {
                   Delete
                 </s-button>
               </s-stack>
-            </s-table-cell>
-          </s-table-row>
-        ))}
-      </s-table-body>
-    </s-table>
+            </s-stack>
+          </div>
+        );
+      })}
+    </s-stack>
   );
 
   return (
     <s-page heading="Tasks" inlineSize="large">
       {events.length > 0 ? (
-        <s-button slot="primary-action" variant="primary" onClick={openCreateForm}>
+        <s-button slot="primary-action" variant="primary" icon="plus" onClick={openCreateForm}>
           Add Task
         </s-button>
       ) : (
-        <s-button slot="primary-action" variant="primary" href="/app/events/new">
+        <s-button slot="primary-action" variant="primary" icon="plus" href="/app/events/new">
           Create Event First
         </s-button>
       )}
@@ -331,107 +350,150 @@ export default function TasksPage() {
       ) : null}
 
       {showForm ? (
-        <s-section heading={editingId ? "Edit Task" : "Add New Task"}>
-          <s-stack direction="block" gap="base">
-            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
-              <s-text-field
-                label="Task Title"
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title={editingId ? "Edit Task" : "Add New Task"}
+                subtitle="Assign task deadlines, priorities, and linked event"
+                icon="clipboard-checklist"
+              />
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                <s-text-field
+                  label="Task Title"
+                  autocomplete="off"
+                  value={title}
+                  onInput={(e) => setTitle(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.title}
+                  required
+                />
+                <s-select
+                  label="Related Event"
+                  value={eventId}
+                  onChange={(e) => setEventId(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.eventId}
+                >
+                  {events.map((ev) => (
+                    <s-option key={ev.id} value={ev.id}>
+                      {ev.name}
+                    </s-option>
+                  ))}
+                </s-select>
+                <s-date-field
+                  label="Due Date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.dueDate}
+                  required
+                />
+                <s-select
+                  label="Priority"
+                  value={priority}
+                  onChange={(e) => setPriority(e.currentTarget.value ?? "MEDIUM")}
+                >
+                  {Object.entries(TASK_PRIORITY_LABELS).map(([val, label]) => (
+                    <s-option key={val} value={val}>
+                      {label}
+                    </s-option>
+                  ))}
+                </s-select>
+                <s-select
+                  label="Status"
+                  value={status}
+                  onChange={(e) => setStatus(e.currentTarget.value ?? "TODO")}
+                >
+                  {Object.entries(TASK_STATUS_LABELS).map(([val, label]) => (
+                    <s-option key={val} value={val}>
+                      {label}
+                    </s-option>
+                  ))}
+                </s-select>
+              </s-grid>
+              <s-text-area
+                label="Description"
                 autocomplete="off"
-                value={title}
-                onInput={(e) => setTitle(e.currentTarget.value ?? "")}
-                error={fieldErrors?.title}
-                required
+                value={description}
+                rows={2}
+                onInput={(e) => setDescription(e.currentTarget.value ?? "")}
               />
-              <s-select
-                label="Related Event"
-                value={eventId}
-                onChange={(e) => setEventId(e.currentTarget.value ?? "")}
-                error={fieldErrors?.eventId}
-              >
-                {events.map((ev) => (
-                  <s-option key={ev.id} value={ev.id}>
-                    {ev.name}
-                  </s-option>
-                ))}
-              </s-select>
-              <s-date-field
-                label="Due Date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.currentTarget.value ?? "")}
-                error={fieldErrors?.dueDate}
-                required
-              />
-              <s-select
-                label="Priority"
-                value={priority}
-                onChange={(e) => setPriority(e.currentTarget.value ?? "MEDIUM")}
-              >
-                {Object.entries(TASK_PRIORITY_LABELS).map(([val, label]) => (
-                  <s-option key={val} value={val}>
-                    {label}
-                  </s-option>
-                ))}
-              </s-select>
-              <s-select
-                label="Status"
-                value={status}
-                onChange={(e) => setStatus(e.currentTarget.value ?? "TODO")}
-              >
-                {Object.entries(TASK_STATUS_LABELS).map(([val, label]) => (
-                  <s-option key={val} value={val}>
-                    {label}
-                  </s-option>
-                ))}
-              </s-select>
-            </s-grid>
-            <s-text-area
-              label="Description"
-              autocomplete="off"
-              value={description}
-              rows={2}
-              onInput={(e) => setDescription(e.currentTarget.value ?? "")}
-            />
-            <s-stack direction="inline" gap="base">
-              <s-button
-                variant="primary"
-                onClick={() =>
-                  submitForm({
-                    intent: editingId ? "update" : "create",
-                    ...(editingId ? { taskId: editingId } : {}),
-                    eventId,
-                    title,
-                    description,
-                    dueDate,
-                    priority,
-                    status,
-                  })
-                }
-                {...(isSubmitting ? { loading: true } : {})}
-              >
-                {editingId ? "Save Changes" : "Create Task"}
-              </s-button>
-              <s-button variant="tertiary" onClick={() => setShowForm(false)}>
-                Cancel
-              </s-button>
+              <s-stack direction="inline" gap="base">
+                <s-button
+                  variant="primary"
+                  icon="check-circle"
+                  onClick={() =>
+                    submitForm({
+                      intent: editingId ? "update" : "create",
+                      ...(editingId ? { taskId: editingId } : {}),
+                      eventId,
+                      title,
+                      description,
+                      dueDate,
+                      priority,
+                      status,
+                    })
+                  }
+                  {...(isSubmitting ? { loading: true } : {})}
+                >
+                  {editingId ? "Save Changes" : "Create Task"}
+                </s-button>
+                <s-button variant="tertiary" onClick={() => setShowForm(false)}>
+                  Cancel
+                </s-button>
+              </s-stack>
             </s-stack>
-          </s-stack>
+          </div>
         </s-section>
       ) : null}
 
-      <s-section heading="Overdue Tasks">
-        {overdueTasks.length === 0 ? (
-          <EmptyStateCard
-            heading="No overdue tasks"
-            subheading="Tasks whose due date has passed (in your store's timezone) and are not Completed appear here."
-          />
-        ) : (
-          renderTaskRows(overdueTasks, "delete-task-modal")
-        )}
+      <s-section>
+        <div
+          className="ef-card"
+          style={
+            overdueTasks.length > 0
+              ? { borderLeft: "4px solid var(--ef-critical)", background: "var(--ef-critical-soft)" }
+              : undefined
+          }
+        >
+          <s-stack direction="block" gap="base">
+            <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+              <SectionHeader
+                title="Overdue Tasks"
+                subtitle="Incomplete tasks past their due date in your store timezone"
+                icon="alert-circle"
+              />
+              <s-badge
+                tone={overdueTasks.length > 0 ? "critical" : "success"}
+                icon={overdueTasks.length > 0 ? "alert-circle" : "check-circle"}
+              >
+                {overdueTasks.length} overdue
+              </s-badge>
+            </s-stack>
+            {overdueTasks.length === 0 ? (
+              <EmptyStateCard
+                heading="No overdue tasks"
+                subheading="Tasks whose due date has passed (in your store's timezone) and are not Completed appear here."
+              />
+            ) : (
+              renderTaskRows(overdueTasks, "delete-task-modal")
+            )}
+          </s-stack>
+        </div>
       </s-section>
 
-      <s-section heading="All Tasks">
-        <s-stack direction="block" gap="base">
-          <ListFiltersBar
+      <s-section>
+        <div className="ef-card">
+          <s-stack direction="block" gap="base">
+            <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+              <SectionHeader
+                title="All Tasks"
+                subtitle="Open tasks ordered by due date first; completed tasks at the bottom"
+                icon="clipboard-checklist"
+              />
+              <s-badge tone="neutral" icon="clipboard-checklist">
+                {tasks.length} task(s)
+              </s-badge>
+            </s-stack>
+            <ListFiltersBar
             action="/app/tasks"
             searchPlaceholder="Search task title or event..."
             searchValue={filters.q}
@@ -514,7 +576,8 @@ export default function TasksPage() {
           ) : (
             renderTaskRows(tasks, "delete-task-modal")
           )}
-        </s-stack>
+          </s-stack>
+        </div>
       </s-section>
 
       <ConfirmModal
