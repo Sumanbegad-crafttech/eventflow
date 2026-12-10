@@ -207,28 +207,24 @@
   align-items: center;
 }
 
-.ef-chip-link {
+.ef-chip-link-wrap {
+  display: inline-flex;
+  border-radius: var(--ef-radius-pill);
+  transition: transform var(--ef-transition);
+}
+
+.ef-chip-link-wrap:hover {
+  transform: translateY(-1px);
+}
+
+.ef-chip-inner {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 6px 14px;
-  border-radius: var(--ef-radius-pill);
-  border: 1px solid var(--ef-border);
-  background: var(--ef-surface);
-  color: var(--ef-text);
+  min-height: 28px;
   font-size: 0.8125rem;
   font-weight: 600;
-  text-decoration: none;
-  box-shadow: var(--ef-shadow-sm);
-  transition: transform var(--ef-transition), border-color var(--ef-transition),
-    background-color var(--ef-transition);
-}
-
-.ef-chip-link:hover {
-  transform: translateY(-1px);
-  border-color: var(--ef-accent);
-  background: var(--ef-surface-subdued);
+  color: var(--ef-text);
 }
 
 .ef-chip-count {
@@ -509,7 +505,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ef-kpi-card,
-  .ef-chip-link,
+  .ef-chip-link-wrap,
   .ef-list-card,
   .ef-progress-fill,
   .ef-skeleton {

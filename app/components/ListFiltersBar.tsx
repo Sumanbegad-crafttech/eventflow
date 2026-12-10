@@ -50,6 +50,15 @@ export function FilterSelectField({
   children: ReactNode;
 }) {
   const { onSelectChange } = useListFiltersBar();
+  const selectRef = useRef<(HTMLElement & { value?: string }) | null>(null);
+
+  useEffect(() => {
+    const el = selectRef.current;
+    if (el && el.value !== value) {
+      el.value = value;
+    }
+  }, [value]);
+
   const optionEntries = Children.toArray(children).flatMap((child) => {
     if (!isValidElement<{ value?: string; children?: ReactNode }>(child)) return [];
     const optVal = child.props.value !== undefined ? String(child.props.value) : null;
@@ -69,6 +78,7 @@ export function FilterSelectField({
     <>
       <input type="hidden" name={name} value={value} />
       <s-select
+        ref={selectRef as never}
         id={`ef-filter-${name}`}
         label={label}
         value={value}

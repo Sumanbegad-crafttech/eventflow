@@ -16,6 +16,17 @@ import {
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
+import {
+  AttentionChip,
+  DateBlockBadge,
+  InitialsAvatar,
+  SectionHeader,
+} from "../components/DesignPrimitives";
+import {
+  CategoryBreakdownChart,
+  MonthlyBarChart,
+  StatusBreakdownChart,
+} from "../components/MiniCharts";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -30,6 +41,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export default function DashboardPage() {
   const {
     shop,
+    greeting,
+    attention,
+    charts,
     stats,
     recentBookings,
     recentEvents,
@@ -37,6 +51,10 @@ export default function DashboardPage() {
     pendingTasks,
     recentExpenses,
   } = useLoaderData<typeof loader>();
+
+  const profitNumber = Number(stats.estimatedProfit);
+  const shopDisplayName = shop.name || shop.shopDomain.replace(".myshopify.com", "");
+  const summaryLine = `${attention.eventsNext7DaysCount} event(s) in the next 7 days · ${attention.overdueTasksCount} task(s) overdue · ${attention.pendingBookingsCount} pending booking(s)`;
 
   return (
     <s-page heading="EventFlow Dashboard" inlineSize="large">
@@ -53,150 +71,153 @@ export default function DashboardPage() {
         </s-banner>
       ) : null}
 
+      <div className="ef-hero">
+        <s-stack direction="block" gap="base">
+          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+            <div>
+              <h2 className="ef-hero-title">
+                {greeting}, {shopDisplayName}
+              </h2>
+              <p className="ef-hero-subtitle">{summaryLine}</p>
+            </div>
+            <s-stack direction="inline" gap="small-200">
+              <s-button variant="primary" href="/app/events/new" icon="plus">
+                Create Event
+              </s-button>
+              <s-button variant="secondary" href="/app/bookings" icon="order">
+                View Bookings
+              </s-button>
+            </s-stack>
+          </s-stack>
+
+          <div>
+            <div className="ef-attention-strip" aria-label="Needs attention">
+              <AttentionChip
+                href="/app/bookings?status=PENDING"
+                label="Pending Bookings"
+                count={attention.pendingBookingsCount}
+                tone="warning"
+                icon="clock"
+              />
+              <AttentionChip
+                href="/app/tasks?status=OPEN"
+                label="Overdue Tasks"
+                count={attention.overdueTasksCount}
+                tone="critical"
+                icon="alert-triangle"
+              />
+              <AttentionChip
+                href="/app/events?upcoming=1"
+                label="Next 7 Days Events"
+                count={attention.eventsNext7DaysCount}
+                tone="accent"
+                icon="calendar-check"
+              />
+            </div>
+          </div>
+        </s-stack>
+      </div>
+
       <s-section heading="Business Overview">
-        <s-grid gridTemplateColumns="repeat(auto-fit, minmax(190px, 1fr))" gap="base">
-          <SummaryCard label="Total Bookings" value={stats.totalBookings} href="/app/bookings" />
+        <s-grid gridTemplateColumns="repeat(auto-fit, minmax(195px, 1fr))" gap="base">
+          <SummaryCard
+            label="Total Bookings"
+            value={stats.totalBookings}
+            href="/app/bookings"
+            icon="order"
+            tone="accent"
+          />
           <SummaryCard
             label="Pending Bookings"
             value={stats.pendingBookings}
             href="/app/bookings?status=PENDING"
+            icon="clock"
+            tone="warning"
           />
-          <SummaryCard label="Total Events" value={stats.totalEvents} href="/app/events" />
+          <SummaryCard
+            label="Total Events"
+            value={stats.totalEvents}
+            href="/app/events"
+            icon="calendar"
+            tone="info"
+          />
           <SummaryCard
             label="Upcoming Events"
             value={stats.upcomingEventsCount}
             href="/app/events?upcoming=1"
+            icon="calendar-check"
+            tone="accent"
           />
           <SummaryCard
             label="Completed Events"
             value={stats.completedEventsCount}
             href="/app/events?status=COMPLETED"
+            icon="check-circle"
+            tone="success"
           />
           <SummaryCard
             label="Pending Tasks"
             value={stats.pendingTasksCount}
             href="/app/tasks?status=OPEN"
+            icon="clipboard-checklist"
+            tone="warning"
           />
-          <SummaryCard label="Total Vendors" value={stats.totalVendors} href="/app/vendors" />
+          <SummaryCard
+            label="Total Vendors"
+            value={stats.totalVendors}
+            href="/app/vendors"
+            icon="team"
+            tone="info"
+          />
           <SummaryCard
             label="Total Expenses"
             value={formatMoney(stats.totalExpenses, shop.currencyCode)}
             subtitle="Recorded expenses"
             href="/app/expenses"
+            icon="receipt-rupee"
+            tone="warm"
           />
           <SummaryCard
             label="Estimated Profit"
             value={formatMoney(stats.estimatedProfit, shop.currencyCode)}
             subtitle="Selling − Estimated Budget (non-cancelled)"
             href="/app/events"
+            icon="money"
+            tone={profitNumber >= 0 ? "success" : "critical"}
           />
         </s-grid>
       </s-section>
 
-      <s-section heading="Recent Bookings">
-        {recentBookings.length === 0 ? (
-          <EmptyStateCard
-            heading="No bookings yet"
-            subheading="Bookings created from Shopify storefront orders will appear here automatically."
-            actionLabel="Go to Bookings"
-            actionHref="/app/bookings"
+      <s-section heading="Activity & Breakdown">
+        <div className="ef-chart-grid">
+          <MonthlyBarChart
+            title="Bookings per Month"
+            subtitle="Last 6 months"
+            data={charts.bookingsByMonth}
           />
-        ) : (
-          <s-table variant="auto">
-            <s-table-header-row>
-              <s-table-header>#</s-table-header>
-              <s-table-header>Customer</s-table-header>
-              <s-table-header>Order</s-table-header>
-              <s-table-header>Event Type</s-table-header>
-              <s-table-header>Date</s-table-header>
-              <s-table-header>Amount</s-table-header>
-              <s-table-header>Status</s-table-header>
-            </s-table-header-row>
-            <s-table-body>
-              {recentBookings.map((b, idx) => (
-                <s-table-row key={b.id}>
-                  <s-table-cell>{idx + 1}</s-table-cell>
-                  <s-table-cell>
-                    <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>
-                  </s-table-cell>
-                  <s-table-cell>{b.orderName}</s-table-cell>
-                  <s-table-cell>{b.eventType}</s-table-cell>
-                  <s-table-cell>
-                    <DateDisplay value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
-                  </s-table-cell>
-                  <s-table-cell>
-                    <MoneyDisplay amount={b.bookingAmount} currencyCode={b.currencyCode} />
-                  </s-table-cell>
-                  <s-table-cell>
-                    <BookingStatusBadge status={b.status} />
-                  </s-table-cell>
-                </s-table-row>
-              ))}
-            </s-table-body>
-          </s-table>
-        )}
+          <CategoryBreakdownChart
+            title="Expenses by Category"
+            subtitle="Recorded spend share"
+            data={charts.expensesByCategory}
+            currencyCode={shop.currencyCode}
+          />
+          <StatusBreakdownChart
+            title="Event Status Breakdown"
+            subtitle="All events across statuses"
+            data={charts.eventStatusBreakdown}
+          />
+        </div>
       </s-section>
 
-      <s-section heading="Recent Events">
-        <s-stack direction="block" gap="small-200">
-          <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-            <s-text color="subdued">Latest created events (all statuses, including manual events)</s-text>
-            <s-link href="/app/events">View all</s-link>
-          </s-stack>
-          {recentEvents.length === 0 ? (
-            <EmptyStateCard
-              heading="No events yet"
-              subheading="Create an event manually or convert a confirmed booking to track it here."
-              actionLabel="Create Event"
-              actionHref="/app/events/new"
-            />
-          ) : (
-            <s-table variant="auto">
-              <s-table-header-row>
-                <s-table-header>#</s-table-header>
-                <s-table-header>Event</s-table-header>
-                <s-table-header>Customer</s-table-header>
-                <s-table-header>Type</s-table-header>
-                <s-table-header>Date</s-table-header>
-                <s-table-header>Amount</s-table-header>
-                <s-table-header>Source</s-table-header>
-                <s-table-header>Status</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {recentEvents.map((ev, idx) => (
-                  <s-table-row key={ev.id}>
-                    <s-table-cell>{idx + 1}</s-table-cell>
-                    <s-table-cell>
-                      <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                    </s-table-cell>
-                    <s-table-cell>{ev.customerName}</s-table-cell>
-                    <s-table-cell>{ev.eventType}</s-table-cell>
-                    <s-table-cell>
-                      <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <MoneyDisplay amount={ev.sellingAmount} currencyCode={ev.currencyCode} />
-                    </s-table-cell>
-                    <s-table-cell>{ev.source}</s-table-cell>
-                    <s-table-cell>
-                      <EventStatusBadge status={ev.status} />
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </s-table>
-          )}
-        </s-stack>
-      </s-section>
-
-      <s-section heading="Upcoming Events">
-        <s-stack direction="block" gap="small-200">
-          <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-            <s-text color="subdued">
-              Non-cancelled, non-completed events dated today or later (sorted by date)
-            </s-text>
-            <s-link href="/app/events?upcoming=1">View all</s-link>
-          </s-stack>
+      <s-section>
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Upcoming Events"
+            subtitle="Non-cancelled, non-completed events dated today or later"
+            icon="calendar-check"
+            actionHref="/app/events?upcoming=1"
+            actionLabel="View all"
+          />
           {upcomingEvents.length === 0 ? (
             <EmptyStateCard
               heading="No upcoming events"
@@ -205,127 +226,288 @@ export default function DashboardPage() {
               actionHref="/app/events/new"
             />
           ) : (
-            <s-table variant="auto">
-              <s-table-header-row>
-                <s-table-header>#</s-table-header>
-                <s-table-header>Event</s-table-header>
-                <s-table-header>Customer</s-table-header>
-                <s-table-header>Date</s-table-header>
-                <s-table-header>Location</s-table-header>
-                <s-table-header>Status</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {upcomingEvents.map((ev, idx) => (
-                  <s-table-row key={ev.id}>
-                    <s-table-cell>{idx + 1}</s-table-cell>
-                    <s-table-cell>
-                      <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                    </s-table-cell>
-                    <s-table-cell>{ev.customerName}</s-table-cell>
-                    <s-table-cell>
-                      <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                    </s-table-cell>
-                    <s-table-cell>{ev.eventLocation}</s-table-cell>
-                    <s-table-cell>
+            <s-stack direction="block" gap="small-200">
+              {upcomingEvents.map((ev, idx) => (
+                <div key={ev.id} className="ef-list-card">
+                  <s-stack
+                    direction="inline"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    gap="base"
+                  >
+                    <s-stack direction="inline" alignItems="center" gap="base">
+                      <span className="ef-tabular" style={{ minWidth: "20px", fontWeight: 600 }}>
+                        {idx + 1}.
+                      </span>
+                      <DateBlockBadge value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                      <s-stack direction="block" gap="small-100">
+                        <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <s-stack direction="inline" alignItems="center" gap="small-100">
+                            <s-icon type="person" tone="neutral" />
+                            <s-text color="subdued">{ev.customerName}</s-text>
+                          </s-stack>
+                          <s-stack direction="inline" alignItems="center" gap="small-100">
+                            <s-icon type="location" tone="neutral" />
+                            <s-text color="subdued">{ev.eventLocation}</s-text>
+                          </s-stack>
+                        </s-stack>
+                      </s-stack>
+                    </s-stack>
+                    <s-stack direction="inline" alignItems="center" gap="small-200">
+                      {ev.daysUntilLabel ? (
+                        <s-badge tone="info" icon="clock">
+                          {ev.daysUntilLabel}
+                        </s-badge>
+                      ) : null}
                       <EventStatusBadge status={ev.status} />
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </s-table>
+                    </s-stack>
+                  </s-stack>
+                </div>
+              ))}
+            </s-stack>
           )}
         </s-stack>
       </s-section>
 
-      <s-section heading="Pending Tasks">
-        {pendingTasks.length === 0 ? (
-          <EmptyStateCard
-            heading="No pending tasks"
-            subheading="Create tasks for your events to stay ahead of deadlines."
-            actionLabel="View Tasks"
-            actionHref="/app/tasks"
+      <s-section>
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Recent Bookings"
+            subtitle="Latest storefront & manual bookings"
+            icon="order"
+            actionHref="/app/bookings"
+            actionLabel="View all"
           />
-        ) : (
-          <s-table variant="auto">
-            <s-table-header-row>
-              <s-table-header>#</s-table-header>
-              <s-table-header>Task</s-table-header>
-              <s-table-header>Event</s-table-header>
-              <s-table-header>Due Date</s-table-header>
-              <s-table-header>Priority</s-table-header>
-              <s-table-header>Status</s-table-header>
-            </s-table-header-row>
-            <s-table-body>
-              {pendingTasks.map((t, idx) => (
-                <s-table-row key={t.id}>
-                  <s-table-cell>{idx + 1}</s-table-cell>
-                  <s-table-cell>
-                    <s-link href="/app/tasks">{t.title}</s-link>
-                  </s-table-cell>
-                  <s-table-cell>
-                    <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
-                  </s-table-cell>
-                  <s-table-cell>
-                    <s-stack direction="inline" gap="small-100" alignItems="center">
-                      <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
-                      {t.isOverdue ? <OverdueBadge /> : null}
-                    </s-stack>
-                  </s-table-cell>
-                  <s-table-cell>
-                    <TaskPriorityBadge priority={t.priority} />
-                  </s-table-cell>
-                  <s-table-cell>
-                    <TaskStatusBadge status={t.status} />
-                  </s-table-cell>
-                </s-table-row>
-              ))}
-            </s-table-body>
-          </s-table>
-        )}
+          {recentBookings.length === 0 ? (
+            <EmptyStateCard
+              heading="No bookings yet"
+              subheading="Bookings created from Shopify storefront orders will appear here automatically."
+              actionLabel="Go to Bookings"
+              actionHref="/app/bookings"
+            />
+          ) : (
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Customer</s-table-header>
+                  <s-table-header>Order</s-table-header>
+                  <s-table-header>Event Type</s-table-header>
+                  <s-table-header>Date</s-table-header>
+                  <s-table-header format="numeric">Amount</s-table-header>
+                  <s-table-header>Status</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {recentBookings.map((b, idx) => (
+                    <s-table-row key={b.id}>
+                      <s-table-cell>
+                        <span className="ef-tabular">{idx + 1}</span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <InitialsAvatar name={b.customerName} />
+                          <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>{b.orderName}</s-table-cell>
+                      <s-table-cell>{b.eventType}</s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay amount={b.bookingAmount} currencyCode={b.currencyCode} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <BookingStatusBadge status={b.status} />
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </s-table>
+            </div>
+          )}
+        </s-stack>
       </s-section>
 
-      <s-section heading="Recent Expenses">
-        {recentExpenses.length === 0 ? (
-          <EmptyStateCard
-            heading="No expenses recorded"
-            subheading="Record event expenses to compare estimated budget against actual spending."
-            actionLabel="Go to Expenses"
-            actionHref="/app/expenses"
+      <s-section>
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Recent Events"
+            subtitle="Latest created events (all statuses, including manual events)"
+            icon="calendar"
+            actionHref="/app/events"
+            actionLabel="View all"
           />
-        ) : (
-          <s-table variant="auto">
-            <s-table-header-row>
-              <s-table-header>#</s-table-header>
-              <s-table-header>Expense</s-table-header>
-              <s-table-header>Event</s-table-header>
-              <s-table-header>Category</s-table-header>
-              <s-table-header>Date</s-table-header>
-              <s-table-header>Amount</s-table-header>
-            </s-table-header-row>
-            <s-table-body>
-              {recentExpenses.map((ex, idx) => (
-                <s-table-row key={ex.id}>
-                  <s-table-cell>{idx + 1}</s-table-cell>
-                  <s-table-cell>
-                    <s-link href="/app/expenses">{ex.title}</s-link>
-                  </s-table-cell>
-                  <s-table-cell>
-                    <s-link href={`/app/events/${ex.eventId}`}>{ex.eventName}</s-link>
-                  </s-table-cell>
-                  <s-table-cell>
-                    <ExpenseCategoryBadge category={ex.category} />
-                  </s-table-cell>
-                  <s-table-cell>
-                    <DateDisplay value={ex.expenseDate} ianaTimezone={shop.ianaTimezone} />
-                  </s-table-cell>
-                  <s-table-cell>
-                    <MoneyDisplay amount={ex.amount} currencyCode={ex.currencyCode} />
-                  </s-table-cell>
-                </s-table-row>
-              ))}
-            </s-table-body>
-          </s-table>
-        )}
+          {recentEvents.length === 0 ? (
+            <EmptyStateCard
+              heading="No events yet"
+              subheading="Create an event manually or convert a confirmed booking to track it here."
+              actionLabel="Create Event"
+              actionHref="/app/events/new"
+            />
+          ) : (
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Event</s-table-header>
+                  <s-table-header>Customer</s-table-header>
+                  <s-table-header>Type</s-table-header>
+                  <s-table-header>Date</s-table-header>
+                  <s-table-header format="numeric">Amount</s-table-header>
+                  <s-table-header>Source</s-table-header>
+                  <s-table-header>Status</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {recentEvents.map((ev, idx) => (
+                    <s-table-row key={ev.id}>
+                      <s-table-cell>
+                        <span className="ef-tabular">{idx + 1}</span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                      </s-table-cell>
+                      <s-table-cell>{ev.customerName}</s-table-cell>
+                      <s-table-cell>{ev.eventType}</s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay amount={ev.sellingAmount} currencyCode={ev.currencyCode} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-badge tone={ev.source === "Booking" ? "info" : "neutral"}>
+                          {ev.source}
+                        </s-badge>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <EventStatusBadge status={ev.status} />
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </s-table>
+            </div>
+          )}
+        </s-stack>
+      </s-section>
+
+      <s-section>
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Pending Tasks"
+            subtitle="Overdue tasks shown first"
+            icon="clipboard-checklist"
+            actionHref="/app/tasks?status=OPEN"
+            actionLabel="View all"
+          />
+          {pendingTasks.length === 0 ? (
+            <EmptyStateCard
+              heading="No pending tasks"
+              subheading="Create tasks for your events to stay ahead of deadlines."
+              actionLabel="View Tasks"
+              actionHref="/app/tasks"
+            />
+          ) : (
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Task</s-table-header>
+                  <s-table-header>Event</s-table-header>
+                  <s-table-header>Due Date</s-table-header>
+                  <s-table-header>Priority</s-table-header>
+                  <s-table-header>Status</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {pendingTasks.map((t, idx) => (
+                    <s-table-row key={t.id}>
+                      <s-table-cell>
+                        <span className="ef-tabular">{idx + 1}</span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-100">
+                          {t.isOverdue ? <OverdueBadge /> : null}
+                          <s-link href="/app/tasks">{t.title}</s-link>
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <TaskPriorityBadge priority={t.priority} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <TaskStatusBadge status={t.status} />
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </s-table>
+            </div>
+          )}
+        </s-stack>
+      </s-section>
+
+      <s-section>
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Recent Expenses"
+            subtitle="Newest recorded event expenses"
+            icon="receipt-rupee"
+            actionHref="/app/expenses"
+            actionLabel="View all"
+          />
+          {recentExpenses.length === 0 ? (
+            <EmptyStateCard
+              heading="No expenses recorded"
+              subheading="Record event expenses to compare estimated budget against actual spending."
+              actionLabel="Go to Expenses"
+              actionHref="/app/expenses"
+            />
+          ) : (
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Expense</s-table-header>
+                  <s-table-header>Event</s-table-header>
+                  <s-table-header>Category</s-table-header>
+                  <s-table-header>Date</s-table-header>
+                  <s-table-header format="numeric">Amount</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {recentExpenses.map((ex, idx) => (
+                    <s-table-row key={ex.id}>
+                      <s-table-cell>
+                        <span className="ef-tabular">{idx + 1}</span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-link href="/app/expenses">{ex.title}</s-link>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-link href={`/app/events/${ex.eventId}`}>{ex.eventName}</s-link>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <ExpenseCategoryBadge category={ex.category} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={ex.expenseDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay amount={ex.amount} currencyCode={ex.currencyCode} />
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </s-table>
+            </div>
+          )}
+        </s-stack>
       </s-section>
     </s-page>
   );

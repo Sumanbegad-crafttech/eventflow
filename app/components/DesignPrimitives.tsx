@@ -1,5 +1,4 @@
 import type { JSX, ReactNode } from "react";
-import { Link } from "react-router";
 import { getAvatarTone, getDateBadgeParts, getInitials } from "../lib/display-helpers";
 
 type PolarisIconName = JSX.IntrinsicElements["s-icon"]["type"];
@@ -124,11 +123,23 @@ export function AttentionChip({
   icon: PolarisIconName;
 }) {
   return (
-    <Link to={href} className="ef-chip-link">
-      <s-icon type={icon} tone={tone === "accent" ? "info" : tone} />
-      <span>{label}</span>
-      <span className={`ef-chip-count ef-tone-${tone}`}>{count}</span>
-    </Link>
+    <div className="ef-chip-link-wrap">
+      <s-clickable
+        href={href}
+        accessibilityLabel={`${label}: ${count}`}
+        borderWidth="base"
+        borderRadius="base"
+        background="base"
+        paddingBlock="small-100"
+        paddingInline="small-200"
+      >
+        <span className="ef-chip-inner">
+          <s-icon type={icon} tone={tone === "accent" ? "info" : tone} />
+          <span>{label}</span>
+          <span className={`ef-chip-count ef-tone-${tone}`}>{count}</span>
+        </span>
+      </s-clickable>
+    </div>
   );
 }
 

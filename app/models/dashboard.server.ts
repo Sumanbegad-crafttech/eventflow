@@ -1,6 +1,62 @@
 import prisma from "../db.server";
+import { getDaysUntilLabel, getGreeting } from "../lib/display-helpers";
 import { calculateDashboardEstimatedProfit, sumDecimals } from "../lib/finance.server";
-import { getShopTodayStartUtc } from "../lib/format";
+import {
+  EVENT_STATUS_LABELS,
+  EXPENSE_CATEGORY_LABELS,
+  getShopTodayStartUtc,
+} from "../lib/format";
+import type { CategoryDatum, MonthlyDatum, StatusDatum } from "../components/MiniCharts";
+
+const EXPENSE_CHART_TONES: Record<string, CategoryDatum["tone"]> = {
+  DECORATION: "info",
+  CATERING: "warm",
+  PHOTOGRAPHY: "accent",
+  TRANSPORTATION: "warning",
+  VENUE: "success",
+  OTHER: "neutral",
+};
+
+const EVENT_STATUS_CHART_COLORS: Record<string, string> = {
+  NEW: "var(--ef-accent)",
+  CONFIRMED: "var(--ef-success)",
+  IN_PROGRESS: "var(--ef-info)",
+  COMPLETED: "var(--ef-warm)",
+  CANCELLED: "var(--ef-critical)",
+};
+
+function buildLastSixMonthBuckets(todayStart: Date): Array<{ key: string; label: string }> {
+  const buckets: Array<{ key: string; label: string }> = [];
+  const baseYear = todayStart.getUTCFullYear();
+  const baseMonth = todayStart.getUTCMonth();
+
+  for (let offset = 5; offset >= 0; offset--) {
+    const d = new Date(Date.UTC(baseYear, baseMonth - offset, 1));
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    const label = new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      timeZone: "UTC",
+    }).format(d);
+    buckets.push({ key, label });
+  }
+  return buckets;
+}
+
+function getMonthKeyInTimezone(date: Date, ianaTimezone: string | null | undefined): string {
+  const tz = ianaTimezone || "UTC";
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      timeZone: tz,
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === "year")?.value ?? "1970";
+    const m = parts.find((p) => p.type === "month")?.value ?? "01";
+    return `${y}-${m}`;
+  } catch {
+    return date.toISOString().slice(0, 7);
+  }
+}
 
 export async function getDashboardData(
   shopId: string,
@@ -9,6 +65,9 @@ export async function getDashboardData(
   now = new Date(),
 ) {
   const todayStart = getShopTodayStartUtc(ianaTimezone, now);
+  const next7DaysEnd = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const monthBuckets = buildLastSixMonthBuckets(todayStart);
+  const sixMonthsStart = new Date(`${monthBuckets[0].key}-01T00:00:00.000Z`);
 
   const [
     totalBookings,
@@ -17,6 +76,8 @@ export async function getDashboardData(
     upcomingEventsCount,
     completedEventsCount,
     pendingTasksCount,
+    overdueTasksCount,
+    eventsNext7DaysCount,
     totalVendors,
     expenseAggregate,
     nonCancelledEventsForProfit,
@@ -25,6 +86,9 @@ export async function getDashboardData(
     upcomingEvents,
     pendingTasks,
     recentExpenses,
+    bookingsLast6Months,
+    expensesGroupedByCategory,
+    eventsGroupedByStatus,
   ] = await Promise.all([
     db.booking.count({ where: { shopId } }),
     db.booking.count({ where: { shopId, status: "PENDING" } }),
@@ -38,6 +102,16 @@ export async function getDashboardData(
     }),
     db.event.count({ where: { shopId, status: "COMPLETED" } }),
     db.task.count({ where: { shopId, status: { not: "COMPLETED" } } }),
+    db.task.count({
+      where: { shopId, status: { not: "COMPLETED" }, dueDate: { lt: todayStart } },
+    }),
+    db.event.count({
+      where: {
+        shopId,
+        eventDate: { gte: todayStart, lt: next7DaysEnd },
+        status: { notIn: ["COMPLETED", "CANCELLED"] },
+      },
+    }),
     db.vendor.count({ where: { shopId } }),
     db.expense.aggregate({
       where: { shopId },
@@ -81,13 +155,76 @@ export async function getDashboardData(
       take: 5,
       include: { event: { select: { id: true, name: true } } },
     }),
+    db.booking.findMany({
+      where: { shopId, createdAt: { gte: sixMonthsStart } },
+      select: { createdAt: true },
+    }),
+    db.expense.groupBy({
+      by: ["category"],
+      where: { shopId },
+      _sum: { amount: true },
+    }),
+    db.event.groupBy({
+      by: ["status"],
+      where: { shopId },
+      _count: { _all: true },
+    }),
   ]);
 
   const totalExpenses = sumDecimals([expenseAggregate._sum.amount]).toFixed(2);
   const estimatedProfit = calculateDashboardEstimatedProfit(nonCancelledEventsForProfit);
 
+  const monthCountMap = new Map<string, number>();
+  for (const b of bookingsLast6Months) {
+    const k = getMonthKeyInTimezone(b.createdAt, ianaTimezone);
+    monthCountMap.set(k, (monthCountMap.get(k) ?? 0) + 1);
+  }
+  const bookingsByMonth: MonthlyDatum[] = monthBuckets.map((bucket) => ({
+    key: bucket.key,
+    label: bucket.label,
+    count: monthCountMap.get(bucket.key) ?? 0,
+  }));
+
+  const expensesByCategory: CategoryDatum[] = expensesGroupedByCategory
+    .map((row) => ({
+      key: row.category,
+      label: EXPENSE_CATEGORY_LABELS[row.category] ?? row.category,
+      amount: Number(row._sum.amount?.toFixed(2) ?? "0"),
+      tone: EXPENSE_CHART_TONES[row.category] ?? "neutral",
+    }))
+    .filter((row) => row.amount > 0)
+    .sort((a, b) => b.amount - a.amount);
+
+  const statusCountMap = new Map<string, number>();
+  for (const row of eventsGroupedByStatus) {
+    statusCountMap.set(row.status, row._count._all);
+  }
+  const eventStatusBreakdown: StatusDatum[] = [
+    "NEW",
+    "CONFIRMED",
+    "IN_PROGRESS",
+    "COMPLETED",
+    "CANCELLED",
+  ].map((statusKey) => ({
+    key: statusKey,
+    label: EVENT_STATUS_LABELS[statusKey] ?? statusKey,
+    count: statusCountMap.get(statusKey) ?? 0,
+    colorVar: EVENT_STATUS_CHART_COLORS[statusKey] ?? "var(--ef-neutral)",
+  }));
+
   return {
     todayIso: todayStart.toISOString(),
+    greeting: getGreeting(ianaTimezone, now),
+    attention: {
+      pendingBookingsCount: pendingBookings,
+      overdueTasksCount,
+      eventsNext7DaysCount,
+    },
+    charts: {
+      bookingsByMonth,
+      expensesByCategory,
+      eventStatusBreakdown,
+    },
     stats: {
       totalBookings,
       totalEvents,
@@ -127,6 +264,7 @@ export async function getDashboardData(
       eventDate: e.eventDate.toISOString(),
       eventLocation: e.eventLocation,
       status: e.status,
+      daysUntilLabel: getDaysUntilLabel(e.eventDate, e.status, ianaTimezone, now),
     })),
     pendingTasks: pendingTasks.map((t) => ({
       id: t.id,
