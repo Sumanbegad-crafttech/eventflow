@@ -71,7 +71,8 @@ export default function DashboardPage() {
         </s-banner>
       ) : null}
 
-      <div className="ef-hero">
+      <s-stack direction="block" gap="base">
+      <div className="ef-hero ef-card--bookings">
         <s-stack direction="block" gap="base">
           <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
             <div>
@@ -118,103 +119,121 @@ export default function DashboardPage() {
         </s-stack>
       </div>
 
-      <s-section heading="Business Overview">
-        <s-grid gridTemplateColumns="repeat(auto-fit, minmax(195px, 1fr))" gap="base">
-          <SummaryCard
-            label="Total Bookings"
-            value={stats.totalBookings}
-            href="/app/bookings"
-            icon="order"
-            tone="accent"
-          />
-          <SummaryCard
-            label="Pending Bookings"
-            value={stats.pendingBookings}
-            href="/app/bookings?status=PENDING"
-            icon="clock"
-            tone="warning"
-          />
-          <SummaryCard
-            label="Total Events"
-            value={stats.totalEvents}
-            href="/app/events"
-            icon="calendar"
-            tone="info"
-          />
-          <SummaryCard
-            label="Upcoming Events"
-            value={stats.upcomingEventsCount}
-            href="/app/events?upcoming=1"
-            icon="calendar-check"
-            tone="accent"
-          />
-          <SummaryCard
-            label="Completed Events"
-            value={stats.completedEventsCount}
-            href="/app/events?status=COMPLETED"
-            icon="check-circle"
-            tone="success"
-          />
-          <SummaryCard
-            label="Pending Tasks"
-            value={stats.pendingTasksCount}
-            href="/app/tasks?status=OPEN"
-            icon="clipboard-checklist"
-            tone="warning"
-          />
-          <SummaryCard
-            label="Total Vendors"
-            value={stats.totalVendors}
-            href="/app/vendors"
-            icon="team"
-            tone="info"
-          />
-          <SummaryCard
-            label="Total Expenses"
-            value={formatMoney(stats.totalExpenses, shop.currencyCode)}
-            subtitle="Recorded expenses"
-            href="/app/expenses"
-            icon="receipt-rupee"
-            tone="warm"
-          />
-          <SummaryCard
-            label="Estimated Profit"
-            value={formatMoney(stats.estimatedProfit, shop.currencyCode)}
-            subtitle="Selling − Estimated Budget (non-cancelled)"
-            href="/app/events"
+      <section className="ef-card ef-card--neutral">
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Business Overview"
+            subtitle="Live counts and estimated financial health across your store"
             icon="money"
-            tone={profitNumber >= 0 ? "success" : "critical"}
+            topic="neutral"
           />
-        </s-grid>
-      </s-section>
+          <s-grid gridTemplateColumns="repeat(auto-fit, minmax(195px, 1fr))" gap="base">
+            <SummaryCard
+              label="Total Bookings"
+              value={stats.totalBookings}
+              href="/app/bookings"
+              icon="order"
+              tone="bookings"
+            />
+            <SummaryCard
+              label="Pending Bookings"
+              value={stats.pendingBookings}
+              href="/app/bookings?status=PENDING"
+              icon="clock"
+              tone="warning"
+            />
+            <SummaryCard
+              label="Total Events"
+              value={stats.totalEvents}
+              href="/app/events"
+              icon="calendar"
+              tone="events"
+            />
+            <SummaryCard
+              label="Upcoming Events"
+              value={stats.upcomingEventsCount}
+              href="/app/events?upcoming=1"
+              icon="calendar-check"
+              tone="events"
+            />
+            <SummaryCard
+              label="Completed Events"
+              value={stats.completedEventsCount}
+              href="/app/events?status=COMPLETED"
+              icon="check-circle"
+              tone="success"
+            />
+            <SummaryCard
+              label="Pending Tasks"
+              value={stats.pendingTasksCount}
+              href="/app/tasks?status=OPEN"
+              icon="clipboard-checklist"
+              tone="tasks"
+            />
+            <SummaryCard
+              label="Total Vendors"
+              value={stats.totalVendors}
+              href="/app/vendors"
+              icon="team"
+              tone="vendors"
+            />
+            <SummaryCard
+              label="Total Expenses"
+              value={formatMoney(stats.totalExpenses, shop.currencyCode)}
+              subtitle="Recorded expenses"
+              href="/app/expenses"
+              icon="receipt-rupee"
+              tone="expenses"
+            />
+            <SummaryCard
+              label="Estimated Profit"
+              value={formatMoney(stats.estimatedProfit, shop.currencyCode)}
+              subtitle="Selling − Estimated Budget (non-cancelled)"
+              href="/app/events"
+              icon="money"
+              tone={profitNumber >= 0 ? "profit" : "critical"}
+            />
+          </s-grid>
+        </s-stack>
+      </section>
 
-      <s-section heading="Activity & Breakdown">
-        <div className="ef-chart-grid">
-          <MonthlyBarChart
-            title="Bookings per Month"
-            subtitle="Last 6 months"
-            data={charts.bookingsByMonth}
+      <section className="ef-card ef-card--neutral">
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Activity & Breakdown"
+            subtitle="Booking trends, spending mix, and event lifecycle"
+            icon="calendar-check"
+            topic="bookings"
           />
-          <CategoryBreakdownChart
-            title="Expenses by Category"
-            subtitle="Recorded spend share"
-            data={charts.expensesByCategory}
-            currencyCode={shop.currencyCode}
-          />
-          <StatusBreakdownChart
-            title="Event Status Breakdown"
-            subtitle="All events across statuses"
-            data={charts.eventStatusBreakdown}
-          />
-        </div>
-      </s-section>
+          <div className="ef-chart-grid">
+            <MonthlyBarChart
+              title="Bookings per Month"
+              subtitle="Last 6 months"
+              data={charts.bookingsByMonth}
+            />
+            <CategoryBreakdownChart
+              title="Expenses by Category"
+              subtitle="Recorded spend share"
+              data={charts.expensesByCategory}
+              currencyCode={shop.currencyCode}
+              topic="expenses"
+            />
+            <StatusBreakdownChart
+              title="Event Status Breakdown"
+              subtitle="All events across statuses"
+              data={charts.eventStatusBreakdown}
+            />
+          </div>
+        </s-stack>
+      </section>
 
-      <s-section>
+      <section className="ef-card ef-card--events">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Upcoming Events"
             subtitle="Non-cancelled, non-completed events dated today or later"
             icon="calendar-check"
+            topic="events"
             actionHref="/app/events?upcoming=1"
             actionLabel="View all"
           />
@@ -224,11 +243,12 @@ export default function DashboardPage() {
               subheading="Convert a confirmed booking or create an event manually to track vendors, tasks, and expenses."
               actionLabel="Create Event"
               actionHref="/app/events/new"
+              tone="accent"
             />
           ) : (
             <s-stack direction="block" gap="small-200">
               {upcomingEvents.map((ev, idx) => (
-                <div key={ev.id} className="ef-list-card">
+                <div key={ev.id} className="ef-list-card ef-card--events">
                   <s-stack
                     direction="inline"
                     justifyContent="space-between"
@@ -268,14 +288,15 @@ export default function DashboardPage() {
             </s-stack>
           )}
         </s-stack>
-      </s-section>
+      </section>
 
-      <s-section>
+      <section className="ef-card ef-card--bookings">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Recent Bookings"
             subtitle="Latest storefront & manual bookings"
             icon="order"
+            topic="bookings"
             actionHref="/app/bookings"
             actionLabel="View all"
           />
@@ -285,9 +306,10 @@ export default function DashboardPage() {
               subheading="Bookings created from Shopify storefront orders will appear here automatically."
               actionLabel="Go to Bookings"
               actionHref="/app/bookings"
+              tone="accent"
             />
           ) : (
-            <div className="ef-table-wrap">
+            <div className="ef-table-wrap ef-topic--bookings">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -328,14 +350,15 @@ export default function DashboardPage() {
             </div>
           )}
         </s-stack>
-      </s-section>
+      </section>
 
-      <s-section>
+      <section className="ef-card ef-card--events">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Recent Events"
             subtitle="Latest created events (all statuses, including manual events)"
             icon="calendar"
+            topic="events"
             actionHref="/app/events"
             actionLabel="View all"
           />
@@ -345,9 +368,10 @@ export default function DashboardPage() {
               subheading="Create an event manually or convert a confirmed booking to track it here."
               actionLabel="Create Event"
               actionHref="/app/events/new"
+              tone="accent"
             />
           ) : (
-            <div className="ef-table-wrap">
+            <div className="ef-table-wrap ef-topic--events">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -391,14 +415,15 @@ export default function DashboardPage() {
             </div>
           )}
         </s-stack>
-      </s-section>
+      </section>
 
-      <s-section>
+      <section className="ef-card ef-card--tasks">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Pending Tasks"
             subtitle="Overdue tasks shown first"
             icon="clipboard-checklist"
+            topic="tasks"
             actionHref="/app/tasks?status=OPEN"
             actionLabel="View all"
           />
@@ -408,9 +433,10 @@ export default function DashboardPage() {
               subheading="Create tasks for your events to stay ahead of deadlines."
               actionLabel="View Tasks"
               actionHref="/app/tasks"
+              tone="warning"
             />
           ) : (
-            <div className="ef-table-wrap">
+            <div className="ef-table-wrap ef-topic--tasks">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -451,14 +477,15 @@ export default function DashboardPage() {
             </div>
           )}
         </s-stack>
-      </s-section>
+      </section>
 
-      <s-section>
+      <section className="ef-card ef-card--expenses">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Recent Expenses"
             subtitle="Newest recorded event expenses"
             icon="receipt-rupee"
+            topic="expenses"
             actionHref="/app/expenses"
             actionLabel="View all"
           />
@@ -468,9 +495,10 @@ export default function DashboardPage() {
               subheading="Record event expenses to compare estimated budget against actual spending."
               actionLabel="Go to Expenses"
               actionHref="/app/expenses"
+              tone="warning"
             />
           ) : (
-            <div className="ef-table-wrap">
+            <div className="ef-table-wrap ef-topic--expenses">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -508,7 +536,8 @@ export default function DashboardPage() {
             </div>
           )}
         </s-stack>
-      </s-section>
+      </section>
+      </s-stack>
     </s-page>
   );
 }
