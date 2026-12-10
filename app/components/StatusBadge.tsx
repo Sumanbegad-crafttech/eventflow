@@ -145,6 +145,7 @@ export function TaskStatusBadge({ status }: { status: string }) {
     <s-badge
       tone={TASK_STATUS_TONES[status] ?? "neutral"}
       icon={TASK_STATUS_ICONS[status] ?? "clipboard-checklist"}
+      color={status === "COMPLETED" ? "strong" : "base"}
     >
       {TASK_STATUS_LABELS[status] ?? status}
     </s-badge>

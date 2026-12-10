@@ -3,6 +3,16 @@ import { getAvatarTone, getDateBadgeParts, getInitials } from "../lib/display-he
 
 type PolarisIconName = JSX.IntrinsicElements["s-icon"]["type"];
 
+export type TopicTone =
+  | "bookings"
+  | "events"
+  | "vendors"
+  | "tasks"
+  | "expenses"
+  | "profit"
+  | "customer"
+  | "neutral";
+
 export function InitialsAvatar({ name }: { name: string | null | undefined }) {
   const initials = getInitials(name);
   const tone = getAvatarTone(name);
@@ -81,6 +91,7 @@ export function SectionHeader({
   title,
   subtitle,
   icon,
+  topic,
   actionHref,
   actionLabel,
   rightSlot,
@@ -88,6 +99,7 @@ export function SectionHeader({
   title: string;
   subtitle?: string;
   icon?: PolarisIconName;
+  topic?: TopicTone;
   actionHref?: string;
   actionLabel?: string;
   rightSlot?: ReactNode;
@@ -95,7 +107,14 @@ export function SectionHeader({
   return (
     <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
       <s-stack direction="inline" alignItems="center" gap="small-200">
-        {icon ? <s-icon type={icon} tone="neutral" /> : null}
+        {icon ? (
+          <span
+            className={`ef-section-icon ${topic ? `ef-tone-${topic}` : "ef-tone-accent"}`}
+            aria-hidden="true"
+          >
+            <s-icon type={icon} />
+          </span>
+        ) : null}
         <s-stack direction="block" gap="small-100">
           <s-heading>{title}</s-heading>
           {subtitle ? <s-text color="subdued">{subtitle}</s-text> : null}

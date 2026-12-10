@@ -179,6 +179,7 @@ interface ListFiltersBarProps {
   chips?: ActiveFilterChip[];
   onClearChip?: (clearKeys: string[]) => void;
   showApplyInPanel?: boolean;
+  topic?: "bookings" | "events" | "vendors" | "tasks" | "expenses" | "profit" | "customer" | "neutral";
   children?: ReactNode;
 }
 
@@ -204,6 +205,7 @@ export function ListFiltersBar({
   chips = [],
   onClearChip,
   showApplyInPanel = false,
+  topic,
   children,
 }: ListFiltersBarProps) {
   const panelId = useId();
@@ -365,7 +367,7 @@ export function ListFiltersBar({
 
   return (
     <ListFiltersContext.Provider value={contextValue}>
-      <div className="ef-filter-card">
+      <div className={topic ? `ef-filter-card ef-card--${topic}` : "ef-filter-card"}>
         <Form
           ref={formRef}
           method="get"

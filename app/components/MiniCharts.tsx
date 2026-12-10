@@ -34,7 +34,7 @@ export function MonthlyBarChart({
   const total = data.reduce((acc, d) => acc + d.count, 0);
 
   return (
-    <div className="ef-chart-card">
+    <div className="ef-chart-card ef-card--bookings">
       <s-stack direction="block" gap="small-200">
         <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
           <s-heading>{title}</s-heading>
@@ -46,6 +46,7 @@ export function MonthlyBarChart({
           <EmptyStateCard
             heading="No monthly data yet"
             subheading="Bookings from the past 6 months will appear here."
+            tone="info"
           />
         ) : (
           <svg
@@ -109,16 +110,18 @@ export function CategoryBreakdownChart({
   subtitle,
   data,
   currencyCode,
+  topic = "expenses",
 }: {
   title: string;
   subtitle?: string;
   data: CategoryDatum[];
   currencyCode: string | null | undefined;
+  topic?: "bookings" | "events" | "vendors" | "tasks" | "expenses" | "profit" | "customer" | "neutral";
 }) {
   const total = data.reduce((sum, item) => sum + item.amount, 0);
 
   return (
-    <div className="ef-chart-card">
+    <div className={`ef-chart-card ef-card--${topic}`}>
       <s-stack direction="block" gap="small-200">
         <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
           <s-heading>{title}</s-heading>
@@ -130,6 +133,7 @@ export function CategoryBreakdownChart({
           <EmptyStateCard
             heading="No expenses recorded"
             subheading="Recorded event expenses will break down by category here."
+            tone="warning"
           />
         ) : (
           <div className="ef-chart-bars">
@@ -183,7 +187,7 @@ export function StatusBreakdownChart({
   const total = data.reduce((sum, item) => sum + item.count, 0);
 
   return (
-    <div className="ef-chart-card">
+    <div className="ef-chart-card ef-card--events">
       <s-stack direction="block" gap="small-200">
         <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
           <s-heading>{title}</s-heading>
@@ -195,6 +199,7 @@ export function StatusBreakdownChart({
           <EmptyStateCard
             heading="No events yet"
             subheading="Create or convert a booking to track event statuses here."
+            tone="accent"
           />
         ) : (
           <s-stack direction="block" gap="base">
