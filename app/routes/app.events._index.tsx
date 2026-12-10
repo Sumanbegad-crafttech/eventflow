@@ -18,6 +18,7 @@ import { EventStatusBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
+import { DateBlockBadge, InitialsAvatar } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 
@@ -99,6 +100,7 @@ export default function EventsListPage() {
   const [typeFilter, setTypeFilter] = useState(filters.eventType);
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   useEffect(() => {
     setStatusFilter(filters.status);
@@ -191,7 +193,32 @@ export default function EventsListPage() {
             />
           </ListFiltersBar>
 
-          <s-text color="subdued">Showing {events.length} of {totalCount} events</s-text>
+          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+            <s-stack direction="inline" alignItems="center" gap="small-200">
+              <s-text color="subdued">
+                Showing {events.length} of {totalCount} events
+              </s-text>
+              <s-badge tone="neutral" icon="calendar">
+                {totalCount} total
+              </s-badge>
+            </s-stack>
+            <s-stack direction="inline" gap="small-100">
+              <s-button
+                variant={viewMode === "table" ? "primary" : "secondary"}
+                icon="list-bulleted"
+                onClick={() => setViewMode("table")}
+              >
+                Table
+              </s-button>
+              <s-button
+                variant={viewMode === "cards" ? "primary" : "secondary"}
+                icon="grid"
+                onClick={() => setViewMode("cards")}
+              >
+                Cards
+              </s-button>
+            </s-stack>
+          </s-stack>
 
           {events.length === 0 ? (
             <EmptyStateCard
@@ -200,48 +227,158 @@ export default function EventsListPage() {
               actionLabel="Create Event"
               actionHref="/app/events/new"
             />
-          ) : (
-            <PaginatedTable
-              hasNextPage={hasNextPage}
-              hasPreviousPage={hasPreviousPage}
-              onNextPage={() => goToPage(filters.page + 1)}
-              onPreviousPage={() => goToPage(filters.page - 1)}
-            >
-              <s-table-header-row>
-                <s-table-header>#</s-table-header>
-                <s-table-header>Event Name</s-table-header>
-                <s-table-header>Customer</s-table-header>
-                <s-table-header>Type</s-table-header>
-                <s-table-header>Date</s-table-header>
-                <s-table-header>Selling Amount</s-table-header>
-                <s-table-header>Actual Expenses</s-table-header>
-                <s-table-header>Status</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
+          ) : viewMode === "cards" ? (
+            <s-stack direction="block" gap="base">
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(300px, 1fr))" gap="base">
                 {events.map((ev, idx) => (
-                  <s-table-row key={ev.id}>
-                    <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
-                    <s-table-cell>
-                      <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                    </s-table-cell>
-                    <s-table-cell>{ev.customerName}</s-table-cell>
-                    <s-table-cell>{ev.eventType}</s-table-cell>
-                    <s-table-cell>
-                      <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <MoneyDisplay amount={ev.sellingAmount} currencyCode={ev.currencyCode} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <MoneyDisplay amount={ev.actualExpenses} currencyCode={ev.currencyCode} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <EventStatusBadge status={ev.status} />
-                    </s-table-cell>
-                  </s-table-row>
+                  <div key={ev.id} className="ef-list-card">
+                    <s-stack direction="block" gap="small-200">
+                      <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="small-200">
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <DateBlockBadge value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                          <s-stack direction="block" gap="small-100">
+                            <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                            <s-text color="subdued">
+                              #{(filters.page - 1) * pageSize + idx + 1} ·{" "}
+                              <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                            </s-text>
+                          </s-stack>
+                        </s-stack>
+                        <EventStatusBadge status={ev.status} />
+                      </s-stack>
+
+                      <s-stack direction="inline" alignItems="center" gap="small-200">
+                        <InitialsAvatar name={ev.customerName} />
+                        <s-text>{ev.customerName}</s-text>
+                        <s-badge tone="info" icon="calendar">
+                          {ev.eventType}
+                        </s-badge>
+                      </s-stack>
+
+                      <s-stack direction="inline" alignItems="center" gap="base">
+                        <s-stack direction="inline" alignItems="center" gap="small-100">
+                          <s-icon type="location" size="small" />
+                          <s-text color="subdued">{ev.eventLocation || "Location TBD"}</s-text>
+                        </s-stack>
+                        <s-stack direction="inline" alignItems="center" gap="small-100">
+                          <s-icon type="person" size="small" />
+                          <s-text color="subdued">{ev.guestCount} guests</s-text>
+                        </s-stack>
+                      </s-stack>
+
+                      <s-divider />
+
+                      <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                        <s-stack direction="block" gap="small-100">
+                          <s-text color="subdued">Selling Amount</s-text>
+                          <MoneyDisplay
+                            amount={ev.sellingAmount}
+                            currencyCode={ev.currencyCode}
+                            emphasis="strong"
+                          />
+                        </s-stack>
+                        <s-stack direction="block" gap="small-100">
+                          <s-text color="subdued">Actual Expenses</s-text>
+                          <MoneyDisplay
+                            amount={ev.actualExpenses}
+                            currencyCode={ev.currencyCode}
+                          />
+                        </s-stack>
+                      </s-stack>
+                    </s-stack>
+                  </div>
                 ))}
-              </s-table-body>
-            </PaginatedTable>
+              </s-grid>
+              {hasPreviousPage || hasNextPage ? (
+                <s-stack direction="inline" justifyContent="end" gap="small-200">
+                  <s-button
+                    variant="secondary"
+                    disabled={!hasPreviousPage}
+                    onClick={() => goToPage(filters.page - 1)}
+                  >
+                    Previous
+                  </s-button>
+                  <s-button
+                    variant="secondary"
+                    disabled={!hasNextPage}
+                    onClick={() => goToPage(filters.page + 1)}
+                  >
+                    Next
+                  </s-button>
+                </s-stack>
+              ) : null}
+            </s-stack>
+          ) : (
+            <div className="ef-table-wrap">
+              <PaginatedTable
+                hasNextPage={hasNextPage}
+                hasPreviousPage={hasPreviousPage}
+                onNextPage={() => goToPage(filters.page + 1)}
+                onPreviousPage={() => goToPage(filters.page - 1)}
+              >
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Event</s-table-header>
+                  <s-table-header>Customer</s-table-header>
+                  <s-table-header>Date</s-table-header>
+                  <s-table-header format="numeric">Selling Amount</s-table-header>
+                  <s-table-header format="numeric">Actual Expenses</s-table-header>
+                  <s-table-header>Status</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {events.map((ev, idx) => (
+                    <s-table-row key={ev.id}>
+                      <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <DateBlockBadge value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                          <s-stack direction="block" gap="small-100">
+                            <s-stack direction="inline" alignItems="center" gap="small-100">
+                              <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                              <s-badge tone="info" icon="calendar">
+                                {ev.eventType}
+                              </s-badge>
+                            </s-stack>
+                            <s-stack direction="inline" alignItems="center" gap="small-200">
+                              <s-stack direction="inline" alignItems="center" gap="small-100">
+                                <s-icon type="location" size="small" />
+                                <s-text color="subdued">{ev.eventLocation || "TBD"}</s-text>
+                              </s-stack>
+                              <s-stack direction="inline" alignItems="center" gap="small-100">
+                                <s-icon type="person" size="small" />
+                                <s-text color="subdued">{ev.guestCount}</s-text>
+                              </s-stack>
+                            </s-stack>
+                          </s-stack>
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <InitialsAvatar name={ev.customerName} />
+                          <s-text>{ev.customerName}</s-text>
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay
+                          amount={ev.sellingAmount}
+                          currencyCode={ev.currencyCode}
+                          emphasis="strong"
+                        />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay amount={ev.actualExpenses} currencyCode={ev.currencyCode} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <EventStatusBadge status={ev.status} />
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </PaginatedTable>
+            </div>
           )}
         </s-stack>
       </s-section>
