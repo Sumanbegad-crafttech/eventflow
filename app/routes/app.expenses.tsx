@@ -16,6 +16,11 @@ import {
   FilterSelectField,
   ListFiltersBar,
 } from "../components/ListFiltersBar";
+import {
+  countActiveExtraFilters,
+  formatResultRange,
+  type ActiveFilterChip,
+} from "../lib/filter-controls";
 import { SummaryCard } from "../components/SummaryCard";
 import { ExpenseCategoryBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
@@ -285,6 +290,42 @@ export default function ExpensesPage() {
       filters.from ||
       filters.to,
   );
+  const extraFilterCount = countActiveExtraFilters([
+    filters.eventId,
+    filters.category,
+    filters.from,
+    filters.to,
+  ]);
+  const eventNameById = new Map(events.map((ev) => [ev.id, ev.name]));
+  const chips: ActiveFilterChip[] = [
+    ...(filters.q ? [{ key: "q", label: "Search", valueLabel: filters.q, clearKeys: ["q"] }] : []),
+    ...(filters.eventId
+      ? [
+          {
+            key: "eventId",
+            label: "Event",
+            valueLabel: eventNameById.get(filters.eventId) ?? filters.eventId,
+            clearKeys: ["eventId"],
+          },
+        ]
+      : []),
+    ...(filters.category
+      ? [
+          {
+            key: "category",
+            label: "Category",
+            valueLabel: EXPENSE_CATEGORY_LABELS[filters.category] ?? filters.category,
+            clearKeys: ["category"],
+          },
+        ]
+      : []),
+    ...(filters.from
+      ? [{ key: "from", label: "From", valueLabel: filters.from, clearKeys: ["from"] }]
+      : []),
+    ...(filters.to
+      ? [{ key: "to", label: "To", valueLabel: filters.to, clearKeys: ["to"] }]
+      : []),
+  ];
 
   const openCreateForm = () => {
     setEditingId(null);
@@ -486,66 +527,81 @@ export default function ExpensesPage() {
       <s-section>
         <div className="ef-card">
           <s-stack direction="block" gap="base">
-            <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
-              <SectionHeader
-                title="Recorded Expenses"
-                subtitle="Newest expenses shown first"
-                icon="receipt-rupee"
-              />
-              <s-badge tone="neutral" icon="receipt-rupee">
-                {expenses.length} entry(ies)
-              </s-badge>
-            </s-stack>
+            <SectionHeader
+              title="Recorded Expenses"
+              subtitle="Newest expenses shown first"
+              icon="receipt-rupee"
+            />
             <ListFiltersBar
-            action="/app/expenses"
-            searchPlaceholder="Search title, description, or event..."
-            searchValue={filters.q}
-            clearHref="/app/expenses"
-            hasActiveFilters={hasActiveFilters}
-          >
-            <FilterSelectField
-              name="eventId"
-              label="Event"
-              value={eventFilter}
-              committedValue={filters.eventId}
-              onValueChange={setEventFilter}
+              action="/app/expenses"
+              searchPlaceholder="Search title, description, or event..."
+              searchValue={filters.q}
+              clearHref="/app/expenses"
+              hasActiveFilters={hasActiveFilters}
+              extraFilterCount={extraFilterCount}
+              chips={chips}
+              onClearChip={(keys) => {
+                if (keys.includes("eventId")) setEventFilter("");
+                if (keys.includes("category")) setCategoryFilter("");
+                if (keys.includes("from")) setFromFilter("");
+                if (keys.includes("to")) setToFilter("");
+              }}
             >
-              <s-option value="">All events</s-option>
-              {events.map((ev) => (
-                <s-option key={ev.id} value={ev.id}>
-                  {ev.name}
-                </s-option>
-              ))}
-            </FilterSelectField>
-            <FilterSelectField
-              name="category"
-              label="Category"
-              value={categoryFilter}
-              committedValue={filters.category}
-              onValueChange={setCategoryFilter}
-            >
-              <s-option value="">All categories</s-option>
-              {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
-                <s-option key={val} value={val}>
-                  {label}
-                </s-option>
-              ))}
-            </FilterSelectField>
-            <FilterDateField
-              name="from"
-              label="From"
-              value={fromFilter}
-              committedValue={filters.from}
-              onValueChange={setFromFilter}
-            />
-            <FilterDateField
-              name="to"
-              label="To"
-              value={toFilter}
-              committedValue={filters.to}
-              onValueChange={setToFilter}
-            />
-          </ListFiltersBar>
+              <FilterSelectField
+                name="eventId"
+                label="Event"
+                value={eventFilter}
+                committedValue={filters.eventId}
+                onValueChange={setEventFilter}
+              >
+                <s-option value="">All events</s-option>
+                {events.map((ev) => (
+                  <s-option key={ev.id} value={ev.id}>
+                    {ev.name}
+                  </s-option>
+                ))}
+              </FilterSelectField>
+              <FilterSelectField
+                name="category"
+                label="Category"
+                value={categoryFilter}
+                committedValue={filters.category}
+                onValueChange={setCategoryFilter}
+              >
+                <s-option value="">All categories</s-option>
+                {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
+                  <s-option key={val} value={val}>
+                    {label}
+                  </s-option>
+                ))}
+              </FilterSelectField>
+              <FilterDateField
+                name="from"
+                label="From"
+                value={fromFilter}
+                committedValue={filters.from}
+                onValueChange={setFromFilter}
+              />
+              <FilterDateField
+                name="to"
+                label="To"
+                value={toFilter}
+                committedValue={filters.to}
+                onValueChange={setToFilter}
+              />
+            </ListFiltersBar>
+
+            <div className="ef-result-bar">
+              <s-text color="subdued">
+                {formatResultRange({
+                  totalCount: expenses.length,
+                  page: 1,
+                  pageSize: expenses.length || 1,
+                  itemCount: expenses.length,
+                  nounPlural: "expenses",
+                })}
+              </s-text>
+            </div>
 
           {expenses.length === 0 ? (
             <EmptyStateCard
