@@ -7,6 +7,7 @@ import type { BookingStatus, Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { buildBookingsOrderBy } from "../models/list-queries.server";
+import { transitionBookingStatus } from "../models/booking.server";
 import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
 import {
@@ -21,6 +22,8 @@ import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
+import { ConfirmModal } from "../components/ConfirmModal";
+import { DateBlockBadge, InitialsAvatar } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 const VALID_STATUSES = new Set(["PENDING", "CONFIRMED", "CANCELLED"]);
@@ -136,6 +139,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   }
 
+  if (intent === "confirmBooking") {
+    const bookingId = String(formData.get("bookingId") ?? "").trim();
+    const result = await transitionBookingStatus(shop.id, bookingId, "CONFIRMED");
+    if (!result.ok) {
+      return Response.json(
+        { ok: false, intent, formError: result.message } satisfies ActionResponse,
+        { status: result.code === "NOT_FOUND" ? 404 : 400 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Booking confirmed.",
+    } satisfies ActionResponse);
+  }
+
   return Response.json(
     { ok: false, formError: "Unsupported action." } satisfies ActionResponse,
     { status: 400 },
@@ -153,6 +172,7 @@ export default function BookingsListPage() {
   const [typeFilter, setTypeFilter] = useState(filters.eventType);
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
+  const [confirmTarget, setConfirmTarget] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     setStatusFilter(filters.status);
@@ -261,7 +281,14 @@ export default function BookingsListPage() {
             />
           </ListFiltersBar>
 
-          <s-text color="subdued">Showing {bookings.length} of {totalCount} bookings</s-text>
+          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+            <s-text color="subdued">
+              Showing {bookings.length} of {totalCount} bookings
+            </s-text>
+            <s-badge tone="neutral" icon="order">
+              {totalCount} total
+            </s-badge>
+          </s-stack>
 
           {bookings.length === 0 ? (
             <EmptyStateCard
@@ -275,55 +302,113 @@ export default function BookingsListPage() {
               actionHref={hasActiveFilters ? "/app/bookings" : undefined}
             />
           ) : (
-            <PaginatedTable
-              hasNextPage={hasNextPage}
-              hasPreviousPage={hasPreviousPage}
-              onNextPage={() => goToPage(filters.page + 1)}
-              onPreviousPage={() => goToPage(filters.page - 1)}
-            >
-              <s-table-header-row>
-                <s-table-header>#</s-table-header>
-                <s-table-header>Customer</s-table-header>
-                <s-table-header>Shopify Order</s-table-header>
-                <s-table-header>Event Type</s-table-header>
-                <s-table-header>Event Date</s-table-header>
-                <s-table-header>Package</s-table-header>
-                <s-table-header>Amount</s-table-header>
-                <s-table-header>Booking Status</s-table-header>
-                <s-table-header>Payment Status</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {bookings.map((b, idx) => (
-                  <s-table-row key={b.id}>
-                    <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
-                    <s-table-cell>
-                      <s-stack direction="block" gap="small-100">
-                        <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>
-                        <s-text color="subdued">{b.customerEmail}</s-text>
-                      </s-stack>
-                    </s-table-cell>
-                    <s-table-cell>{b.orderName}</s-table-cell>
-                    <s-table-cell>{b.eventType}</s-table-cell>
-                    <s-table-cell>
-                      <DateDisplay value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
-                    </s-table-cell>
-                    <s-table-cell>{b.packageTitle}</s-table-cell>
-                    <s-table-cell>
-                      <MoneyDisplay amount={b.bookingAmount} currencyCode={b.currencyCode} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <BookingStatusBadge status={b.status} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <ShopifyPaymentBadge status={b.financialStatus} />
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </PaginatedTable>
+            <div className="ef-table-wrap">
+              <PaginatedTable
+                hasNextPage={hasNextPage}
+                hasPreviousPage={hasPreviousPage}
+                onNextPage={() => goToPage(filters.page + 1)}
+                onPreviousPage={() => goToPage(filters.page - 1)}
+              >
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Customer</s-table-header>
+                  <s-table-header>Shopify Order</s-table-header>
+                  <s-table-header>Event Type</s-table-header>
+                  <s-table-header>Event Date</s-table-header>
+                  <s-table-header>Package</s-table-header>
+                  <s-table-header format="numeric">Amount</s-table-header>
+                  <s-table-header>Booking Status</s-table-header>
+                  <s-table-header>Payment Status</s-table-header>
+                  <s-table-header>Action</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {bookings.map((b, idx) => (
+                    <s-table-row key={b.id}>
+                      <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <InitialsAvatar name={b.customerName} />
+                          <s-stack direction="block" gap="small-100">
+                            <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>
+                            <s-text color="subdued">{b.customerEmail || "No email"}</s-text>
+                          </s-stack>
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-badge tone="neutral" icon="order">
+                          {b.orderName}
+                        </s-badge>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-badge tone="info" icon="calendar">
+                          {b.eventType}
+                        </s-badge>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <DateBlockBadge value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
+                          <DateDisplay value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>{b.packageTitle}</s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay
+                          amount={b.bookingAmount}
+                          currencyCode={b.currencyCode}
+                          emphasis="strong"
+                        />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <BookingStatusBadge status={b.status} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <ShopifyPaymentBadge status={b.financialStatus} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        {b.status === "PENDING" ? (
+                          <s-button
+                            variant="secondary"
+                            icon="check-circle"
+                            commandFor="quick-confirm-booking-modal"
+                            command="--show"
+                            onClick={() =>
+                              setConfirmTarget({ id: b.id, name: b.customerName })
+                            }
+                          >
+                            Confirm
+                          </s-button>
+                        ) : (
+                          <s-link href={`/app/bookings/${b.id}`}>Details</s-link>
+                        )}
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </PaginatedTable>
+            </div>
           )}
         </s-stack>
       </s-section>
+
+      <ConfirmModal
+        id="quick-confirm-booking-modal"
+        heading="Confirm Booking"
+        body={
+          confirmTarget
+            ? `Confirm booking for ${confirmTarget.name}? Once confirmed, you can convert it into an event.`
+            : "Confirm this booking?"
+        }
+        confirmLabel="Confirm Booking"
+        tone="primary"
+        loading={isSubmitting}
+        onConfirm={() => {
+          if (!confirmTarget) return;
+          const fd = new FormData();
+          fd.set("intent", "confirmBooking");
+          fd.set("bookingId", confirmTarget.id);
+          fetcher.submit(fd, { method: "post" });
+        }}
+      />
     </s-page>
   );
 }

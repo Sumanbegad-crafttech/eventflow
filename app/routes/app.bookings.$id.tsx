@@ -11,6 +11,11 @@ import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
+import {
+  DateBlockBadge,
+  InitialsAvatar,
+  SectionHeader,
+} from "../components/DesignPrimitives";
 
 interface ActionResponse {
   ok: boolean;
@@ -195,135 +200,297 @@ export default function BookingDetailPage() {
         </s-banner>
       ) : null}
 
-      <s-section heading="Booking Actions">
-        <s-stack direction="block" gap="base">
-          <s-stack direction="inline" gap="base">
-            {booking.status === "PENDING" ? (
-              <s-button
-                variant="primary"
-                commandFor="confirm-booking-modal"
-                command="--show"
-              >
-                Confirm Booking
-              </s-button>
-            ) : null}
-            {booking.status === "PENDING" || booking.status === "CONFIRMED" ? (
-              <s-button
-                variant="tertiary"
-                tone="critical"
-                commandFor="cancel-booking-modal"
-                command="--show"
-              >
-                Cancel Booking
-              </s-button>
-            ) : null}
-            {booking.status === "CONFIRMED" && !booking.event ? (
-              <s-button
-                variant="secondary"
-                onClick={() =>
-                  submitIntent("convert", fallbackEventDate ? { fallbackEventDate } : undefined)
-                }
-                {...(isSubmitting ? { loading: true } : {})}
-              >
-                Convert to Event
-              </s-button>
-            ) : null}
-            {booking.event ? (
-              <s-link href={`/app/events/${booking.event.id}`}>
-                Converted to Event: {booking.event.name}
-              </s-link>
-            ) : null}
-          </s-stack>
+      {/* Top Summary & Status Progress Stepper */}
+      <s-section>
+        <div className="ef-hero">
+          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+            <s-stack direction="inline" alignItems="center" gap="base">
+              <InitialsAvatar name={booking.customerName} />
+              <s-stack direction="block" gap="small-100">
+                <s-stack direction="inline" alignItems="center" gap="small-200">
+                  <s-badge tone="info" icon="calendar">
+                    {booking.eventType}
+                  </s-badge>
+                  {booking.shopifyOrder ? (
+                    <s-badge tone="neutral" icon="order">
+                      Order {booking.shopifyOrder.orderName}
+                    </s-badge>
+                  ) : null}
+                </s-stack>
+                <p className="ef-hero-subtitle" style={{ margin: 0 }}>
+                  Booking ID: <code>{booking.id}</code> · Created{" "}
+                  <DateDisplay value={booking.createdAt} ianaTimezone={shop.ianaTimezone} />
+                </p>
+              </s-stack>
+            </s-stack>
 
-          {booking.status === "CONFIRMED" && !booking.event && !booking.eventDate ? (
-            <s-date-field
-              label="Event Date (required to convert)"
-              value={fallbackEventDate}
-              onChange={(e) => setFallbackEventDate(e.currentTarget.value ?? "")}
-            />
+            <div className="ef-stepper" aria-label="Booking progress">
+              <div
+                className={`ef-step-item ${
+                  booking.status === "CANCELLED" ? "ef-step-item--cancelled" : "ef-step-item--done"
+                }`}
+              >
+                <span className="ef-step-dot">1</span>
+                <span>Booked</span>
+              </div>
+              <span aria-hidden="true">→</span>
+              {booking.status === "CANCELLED" ? (
+                <div className="ef-step-item ef-step-item--cancelled">
+                  <span className="ef-step-dot">×</span>
+                  <span>Cancelled</span>
+                </div>
+              ) : (
+                <>
+                  <div
+                    className={`ef-step-item ${
+                      booking.status === "CONFIRMED" || booking.event
+                        ? "ef-step-item--done"
+                        : "ef-step-item--active"
+                    }`}
+                  >
+                    <span className="ef-step-dot">2</span>
+                    <span>Confirmed</span>
+                  </div>
+                  <span aria-hidden="true">→</span>
+                  <div
+                    className={`ef-step-item ${
+                      booking.event
+                        ? "ef-step-item--done"
+                        : booking.status === "CONFIRMED"
+                          ? "ef-step-item--active"
+                          : ""
+                    }`}
+                  >
+                    <span className="ef-step-dot">3</span>
+                    <span>Converted to Event</span>
+                  </div>
+                </>
+              )}
+            </div>
+          </s-stack>
+        </div>
+      </s-section>
+
+      <div className="ef-two-col">
+        {/* Left Column: Event Details, Customer Contact, Shopify Order Mirror */}
+        <s-stack direction="block" gap="base">
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title="Event Details"
+                subtitle="Package, date, venue, and customer notes"
+                icon="calendar"
+              />
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(190px, 1fr))" gap="base">
+                <s-stack direction="inline" alignItems="center" gap="small-200">
+                  <DateBlockBadge value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Event Date</s-text>
+                    <DateDisplay value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
+                  </s-stack>
+                </s-stack>
+                <s-stack direction="block" gap="small-100">
+                  <s-text color="subdued">Event Type</s-text>
+                  <s-badge tone="info" icon="calendar">
+                    {booking.eventType}
+                  </s-badge>
+                </s-stack>
+                <s-stack direction="block" gap="small-100">
+                  <s-text color="subdued">Location</s-text>
+                  <s-stack direction="inline" alignItems="center" gap="small-100">
+                    <s-icon type="location" size="small" />
+                    <s-text>{booking.eventLocation || "Not provided"}</s-text>
+                  </s-stack>
+                </s-stack>
+                <s-stack direction="block" gap="small-100">
+                  <s-text color="subdued">Guests</s-text>
+                  <s-stack direction="inline" alignItems="center" gap="small-100">
+                    <s-icon type="person" size="small" />
+                    <s-text>{booking.guestCount} guests</s-text>
+                  </s-stack>
+                </s-stack>
+                <s-stack direction="block" gap="small-100">
+                  <s-text color="subdued">Selected Package</s-text>
+                  <s-text>{booking.packageTitle}</s-text>
+                </s-stack>
+              </s-grid>
+
+              <s-stack direction="block" gap="small-100">
+                <s-text color="subdued">Additional Requirements</s-text>
+                <div className="ef-quote-box">
+                  {booking.additionalRequirements ? (
+                    <span>&ldquo;{booking.additionalRequirements}&rdquo;</span>
+                  ) : (
+                    <span className="ef-muted">No additional requirements specified.</span>
+                  )}
+                </div>
+              </s-stack>
+            </s-stack>
+          </div>
+
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title="Customer Details"
+                subtitle="Direct contact information"
+                icon="person"
+              />
+              <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+                <s-stack direction="inline" alignItems="center" gap="base">
+                  <InitialsAvatar name={booking.customerName} />
+                  <s-stack direction="block" gap="small-100">
+                    <s-heading>{booking.customerName}</s-heading>
+                    <s-text color="subdued">
+                      {booking.customerEmail || "Email not provided"}
+                    </s-text>
+                    <s-text color="subdued">
+                      {booking.customerPhone || "Phone not provided"}
+                    </s-text>
+                  </s-stack>
+                </s-stack>
+                <s-stack direction="inline" gap="small-200">
+                  {booking.customerEmail ? (
+                    <s-button
+                      variant="secondary"
+                      icon="email"
+                      href={`mailto:${booking.customerEmail}`}
+                    >
+                      Email
+                    </s-button>
+                  ) : null}
+                  {booking.customerPhone ? (
+                    <s-button
+                      variant="secondary"
+                      icon="phone"
+                      href={`tel:${booking.customerPhone}`}
+                    >
+                      Call
+                    </s-button>
+                  ) : null}
+                </s-stack>
+              </s-stack>
+            </s-stack>
+          </div>
+
+          {booking.shopifyOrder ? (
+            <div className="ef-card">
+              <s-stack direction="block" gap="base">
+                <SectionHeader
+                  title="Shopify Order Mirror"
+                  subtitle="Synced order reference from your Shopify store"
+                  icon="order"
+                />
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(170px, 1fr))" gap="base">
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Order Number</s-text>
+                    <s-text>{booking.shopifyOrder.orderName}</s-text>
+                  </s-stack>
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Shopify Order ID</s-text>
+                    <s-text color="subdued">{booking.shopifyOrder.shopifyOrderId}</s-text>
+                  </s-stack>
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Fulfillment Status</s-text>
+                    <s-badge tone="neutral" icon="order">
+                      {booking.shopifyOrder.fulfillmentStatus}
+                    </s-badge>
+                  </s-stack>
+                </s-grid>
+              </s-stack>
+            </div>
           ) : null}
         </s-stack>
-      </s-section>
 
-      <s-section heading="Booking Summary">
-        <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
-          <s-box padding="base" borderWidth="base" borderRadius="base">
-            <s-stack direction="block" gap="small-100">
-              <s-text color="subdued">Booking ID</s-text>
-              <s-text>{booking.id}</s-text>
-            </s-stack>
-          </s-box>
-          <s-box padding="base" borderWidth="base" borderRadius="base">
-            <s-stack direction="block" gap="small-100">
-              <s-text color="subdued">Booking Status</s-text>
-              <BookingStatusBadge status={booking.status} />
-            </s-stack>
-          </s-box>
-          <s-box padding="base" borderWidth="base" borderRadius="base">
-            <s-stack direction="block" gap="small-100">
-              <s-text color="subdued">Shopify Payment Status</s-text>
-              <ShopifyPaymentBadge status={booking.shopifyOrder?.financialStatus} />
-            </s-stack>
-          </s-box>
-          <s-box padding="base" borderWidth="base" borderRadius="base">
-            <s-stack direction="block" gap="small-100">
-              <s-text color="subdued">Booking Amount</s-text>
-              <MoneyDisplay amount={booking.bookingAmount} currencyCode={booking.currencyCode} />
-            </s-stack>
-          </s-box>
-        </s-grid>
-      </s-section>
+        {/* Right Sticky Column: Amount, Statuses & Primary Actions */}
+        <div className="ef-sticky-card">
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader title="Booking Summary" icon="money" />
+              <s-stack direction="block" gap="small-100">
+                <s-text color="subdued">Booking Amount</s-text>
+                <div style={{ fontSize: "1.4rem" }}>
+                  <MoneyDisplay
+                    amount={booking.bookingAmount}
+                    currencyCode={booking.currencyCode}
+                    emphasis="strong"
+                  />
+                </div>
+              </s-stack>
 
-      <s-section heading="Customer & Event Details">
-        <s-stack direction="block" gap="small-200">
-          <s-paragraph>
-            <s-text>Customer Name: </s-text>
-            {booking.customerName}
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Email: </s-text>
-            {booking.customerEmail || "Not provided"}
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Phone: </s-text>
-            {booking.customerPhone || "Not provided"}
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Event Type: </s-text>
-            {booking.eventType}
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Event Date: </s-text>
-            <DateDisplay value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Event Location: </s-text>
-            {booking.eventLocation || "Not provided"}
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Number of Guests: </s-text>
-            {booking.guestCount}
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Selected Package: </s-text>
-            {booking.packageTitle}
-          </s-paragraph>
-          <s-paragraph>
-            <s-text>Additional Requirements: </s-text>
-            {booking.additionalRequirements || "None"}
-          </s-paragraph>
-        </s-stack>
-      </s-section>
+              <s-divider />
 
-      {booking.shopifyOrder ? (
-        <s-section slot="aside" heading="Shopify Order Mirror">
-          <s-stack direction="block" gap="small-100">
-            <s-text>Order: {booking.shopifyOrder.orderName}</s-text>
-            <s-text color="subdued">ID: {booking.shopifyOrder.shopifyOrderId}</s-text>
-            <s-text>Fulfillment: {booking.shopifyOrder.fulfillmentStatus}</s-text>
-          </s-stack>
-        </s-section>
-      ) : null}
+              <s-stack direction="block" gap="small-200">
+                <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                  <s-text color="subdued">Booking Status</s-text>
+                  <BookingStatusBadge status={booking.status} />
+                </s-stack>
+                <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                  <s-text color="subdued">Payment Status</s-text>
+                  <ShopifyPaymentBadge status={booking.shopifyOrder?.financialStatus} />
+                </s-stack>
+              </s-stack>
+
+              {booking.status === "CONFIRMED" && !booking.event && !booking.eventDate ? (
+                <>
+                  <s-divider />
+                  <s-date-field
+                    label="Event Date (required to convert)"
+                    value={fallbackEventDate}
+                    onChange={(e) => setFallbackEventDate(e.currentTarget.value ?? "")}
+                  />
+                </>
+              ) : null}
+
+              <s-divider />
+
+              <s-stack direction="block" gap="small-200">
+                {booking.status === "PENDING" ? (
+                  <s-button
+                    variant="primary"
+                    icon="check-circle"
+                    commandFor="confirm-booking-modal"
+                    command="--show"
+                  >
+                    Confirm Booking
+                  </s-button>
+                ) : null}
+                {booking.status === "CONFIRMED" && !booking.event ? (
+                  <s-button
+                    variant="primary"
+                    icon="calendar"
+                    onClick={() =>
+                      submitIntent("convert", fallbackEventDate ? { fallbackEventDate } : undefined)
+                    }
+                    {...(isSubmitting ? { loading: true } : {})}
+                  >
+                    Convert to Event
+                  </s-button>
+                ) : null}
+                {booking.event ? (
+                  <s-button
+                    variant="primary"
+                    icon="calendar"
+                    href={`/app/events/${booking.event.id}`}
+                  >
+                    Open Event: {booking.event.name}
+                  </s-button>
+                ) : null}
+                {booking.status === "PENDING" || booking.status === "CONFIRMED" ? (
+                  <s-button
+                    variant="tertiary"
+                    tone="critical"
+                    icon="x-circle"
+                    commandFor="cancel-booking-modal"
+                    command="--show"
+                  >
+                    Cancel Booking
+                  </s-button>
+                ) : null}
+              </s-stack>
+            </s-stack>
+          </div>
+        </div>
+      </div>
 
       <ConfirmModal
         id="confirm-booking-modal"
