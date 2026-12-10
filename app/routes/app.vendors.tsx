@@ -12,12 +12,13 @@ import { parseFormWithSchema, vendorFormSchema } from "../lib/validation.server"
 import { VENDOR_CATEGORY_LABELS } from "../lib/format";
 import { FilterSelectField, ListFiltersBar } from "../components/ListFiltersBar";
 import { PaginatedTable } from "../components/PaginatedTable";
-import { VendorCategoryBadge } from "../components/StatusBadge";
+import { AvailabilityBadge, VendorCategoryBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { InitialsAvatar, SectionHeader } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 const VALID_CATEGORIES = new Set(Object.keys(VENDOR_CATEGORY_LABELS));
@@ -323,7 +324,7 @@ export default function VendorsPage() {
 
   return (
     <s-page heading="Vendors" inlineSize="large">
-      <s-button slot="primary-action" variant="primary" onClick={openCreateForm}>
+      <s-button slot="primary-action" variant="primary" icon="plus" onClick={openCreateForm}>
         Add Vendor
       </s-button>
 
@@ -332,110 +333,128 @@ export default function VendorsPage() {
       ) : null}
 
       {showForm ? (
-        <s-section heading={formState.id ? "Edit Vendor" : "Add New Vendor"}>
-          <s-stack direction="block" gap="base">
-            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
-              <s-text-field
-                label="Vendor Name"
-                autocomplete="name"
-                value={formState.vendorName}
-                onInput={(e) => {
-                  const value = e.currentTarget?.value ?? "";
-                  updateField("vendorName", value);
-                }}
-                error={fieldErrors?.vendorName}
-                required
+        <s-section>
+          <div className="ef-card">
+            <s-stack direction="block" gap="base">
+              <SectionHeader
+                title={formState.id ? "Edit Vendor" : "Add New Vendor"}
+                subtitle="Identity, contact details, service category, and standard rate"
+                icon="team"
               />
-              <s-text-field
-                label="Business Name"
+
+              <s-text color="subdued">Identity &amp; Category</s-text>
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                <s-text-field
+                  label="Vendor Name"
+                  autocomplete="name"
+                  value={formState.vendorName}
+                  onInput={(e) => {
+                    const value = e.currentTarget?.value ?? "";
+                    updateField("vendorName", value);
+                  }}
+                  error={fieldErrors?.vendorName}
+                  required
+                />
+                <s-text-field
+                  label="Business Name"
+                  autocomplete="off"
+                  value={formState.businessName}
+                  onInput={(e) => {
+                    const value = e.currentTarget?.value ?? "";
+                    updateField("businessName", value);
+                  }}
+                  error={fieldErrors?.businessName}
+                  required
+                />
+                <s-select
+                  label="Service Category"
+                  value={formState.serviceCategory}
+                  onChange={(e) => {
+                    const value = e.currentTarget?.value ?? "OTHER";
+                    updateField("serviceCategory", value);
+                  }}
+                  error={fieldErrors?.serviceCategory}
+                >
+                  {Object.entries(VENDOR_CATEGORY_LABELS).map(([val, label]) => (
+                    <s-option key={val} value={val}>
+                      {label}
+                    </s-option>
+                  ))}
+                </s-select>
+              </s-grid>
+
+              <s-divider />
+
+              <s-text color="subdued">Contact &amp; Pricing</s-text>
+              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                <s-text-field
+                  label="Contact Number"
+                  autocomplete="off"
+                  value={formState.contactNumber}
+                  onInput={(e) => {
+                    const value = e.currentTarget?.value ?? "";
+                    updateField("contactNumber", value);
+                  }}
+                  error={fieldErrors?.contactNumber}
+                  required
+                />
+                <s-email-field
+                  label="Email"
+                  autocomplete="email"
+                  value={formState.email}
+                  onInput={(e) => {
+                    const value = e.currentTarget?.value ?? "";
+                    updateField("email", value);
+                  }}
+                  error={fieldErrors?.email}
+                />
+                <s-money-field
+                  label="Standard Charges"
+                  autocomplete="off"
+                  currencyCode={(shop.currencyCode ?? "XXX") as never}
+                  value={formState.charges}
+                  onInput={(e) => {
+                    const value = e.currentTarget?.value ?? "";
+                    updateField("charges", value);
+                  }}
+                  error={fieldErrors?.charges}
+                  required
+                />
+              </s-grid>
+
+              <s-text-area
+                label="Notes"
                 autocomplete="off"
-                value={formState.businessName}
+                value={formState.notes}
+                rows={2}
                 onInput={(e) => {
                   const value = e.currentTarget?.value ?? "";
-                  updateField("businessName", value);
+                  updateField("notes", value);
                 }}
-                error={fieldErrors?.businessName}
-                required
+                error={fieldErrors?.notes}
               />
-              <s-text-field
-                label="Contact Number"
-                autocomplete="off"
-                value={formState.contactNumber}
-                onInput={(e) => {
-                  const value = e.currentTarget?.value ?? "";
-                  updateField("contactNumber", value);
-                }}
-                error={fieldErrors?.contactNumber}
-                required
-              />
-              <s-email-field
-                label="Email"
-                autocomplete="email"
-                value={formState.email}
-                onInput={(e) => {
-                  const value = e.currentTarget?.value ?? "";
-                  updateField("email", value);
-                }}
-                error={fieldErrors?.email}
-              />
-              <s-select
-                label="Service Category"
-                value={formState.serviceCategory}
-                onChange={(e) => {
-                  const value = e.currentTarget?.value ?? "OTHER";
-                  updateField("serviceCategory", value);
-                }}
-                error={fieldErrors?.serviceCategory}
-              >
-                {Object.entries(VENDOR_CATEGORY_LABELS).map(([val, label]) => (
-                  <s-option key={val} value={val}>
-                    {label}
-                  </s-option>
-                ))}
-              </s-select>
-              <s-money-field
-                label="Standard Charges"
-                autocomplete="off"
-                currencyCode={(shop.currencyCode ?? "XXX") as never}
-                value={formState.charges}
-                onInput={(e) => {
-                  const value = e.currentTarget?.value ?? "";
-                  updateField("charges", value);
-                }}
-                error={fieldErrors?.charges}
-                required
-              />
-            </s-grid>
-            <s-text-area
-              label="Notes"
-              autocomplete="off"
-              value={formState.notes}
-              rows={2}
-              onInput={(e) => {
-                const value = e.currentTarget?.value ?? "";
-                updateField("notes", value);
-              }}
-              error={fieldErrors?.notes}
-            />
-            <s-stack direction="inline" gap="base">
-              <s-button
-                variant="primary"
-                onClick={handleSaveVendor}
-                {...(isSubmitting ? { loading: true } : {})}
-              >
-                {formState.id ? "Save Changes" : "Create Vendor"}
-              </s-button>
-              <s-button
-                variant="tertiary"
-                onClick={() => {
-                  setShowForm(false);
-                  setFormState(EMPTY_FORM);
-                }}
-              >
-                Cancel
-              </s-button>
+
+              <s-stack direction="inline" gap="base">
+                <s-button
+                  variant="primary"
+                  icon="check-circle"
+                  onClick={handleSaveVendor}
+                  {...(isSubmitting ? { loading: true } : {})}
+                >
+                  {formState.id ? "Save Changes" : "Create Vendor"}
+                </s-button>
+                <s-button
+                  variant="tertiary"
+                  onClick={() => {
+                    setShowForm(false);
+                    setFormState(EMPTY_FORM);
+                  }}
+                >
+                  Cancel
+                </s-button>
+              </s-stack>
             </s-stack>
-          </s-stack>
+          </div>
         </s-section>
       ) : null}
 
@@ -464,7 +483,12 @@ export default function VendorsPage() {
             </FilterSelectField>
           </ListFiltersBar>
 
-          <s-text color="subdued">Showing {vendors.length} of {totalCount} vendors</s-text>
+          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+            <s-text color="subdued">Showing {vendors.length} of {totalCount} vendors</s-text>
+            <s-badge tone="neutral" icon="team">
+              {totalCount} total
+            </s-badge>
+          </s-stack>
 
           {vendors.length === 0 ? (
             <EmptyStateCard
@@ -479,96 +503,116 @@ export default function VendorsPage() {
               onAction={hasActiveFilters ? undefined : openCreateForm}
             />
           ) : (
-            <PaginatedTable
-              hasNextPage={hasNextPage}
-              hasPreviousPage={hasPreviousPage}
-              onNextPage={() => goToPage(filters.page + 1)}
-              onPreviousPage={() => goToPage(filters.page - 1)}
-            >
-              <s-table-header-row>
-                <s-table-header>#</s-table-header>
-                <s-table-header>Vendor Name</s-table-header>
-                <s-table-header>Business Name</s-table-header>
-                <s-table-header>Category</s-table-header>
-                <s-table-header>Contact</s-table-header>
-                <s-table-header>Standard Charges</s-table-header>
-                <s-table-header>Status</s-table-header>
-                <s-table-header>Booked Dates</s-table-header>
-                <s-table-header>Actions</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {vendors.map((v, idx) => (
-                  <s-table-row key={v.id}>
-                    <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
-                    <s-table-cell>{v.vendorName}</s-table-cell>
-                    <s-table-cell>{v.businessName}</s-table-cell>
-                    <s-table-cell>
-                      <VendorCategoryBadge category={v.serviceCategory} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <s-stack direction="block" gap="small-100">
-                        <s-text>{v.contactNumber}</s-text>
-                        {v.email ? <s-text color="subdued">{v.email}</s-text> : null}
-                      </s-stack>
-                    </s-table-cell>
-                    <s-table-cell>
-                      <MoneyDisplay amount={v.charges} currencyCode={v.currencyCode} />
-                    </s-table-cell>
-                    <s-table-cell>
-                      <s-badge tone={v.isBooked ? "warning" : "success"}>
-                        {v.isBooked ? "Booked" : "Free"}
-                      </s-badge>
-                    </s-table-cell>
-                    <s-table-cell>
-                      {v.bookedEvents.length === 0 && v.cancelledEvents.length === 0 ? (
-                        <s-text color="subdued">No booked dates</s-text>
-                      ) : (
-                        <s-stack direction="block" gap="small-100">
-                          {v.bookedEvents.length === 0 ? (
-                            <s-text color="subdued">No active booked dates</s-text>
-                          ) : (
-                            v.bookedEvents.map((ev) => (
-                              <s-text key={ev.id}>
-                                <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                                {" — "}
-                                <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                                {ev.status === "COMPLETED" ? " (Completed)" : ""}
-                              </s-text>
-                            ))
-                          )}
-                          {v.cancelledEvents.map((ev) => (
-                            <s-text key={ev.id} color="subdued">
-                              <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                              {" — "}
-                              <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                              {" (Cancelled — free)"}
-                            </s-text>
-                          ))}
+            <div className="ef-table-wrap">
+              <PaginatedTable
+                hasNextPage={hasNextPage}
+                hasPreviousPage={hasPreviousPage}
+                onNextPage={() => goToPage(filters.page + 1)}
+                onPreviousPage={() => goToPage(filters.page - 1)}
+              >
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Vendor</s-table-header>
+                  <s-table-header>Category</s-table-header>
+                  <s-table-header>Contact</s-table-header>
+                  <s-table-header format="numeric">Standard Charges</s-table-header>
+                  <s-table-header>Status</s-table-header>
+                  <s-table-header>Booked Dates</s-table-header>
+                  <s-table-header>Actions</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {vendors.map((v, idx) => (
+                    <s-table-row key={v.id}>
+                      <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <InitialsAvatar name={v.vendorName} />
+                          <s-stack direction="block" gap="small-100">
+                            <s-heading>{v.vendorName}</s-heading>
+                            <s-text color="subdued">{v.businessName}</s-text>
+                          </s-stack>
                         </s-stack>
-                      )}
-                    </s-table-cell>
-                    <s-table-cell>
-                      <s-stack direction="inline" gap="small-100">
-                        <s-button variant="secondary" onClick={() => openEditForm(v)}>
-                          Edit
-                        </s-button>
-                        <s-button
-                          variant="tertiary"
-                          tone="critical"
-                          commandFor="delete-vendor-modal"
-                          command="--show"
-                          onClick={() =>
-                            setDeleteTarget({ id: v.id, name: `${v.vendorName} (${v.businessName})` })
-                          }
-                        >
-                          Delete
-                        </s-button>
-                      </s-stack>
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </PaginatedTable>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <VendorCategoryBadge category={v.serviceCategory} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="block" gap="small-100">
+                          <s-link href={`tel:${v.contactNumber}`}>{v.contactNumber}</s-link>
+                          {v.email ? (
+                            <s-link href={`mailto:${v.email}`}>{v.email}</s-link>
+                          ) : null}
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay
+                          amount={v.charges}
+                          currencyCode={v.currencyCode}
+                          emphasis="strong"
+                        />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <AvailabilityBadge isBooked={v.isBooked} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        {v.bookedEvents.length === 0 && v.cancelledEvents.length === 0 ? (
+                          <s-text color="subdued">No booked dates</s-text>
+                        ) : (
+                          <s-stack direction="block" gap="small-100">
+                            {v.bookedEvents.length === 0 ? (
+                              <s-text color="subdued">No active booked dates</s-text>
+                            ) : (
+                              v.bookedEvents.map((ev) => (
+                                <s-badge
+                                  key={ev.id}
+                                  tone={ev.status === "COMPLETED" ? "neutral" : "warning"}
+                                  icon="calendar"
+                                >
+                                  <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                                  {" · "}
+                                  <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                                  {ev.status === "COMPLETED" ? " (Done)" : ""}
+                                </s-badge>
+                              ))
+                            )}
+                            {v.cancelledEvents.map((ev) => (
+                              <s-badge key={ev.id} tone="neutral" icon="calendar">
+                                <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                                {" · "}
+                                <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                                {" (Cancelled)"}
+                              </s-badge>
+                            ))}
+                          </s-stack>
+                        )}
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" gap="small-100">
+                          <s-button
+                            variant="secondary"
+                            icon="edit"
+                            onClick={() => openEditForm(v)}
+                          >
+                            Edit
+                          </s-button>
+                          <s-button
+                            variant="tertiary"
+                            tone="critical"
+                            commandFor="delete-vendor-modal"
+                            command="--show"
+                            onClick={() =>
+                              setDeleteTarget({ id: v.id, name: `${v.vendorName} (${v.businessName})` })
+                            }
+                          >
+                            Delete
+                          </s-button>
+                        </s-stack>
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </PaginatedTable>
+            </div>
           )}
         </s-stack>
       </s-section>
