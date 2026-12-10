@@ -11,6 +11,13 @@ import { createVendor, deleteVendor, updateVendor } from "../models/vendor.serve
 import { parseFormWithSchema, vendorFormSchema } from "../lib/validation.server";
 import { VENDOR_CATEGORY_LABELS } from "../lib/format";
 import { FilterSelectField, ListFiltersBar } from "../components/ListFiltersBar";
+import {
+  countActiveExtraFilters,
+  findActiveTabId,
+  formatResultRange,
+  type ActiveFilterChip,
+  type StatusTabItem,
+} from "../lib/filter-controls";
 import { PaginatedTable } from "../components/PaginatedTable";
 import { AvailabilityBadge, VendorCategoryBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
@@ -22,6 +29,15 @@ import { InitialsAvatar, SectionHeader } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 const VALID_CATEGORIES = new Set(Object.keys(VENDOR_CATEGORY_LABELS));
+const VENDOR_TABS: StatusTabItem[] = [
+  { id: "all", label: "All", params: { status: "" } },
+  { id: "FREE", label: "Free", params: { status: "FREE" } },
+  { id: "BOOKED", label: "Booked", params: { status: "BOOKED" } },
+];
+const VENDOR_STATUS_LABELS: Record<string, string> = {
+  FREE: "Free",
+  BOOKED: "Booked",
+};
 
 interface ActionResponse {
   ok: boolean;
@@ -36,11 +52,21 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
   const categoryParam = url.searchParams.get("category")?.trim() ?? "";
+  const statusParam = url.searchParams.get("status")?.trim() ?? "";
   const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
 
   const where: Prisma.VendorWhereInput = { shopId: shop.id };
   if (VALID_CATEGORIES.has(categoryParam)) {
     where.serviceCategory = categoryParam as VendorCategory;
+  }
+  if (statusParam === "BOOKED") {
+    where.eventVendors = {
+      some: { event: { status: { notIn: ["CANCELLED", "COMPLETED"] } } },
+    };
+  } else if (statusParam === "FREE") {
+    where.eventVendors = {
+      none: { event: { status: { notIn: ["CANCELLED", "COMPLETED"] } } },
+    };
   }
   if (q) {
     where.OR = [
@@ -74,7 +100,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shop,
     pageSize: PAGE_SIZE,
-    filters: { q, category: categoryParam, page },
+    filters: { q, category: categoryParam, status: statusParam, page },
     totalCount,
     hasNextPage: page * PAGE_SIZE < totalCount,
     hasPreviousPage: page > 1,
@@ -316,11 +342,38 @@ export default function VendorsPage() {
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);
     if (filters.category) params.set("category", filters.category);
+    if (filters.status) params.set("status", filters.status);
     params.set("page", String(targetPage));
     navigate(`/app/vendors?${params.toString()}`);
   };
 
-  const hasActiveFilters = Boolean(filters.q || filters.category);
+  const hasActiveFilters = Boolean(filters.q || filters.category || filters.status);
+  const extraFilterCount = countActiveExtraFilters([filters.category]);
+  const activeTabId = findActiveTabId(VENDOR_TABS, { status: filters.status }) ?? "all";
+  const chips: ActiveFilterChip[] = [
+    ...(filters.q ? [{ key: "q", label: "Search", valueLabel: filters.q, clearKeys: ["q"] }] : []),
+    ...(filters.status
+      ? [
+          {
+            key: "status",
+            label: "Availability",
+            valueLabel: VENDOR_STATUS_LABELS[filters.status] ?? filters.status,
+            clearKeys: ["status"],
+          },
+        ]
+      : []),
+    ...(filters.category
+      ? [
+          {
+            key: "category",
+            label: "Service Category",
+            valueLabel:
+              VENDOR_CATEGORY_LABELS[filters.category] ?? filters.category,
+            clearKeys: ["category"],
+          },
+        ]
+      : []),
+  ];
 
   return (
     <s-page heading="Vendors" inlineSize="large">
@@ -466,6 +519,14 @@ export default function VendorsPage() {
             searchValue={filters.q}
             clearHref="/app/vendors"
             hasActiveFilters={hasActiveFilters}
+            tabs={VENDOR_TABS}
+            activeTabId={activeTabId}
+            hiddenParams={{ status: filters.status }}
+            extraFilterCount={extraFilterCount}
+            chips={chips}
+            onClearChip={(keys) => {
+              if (keys.includes("category")) setCategoryFilter("");
+            }}
           >
             <FilterSelectField
               name="category"
@@ -483,12 +544,17 @@ export default function VendorsPage() {
             </FilterSelectField>
           </ListFiltersBar>
 
-          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
-            <s-text color="subdued">Showing {vendors.length} of {totalCount} vendors</s-text>
-            <s-badge tone="neutral" icon="team">
-              {totalCount} total
-            </s-badge>
-          </s-stack>
+          <div className="ef-result-bar">
+            <s-text color="subdued">
+              {formatResultRange({
+                totalCount,
+                page: filters.page,
+                pageSize,
+                itemCount: vendors.length,
+                nounPlural: "vendors",
+              })}
+            </s-text>
+          </div>
 
           {vendors.length === 0 ? (
             <EmptyStateCard
