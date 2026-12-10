@@ -201,8 +201,8 @@ export default function BookingDetailPage() {
       ) : null}
 
       {/* Top Summary & Status Progress Stepper */}
-      <s-section>
-        <div className="ef-hero">
+      <s-stack direction="block" gap="base">
+        <div className="ef-hero ef-card--bookings">
           <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
             <s-stack direction="inline" alignItems="center" gap="base">
               <InitialsAvatar name={booking.customerName} />
@@ -269,21 +269,23 @@ export default function BookingDetailPage() {
             </div>
           </s-stack>
         </div>
-      </s-section>
 
-      <div className="ef-two-col">
+        <div className="ef-two-col">
         {/* Left Column: Event Details, Customer Contact, Shopify Order Mirror */}
         <s-stack direction="block" gap="base">
-          <div className="ef-card">
+          <div className="ef-card ef-card--events">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title="Event Details"
                 subtitle="Package, date, venue, and customer notes"
                 icon="calendar"
+                topic="events"
               />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(190px, 1fr))" gap="base">
                 <s-stack direction="inline" alignItems="center" gap="small-200">
-                  <DateBlockBadge value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
+                  <span className="ef-topic--events">
+                    <DateBlockBadge value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
+                  </span>
                   <s-stack direction="block" gap="small-100">
                     <s-text color="subdued">Event Date</s-text>
                     <DateDisplay value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
@@ -328,12 +330,13 @@ export default function BookingDetailPage() {
             </s-stack>
           </div>
 
-          <div className="ef-card">
+          <div className="ef-card ef-card--customer">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title="Customer Details"
                 subtitle="Direct contact information"
                 icon="person"
+                topic="customer"
               />
               <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
                 <s-stack direction="inline" alignItems="center" gap="base">
@@ -373,12 +376,13 @@ export default function BookingDetailPage() {
           </div>
 
           {booking.shopifyOrder ? (
-            <div className="ef-card">
+            <div className="ef-card ef-card--bookings">
               <s-stack direction="block" gap="base">
                 <SectionHeader
                   title="Shopify Order Mirror"
                   subtitle="Synced order reference from your Shopify store"
                   icon="order"
+                  topic="bookings"
                 />
                 <s-grid gridTemplateColumns="repeat(auto-fit, minmax(170px, 1fr))" gap="base">
                   <s-stack direction="block" gap="small-100">
@@ -387,7 +391,9 @@ export default function BookingDetailPage() {
                   </s-stack>
                   <s-stack direction="block" gap="small-100">
                     <s-text color="subdued">Shopify Order ID</s-text>
-                    <s-text color="subdued">{booking.shopifyOrder.shopifyOrderId}</s-text>
+                    <span style={{ wordBreak: "break-all" }}>
+                      <s-text color="subdued">{booking.shopifyOrder.shopifyOrderId}</s-text>
+                    </span>
                   </s-stack>
                   <s-stack direction="block" gap="small-100">
                     <s-text color="subdued">Fulfillment Status</s-text>
@@ -403,9 +409,9 @@ export default function BookingDetailPage() {
 
         {/* Right Sticky Column: Amount, Statuses & Primary Actions */}
         <div className="ef-sticky-card">
-          <div className="ef-card">
+          <div className="ef-card ef-card--bookings">
             <s-stack direction="block" gap="base">
-              <SectionHeader title="Booking Summary" icon="money" />
+              <SectionHeader title="Booking Summary" icon="money" topic="bookings" />
               <s-stack direction="block" gap="small-100">
                 <s-text color="subdued">Booking Amount</s-text>
                 <div style={{ fontSize: "1.4rem" }}>
@@ -491,6 +497,7 @@ export default function BookingDetailPage() {
           </div>
         </div>
       </div>
+      </s-stack>
 
       <ConfirmModal
         id="confirm-booking-modal"

@@ -29,7 +29,7 @@ import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
-import { DateBlockBadge, InitialsAvatar } from "../components/DesignPrimitives";
+import { DateBlockBadge, InitialsAvatar, SectionHeader } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 const VALID_STATUSES = new Set(["PENDING", "CONFIRMED", "CANCELLED"]);
@@ -280,160 +280,175 @@ export default function BookingsListPage() {
         </s-banner>
       ) : null}
 
-      <s-section>
-        <s-stack direction="block" gap="base">
-          <ListFiltersBar
-            action="/app/bookings"
-            searchPlaceholder="Search customer, email, phone, or order..."
-            searchValue={filters.q}
-            clearHref="/app/bookings"
-            hasActiveFilters={hasActiveFilters}
-            tabs={BOOKING_TABS}
-            activeTabId={activeTabId}
-            hiddenParams={{ status: filters.status }}
-            extraFilterCount={extraFilterCount}
-            chips={chips}
-            showApplyInPanel
-            onClearChip={(keys) => {
-              if (keys.includes("eventType")) setTypeFilter("");
-              if (keys.includes("from")) setFromFilter("");
-              if (keys.includes("to")) setToFilter("");
-            }}
-          >
-            <FilterTextField
-              name="eventType"
-              label="Event Type"
-              placeholder="e.g. Wedding"
-              value={typeFilter}
-              onValueChange={setTypeFilter}
-            />
-            <FilterDateField
-              name="from"
-              label="Event From"
-              value={fromFilter}
-              committedValue={filters.from}
-              onValueChange={setFromFilter}
-            />
-            <FilterDateField
-              name="to"
-              label="Event To"
-              value={toFilter}
-              committedValue={filters.to}
-              onValueChange={setToFilter}
-            />
-          </ListFiltersBar>
+      <s-stack direction="block" gap="base">
+        <div className="ef-hero ef-card--bookings">
+          <SectionHeader
+            title="Bookings Pipeline"
+            subtitle="Sync Shopify storefront orders, verify payment status, and confirm bookings ready for events"
+            icon="order"
+            topic="bookings"
+          />
+        </div>
 
-          <div className="ef-result-bar">
-            <s-text color="subdued">
-              {formatResultRange({
-                totalCount,
-                page: filters.page,
-                pageSize,
-                itemCount: bookings.length,
-                nounPlural: "bookings",
-              })}
-            </s-text>
-          </div>
+        <ListFiltersBar
+          action="/app/bookings"
+          searchPlaceholder="Search customer, email, phone, or order..."
+          searchValue={filters.q}
+          clearHref="/app/bookings"
+          hasActiveFilters={hasActiveFilters}
+          tabs={BOOKING_TABS}
+          activeTabId={activeTabId}
+          hiddenParams={{ status: filters.status }}
+          extraFilterCount={extraFilterCount}
+          chips={chips}
+          topic="bookings"
+          showApplyInPanel
+          onClearChip={(keys) => {
+            if (keys.includes("eventType")) setTypeFilter("");
+            if (keys.includes("from")) setFromFilter("");
+            if (keys.includes("to")) setToFilter("");
+          }}
+        >
+          <FilterTextField
+            name="eventType"
+            label="Event Type"
+            placeholder="e.g. Wedding"
+            value={typeFilter}
+            onValueChange={setTypeFilter}
+          />
+          <FilterDateField
+            name="from"
+            label="Event From"
+            value={fromFilter}
+            committedValue={filters.from}
+            onValueChange={setFromFilter}
+          />
+          <FilterDateField
+            name="to"
+            label="Event To"
+            value={toFilter}
+            committedValue={filters.to}
+            onValueChange={setToFilter}
+          />
+        </ListFiltersBar>
 
-          {bookings.length === 0 ? (
-            <EmptyStateCard
-              heading="No bookings found"
-              subheading={
-                hasActiveFilters
-                  ? "No bookings match your current search or filter criteria."
-                  : "Eligible Shopify orders placed through the EventFlow storefront booking form will appear here."
-              }
-              actionLabel={hasActiveFilters ? "Clear filters" : undefined}
-              actionHref={hasActiveFilters ? "/app/bookings" : undefined}
-            />
-          ) : (
-            <div className="ef-table-wrap">
-              <PaginatedTable
-                hasNextPage={hasNextPage}
-                hasPreviousPage={hasPreviousPage}
-                onNextPage={() => goToPage(filters.page + 1)}
-                onPreviousPage={() => goToPage(filters.page - 1)}
-              >
-                <s-table-header-row>
-                  <s-table-header>#</s-table-header>
-                  <s-table-header>Customer</s-table-header>
-                  <s-table-header>Shopify Order</s-table-header>
-                  <s-table-header>Event Type</s-table-header>
-                  <s-table-header>Event Date</s-table-header>
-                  <s-table-header>Package</s-table-header>
-                  <s-table-header format="numeric">Amount</s-table-header>
-                  <s-table-header>Booking Status</s-table-header>
-                  <s-table-header>Payment Status</s-table-header>
-                  <s-table-header>Action</s-table-header>
-                </s-table-header-row>
-                <s-table-body>
-                  {bookings.map((b, idx) => (
-                    <s-table-row key={b.id}>
-                      <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
-                      <s-table-cell>
-                        <s-stack direction="inline" alignItems="center" gap="small-200">
-                          <InitialsAvatar name={b.customerName} />
-                          <s-stack direction="block" gap="small-100">
-                            <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>
-                            <s-text color="subdued">{b.customerEmail || "No email"}</s-text>
-                          </s-stack>
-                        </s-stack>
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-badge tone="neutral" icon="order">
-                          {b.orderName}
-                        </s-badge>
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-badge tone="info" icon="calendar">
-                          {b.eventType}
-                        </s-badge>
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-stack direction="inline" alignItems="center" gap="small-200">
-                          <DateBlockBadge value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
-                          <DateDisplay value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
-                        </s-stack>
-                      </s-table-cell>
-                      <s-table-cell>{b.packageTitle}</s-table-cell>
-                      <s-table-cell>
-                        <MoneyDisplay
-                          amount={b.bookingAmount}
-                          currencyCode={b.currencyCode}
-                          emphasis="strong"
-                        />
-                      </s-table-cell>
-                      <s-table-cell>
-                        <BookingStatusBadge status={b.status} />
-                      </s-table-cell>
-                      <s-table-cell>
-                        <ShopifyPaymentBadge status={b.financialStatus} />
-                      </s-table-cell>
-                      <s-table-cell>
-                        {b.status === "PENDING" ? (
-                          <s-button
-                            variant="secondary"
-                            icon="check-circle"
-                            commandFor="quick-confirm-booking-modal"
-                            command="--show"
-                            onClick={() =>
-                              setConfirmTarget({ id: b.id, name: b.customerName })
-                            }
-                          >
-                            Confirm
-                          </s-button>
-                        ) : (
-                          <s-link href={`/app/bookings/${b.id}`}>Details</s-link>
-                        )}
-                      </s-table-cell>
-                    </s-table-row>
-                  ))}
-                </s-table-body>
-              </PaginatedTable>
+        <section className="ef-card ef-card--bookings">
+          <s-stack direction="block" gap="base">
+            <div className="ef-result-bar">
+              <s-text color="subdued">
+                {formatResultRange({
+                  totalCount,
+                  page: filters.page,
+                  pageSize,
+                  itemCount: bookings.length,
+                  nounPlural: "bookings",
+                })}
+              </s-text>
             </div>
-          )}
-        </s-stack>
-      </s-section>
+
+            {bookings.length === 0 ? (
+              <EmptyStateCard
+                heading="No bookings found"
+                subheading={
+                  hasActiveFilters
+                    ? "No bookings match your current search or filter criteria."
+                    : "Eligible Shopify orders placed through the EventFlow storefront booking form will appear here."
+                }
+                actionLabel={hasActiveFilters ? "Clear filters" : undefined}
+                actionHref={hasActiveFilters ? "/app/bookings" : undefined}
+                tone="accent"
+              />
+            ) : (
+              <div className="ef-table-wrap ef-topic--bookings">
+                <PaginatedTable
+                  hasNextPage={hasNextPage}
+                  hasPreviousPage={hasPreviousPage}
+                  onNextPage={() => goToPage(filters.page + 1)}
+                  onPreviousPage={() => goToPage(filters.page - 1)}
+                >
+                  <s-table-header-row>
+                    <s-table-header>#</s-table-header>
+                    <s-table-header>Customer</s-table-header>
+                    <s-table-header>Shopify Order</s-table-header>
+                    <s-table-header>Event Type</s-table-header>
+                    <s-table-header>Event Date</s-table-header>
+                    <s-table-header>Package</s-table-header>
+                    <s-table-header format="numeric">Amount</s-table-header>
+                    <s-table-header>Booking Status</s-table-header>
+                    <s-table-header>Payment Status</s-table-header>
+                    <s-table-header>Action</s-table-header>
+                  </s-table-header-row>
+                  <s-table-body>
+                    {bookings.map((b, idx) => (
+                      <s-table-row key={b.id}>
+                        <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
+                        <s-table-cell>
+                          <s-stack direction="inline" alignItems="center" gap="small-200">
+                            <InitialsAvatar name={b.customerName} />
+                            <s-stack direction="block" gap="small-100">
+                              <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>
+                              <s-text color="subdued">{b.customerEmail || "No email"}</s-text>
+                            </s-stack>
+                          </s-stack>
+                        </s-table-cell>
+                        <s-table-cell>
+                          <s-badge tone="neutral" icon="order">
+                            {b.orderName}
+                          </s-badge>
+                        </s-table-cell>
+                        <s-table-cell>
+                          <s-badge tone="info" icon="calendar">
+                            {b.eventType}
+                          </s-badge>
+                        </s-table-cell>
+                        <s-table-cell>
+                          <s-stack direction="inline" alignItems="center" gap="small-200">
+                            <span className="ef-topic--events">
+                              <DateBlockBadge value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
+                            </span>
+                            <DateDisplay value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
+                          </s-stack>
+                        </s-table-cell>
+                        <s-table-cell>{b.packageTitle}</s-table-cell>
+                        <s-table-cell>
+                          <MoneyDisplay
+                            amount={b.bookingAmount}
+                            currencyCode={b.currencyCode}
+                            emphasis="strong"
+                          />
+                        </s-table-cell>
+                        <s-table-cell>
+                          <BookingStatusBadge status={b.status} />
+                        </s-table-cell>
+                        <s-table-cell>
+                          <ShopifyPaymentBadge status={b.financialStatus} />
+                        </s-table-cell>
+                        <s-table-cell>
+                          {b.status === "PENDING" ? (
+                            <s-button
+                              variant="secondary"
+                              icon="check-circle"
+                              commandFor="quick-confirm-booking-modal"
+                              command="--show"
+                              onClick={() =>
+                                setConfirmTarget({ id: b.id, name: b.customerName })
+                              }
+                            >
+                              Confirm
+                            </s-button>
+                          ) : (
+                            <s-link href={`/app/bookings/${b.id}`}>Details</s-link>
+                          )}
+                        </s-table-cell>
+                      </s-table-row>
+                    ))}
+                  </s-table-body>
+                </PaginatedTable>
+              </div>
+            )}
+          </s-stack>
+        </section>
+      </s-stack>
 
       <ConfirmModal
         id="quick-confirm-booking-modal"
