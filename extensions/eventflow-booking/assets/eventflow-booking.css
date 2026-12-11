@@ -6,16 +6,21 @@
   --ef-sf-muted-bg: rgba(128, 128, 128, 0.07);
   --ef-sf-card-bg: rgba(128, 128, 128, 0.025);
   --ef-sf-input-bg: rgba(128, 128, 128, 0.04);
+  --ef-sf-tint: color-mix(in srgb, var(--ef-sf-accent) 4.5%, transparent);
+  --ef-sf-tint-strong: color-mix(in srgb, var(--ef-sf-accent) 9%, transparent);
+  --ef-sf-tint-border: color-mix(in srgb, var(--ef-sf-accent) 26%, rgba(128, 128, 128, 0.28));
   --ef-sf-danger: #c62828;
   --ef-sf-danger-bg: rgba(198, 40, 40, 0.08);
   --ef-sf-danger-border: rgba(198, 40, 40, 0.35);
 
   font-family: inherit;
-  border: 1px solid var(--ef-sf-border);
+  border: 1px solid var(--ef-sf-tint-border);
+  border-top: 3px solid var(--ef-sf-accent);
   border-radius: var(--ef-sf-radius);
   padding: 24px;
   margin: 20px 0;
-  background: var(--ef-sf-card-bg);
+  background-color: var(--ef-sf-card-bg);
+  background-image: linear-gradient(var(--ef-sf-tint), var(--ef-sf-tint));
   color: inherit;
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
   box-sizing: border-box;
@@ -58,8 +63,9 @@
   padding: 12px 14px;
   margin-bottom: 18px;
   border-radius: calc(var(--ef-sf-radius) * 0.7);
-  background: var(--ef-sf-muted-bg);
-  border: 1px solid var(--ef-sf-border);
+  background-color: var(--ef-sf-muted-bg);
+  background-image: linear-gradient(var(--ef-sf-tint-strong), var(--ef-sf-tint-strong));
+  border: 1px solid var(--ef-sf-tint-border);
 }
 
 .ef-package-meta {
@@ -110,8 +116,12 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
-  padding: 0;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  border-radius: calc(var(--ef-sf-radius) * 0.55);
+  background-color: var(--ef-sf-muted-bg);
+  background-image: linear-gradient(var(--ef-sf-tint-strong), var(--ef-sf-tint-strong));
+  border: 1px solid var(--ef-sf-tint-border);
   font-size: 0.94rem;
   font-weight: 700;
   color: inherit;
@@ -196,7 +206,7 @@
 .ef-input:focus-visible {
   outline: none;
   border-color: var(--ef-sf-accent);
-  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.22);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ef-sf-accent) 22%, transparent);
 }
 
 .ef-input--error {
