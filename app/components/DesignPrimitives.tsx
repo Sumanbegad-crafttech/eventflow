@@ -76,10 +76,11 @@ export function ProgressBar({
   );
 }
 
+export { PageHeaderBand, type HeaderBandAction } from "./PageHeaderBand";
+
 export function SectionHeader({
   title,
   subtitle,
-  icon,
   actionHref,
   actionLabel,
   rightSlot,
@@ -93,17 +94,10 @@ export function SectionHeader({
 }) {
   return (
     <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
-      <s-stack direction="inline" alignItems="center" gap="small-200">
-        {icon ? (
-          <span className="ef-section-icon-plain" aria-hidden="true">
-            <s-icon type={icon} tone="neutral" />
-          </span>
-        ) : null}
-        <s-stack direction="block" gap="small-100">
-          <h2 className="ef-section-title">{title}</h2>
-          {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
-        </s-stack>
-      </s-stack>
+      <div className="ef-section-bar">
+        <h2 className="ef-section-title">{title}</h2>
+        {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
+      </div>
       <s-stack direction="inline" alignItems="center" gap="small-200">
         {rightSlot}
         {actionHref && actionLabel ? <s-link href={actionHref}>{actionLabel}</s-link> : null}
