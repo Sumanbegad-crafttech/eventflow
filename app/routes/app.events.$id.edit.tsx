@@ -193,23 +193,21 @@ export default function EditEventPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero ef-card--events">
+        <div className="ef-hero">
           <SectionHeader
             title={`Edit: ${event.name}`}
             subtitle="Update schedule, pricing, budget, or planning notes"
             icon="calendar"
-            topic="events"
           />
         </div>
 
         {/* Section 1: Event Details */}
-        <div className="ef-card ef-card--events">
+        <div className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Event Details"
               subtitle="Update event title, date, location, status, and guest count"
               icon="calendar"
-              topic="events"
             />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
                 <s-text-field
@@ -296,13 +294,12 @@ export default function EditEventPage() {
         </div>
 
         {/* Section 2: Pricing & Budget */}
-        <div className="ef-card ef-card--profit">
+        <div className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Pricing & Budget"
               subtitle="Client selling amount and estimated budget"
               icon="money"
-              topic="profit"
             />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
                 <s-money-field
@@ -357,13 +354,12 @@ export default function EditEventPage() {
         </div>
 
         {/* Section 3: Notes */}
-        <div className="ef-card ef-card--neutral">
+        <div className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Notes"
               subtitle="Internal planning details for your team"
               icon="note"
-              topic="neutral"
             />
               <s-text-area
                 label="Notes"

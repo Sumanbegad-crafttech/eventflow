@@ -125,23 +125,21 @@ export default function NewEventPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero ef-card--events">
+        <div className="ef-hero">
           <SectionHeader
             title="Create Event"
             subtitle="Set up a new manual event with schedule, customer contact, and pricing"
             icon="calendar"
-            topic="events"
           />
         </div>
 
         {/* Section 1: Event Details */}
-        <div className="ef-card ef-card--events">
+        <div className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Event Details"
               subtitle="Core event schedule, venue, and guest information"
               icon="calendar"
-              topic="events"
             />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
                 <s-text-field
@@ -234,13 +232,12 @@ export default function NewEventPage() {
         </div>
 
         {/* Section 2: Customer */}
-        <div className="ef-card ef-card--customer">
+        <div className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Customer"
               subtitle="Link an existing customer or enter a new contact"
               icon="person"
-              topic="customer"
             />
               <s-select
                 label="Customer"
@@ -289,13 +286,12 @@ export default function NewEventPage() {
         </div>
 
         {/* Section 3: Money (Pricing & Budget) */}
-        <div className="ef-card ef-card--profit">
+        <div className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Pricing & Budget"
               subtitle="Client selling price and internal estimated event budget"
               icon="money"
-              topic="profit"
             />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
                 <s-money-field
@@ -340,13 +336,12 @@ export default function NewEventPage() {
         </div>
 
         {/* Section 4: Notes */}
-        <div className="ef-card ef-card--neutral">
+        <div className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Notes"
               subtitle="Optional setup instructions, theme details, or special requests"
               icon="note"
-              topic="neutral"
             />
               <s-text-area
                 label="Notes"

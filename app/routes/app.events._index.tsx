@@ -289,12 +289,11 @@ export default function EventsListPage() {
       </s-button>
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero ef-card--events">
+        <div className="ef-hero">
           <SectionHeader
             title="Events Workspace"
             subtitle="Track confirmed weddings, corporate functions, budgets, and execution progress"
             icon="calendar"
-            topic="events"
           />
         </div>
 
@@ -313,7 +312,6 @@ export default function EventsListPage() {
           }}
           extraFilterCount={extraFilterCount}
           chips={chips}
-          topic="events"
           showApplyInPanel
           onClearChip={(keys) => {
             if (keys.includes("eventType")) setTypeFilter("");
@@ -344,7 +342,7 @@ export default function EventsListPage() {
           />
         </ListFiltersBar>
 
-        <section className="ef-card ef-card--events">
+        <section className="ef-card">
           <s-stack direction="block" gap="base">
             <div className="ef-result-bar">
               <s-text color="subdued">
@@ -400,7 +398,7 @@ export default function EventsListPage() {
               <s-stack direction="block" gap="base">
                 <s-grid gridTemplateColumns="repeat(auto-fit, minmax(300px, 1fr))" gap="base">
                   {events.map((ev, idx) => (
-                    <div key={ev.id} className="ef-list-card ef-card--events">
+                    <div key={ev.id} className="ef-list-card">
                     <s-stack direction="block" gap="small-200">
                       <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="small-200">
                         <s-stack direction="inline" alignItems="center" gap="small-200">
@@ -420,7 +418,7 @@ export default function EventsListPage() {
                       <s-stack direction="inline" alignItems="center" gap="small-200">
                         <InitialsAvatar name={ev.customerName} />
                         <s-text>{ev.customerName}</s-text>
-                        <s-badge tone="info" icon="calendar">
+                        <s-badge tone="neutral" icon="calendar">
                           {ev.eventType}
                         </s-badge>
                       </s-stack>
@@ -494,7 +492,7 @@ export default function EventsListPage() {
               ) : null}
             </s-stack>
           ) : (
-            <div className="ef-table-wrap ef-topic--events">
+            <div className="ef-table-wrap">
               <PaginatedTable
                 hasNextPage={hasNextPage}
                 hasPreviousPage={hasPreviousPage}
@@ -521,7 +519,7 @@ export default function EventsListPage() {
                           <s-stack direction="block" gap="small-100">
                             <s-stack direction="inline" alignItems="center" gap="small-100">
                               <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                              <s-badge tone="info" icon="calendar">
+                              <s-badge tone="neutral" icon="calendar">
                                 {ev.eventType}
                               </s-badge>
                             </s-stack>

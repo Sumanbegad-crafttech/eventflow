@@ -109,7 +109,7 @@ export default function CalendarPage() {
       </s-button>
 
       <s-stack direction="block" gap="small-200">
-        <div className="ef-hero ef-card--events ef-cal-hero">
+        <div className="ef-hero ef-cal-hero">
           <s-stack
             direction="inline"
             justifyContent="space-between"
@@ -120,7 +120,6 @@ export default function CalendarPage() {
               title="Events Calendar"
               subtitle={`Schedule in ${shop.ianaTimezone || "store timezone"} · Non-cancelled events shown by default`}
               icon="calendar"
-              topic="events"
             />
             <s-stack direction="inline" alignItems="center" gap="small-200">
               <s-button
@@ -133,7 +132,7 @@ export default function CalendarPage() {
           </s-stack>
         </div>
 
-        <section className="ef-card ef-card--events ef-cal-card">
+        <section className="ef-card ef-cal-card">
           <div className="ef-cal-shell">
             <div className="ef-cal-toolbar">
               <div className="ef-cal-nav-group">
@@ -283,7 +282,7 @@ export default function CalendarPage() {
                       href={`/app/events/${ev.id}`}
                       className="ef-cal-agenda-link"
                     >
-                      <div className="ef-list-card ef-card--events ef-cal-agenda-card">
+                      <div className="ef-list-card ef-cal-agenda-card">
                         <div className="ef-cal-agenda-row">
                           <div className="ef-cal-agenda-left">
                             <DateBlockBadge
