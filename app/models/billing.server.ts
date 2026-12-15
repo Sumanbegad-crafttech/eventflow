@@ -1,0 +1,739 @@
+import prisma from "../db.server";
+import {
+  FOUNDING_DISCOUNT,
+  getSubscriptionDisplayName,
+  getUsageProgress,
+  inferPlanKeyFromSubscriptionName,
+  isBillingTestMode,
+  normalizePlanKey,
+  resolveEffectivePlanKey,
+  getPlanDefinition,
+  getPlanPriceUsd,
+  type BillingInterval,
+  type PlanKey,
+  type UsageProgress,
+} from "../lib/plans";
+import type { AdminGraphqlClient } from "./shop-sync.server";
+
+export type BillingGraphqlClient = AdminGraphqlClient & {
+  graphql: (
+    query: string,
+    options?: { variables?: Record<string, unknown> },
+  ) => Promise<{ json: () => Promise<unknown> }>;
+};
+
+const SUBSCRIPTION_SYNC_TTL_MS = 15 * 60 * 1000;
+
+export interface ShopBillingState {
+  planKey: PlanKey;
+  rawPlanKey: string;
+  subscriptionId: string | null;
+  subscriptionStatus: string;
+  subscriptionInterval: BillingInterval | null;
+  subscriptionTrialEndsAt: Date | null;
+  subscriptionCheckedAt: Date | null;
+  foundingDiscountApplied: boolean;
+}
+
+export interface ShopActiveUsage {
+  activeEvents: number;
+  vendors: number;
+  activeEventsProgress: UsageProgress;
+  vendorsProgress: UsageProgress;
+}
+
+const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
+  query EventFlowActiveSubscriptions {
+    currentAppInstallation {
+      activeSubscriptions {
+        id
+        name
+        status
+        test
+        trialDays
+        createdAt
+        currentPeriodEnd
+        lineItems {
+          plan {
+            pricingDetails {
+              __typename
+              ... on AppRecurringPricing {
+                interval
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+const APP_SUBSCRIPTION_CREATE_MUTATION = `#graphql
+  mutation EventFlowAppSubscriptionCreate(
+    $name: String!
+    $returnUrl: URL!
+    $test: Boolean!
+    $trialDays: Int!
+    $replacementBehavior: AppSubscriptionReplacementBehavior!
+    $lineItems: [AppSubscriptionLineItemInput!]!
+  ) {
+    appSubscriptionCreate(
+      name: $name
+      returnUrl: $returnUrl
+      test: $test
+      trialDays: $trialDays
+      replacementBehavior: $replacementBehavior
+      lineItems: $lineItems
+    ) {
+      userErrors {
+        field
+        message
+      }
+      confirmationUrl
+      appSubscription {
+        id
+        status
+      }
+    }
+  }
+`;
+
+const APP_SUBSCRIPTION_CANCEL_MUTATION = `#graphql
+  mutation EventFlowAppSubscriptionCancel($id: ID!) {
+    appSubscriptionCancel(id: $id) {
+      userErrors {
+        field
+        message
+      }
+      appSubscription {
+        id
+        status
+      }
+    }
+  }
+`;
+
+interface GraphqlActiveSubscriptionNode {
+  id: string;
+  name: string;
+  status: string;
+  test?: boolean;
+  trialDays?: number | null;
+  createdAt?: string | null;
+  currentPeriodEnd?: string | null;
+  lineItems?: Array<{
+    plan?: {
+      pricingDetails?: {
+        __typename?: string;
+        interval?: string;
+      } | null;
+    } | null;
+  }>;
+}
+
+interface ActiveSubscriptionsResponse {
+  data?: {
+    currentAppInstallation?: {
+      activeSubscriptions?: GraphqlActiveSubscriptionNode[];
+    } | null;
+  };
+  errors?: Array<{ message?: string }>;
+}
+
+interface AppSubscriptionCreateResponse {
+  data?: {
+    appSubscriptionCreate?: {
+      userErrors?: Array<{ field?: string[]; message?: string }>;
+      confirmationUrl?: string | null;
+      appSubscription?: { id?: string; status?: string } | null;
+    };
+  };
+  errors?: Array<{ message?: string }>;
+}
+
+interface AppSubscriptionCancelResponse {
+  data?: {
+    appSubscriptionCancel?: {
+      userErrors?: Array<{ field?: string[]; message?: string }>;
+      appSubscription?: { id?: string; status?: string } | null;
+    };
+  };
+  errors?: Array<{ message?: string }>;
+}
+
+function normalizeInterval(
+  value: string | null | undefined,
+): BillingInterval | null {
+  if (!value) return null;
+  const upper = value.trim().toUpperCase();
+  if (upper === "ANNUAL" || upper === "EVERY_30_DAYS") {
+    return upper;
+  }
+  return null;
+}
+
+export function computeTrialEndsAt(
+  createdAtIsoOrDate: string | Date | null | undefined,
+  trialDays: number | null | undefined,
+): Date | null {
+  if (!trialDays || trialDays <= 0 || !createdAtIsoOrDate) {
+    return null;
+  }
+  const baseDate =
+    createdAtIsoOrDate instanceof Date
+      ? createdAtIsoOrDate
+      : new Date(createdAtIsoOrDate);
+  if (Number.isNaN(baseDate.getTime())) {
+    return null;
+  }
+  return new Date(baseDate.getTime() + trialDays * 24 * 60 * 60 * 1000);
+}
+
+export function extractBillingStateFromShop(shop: {
+  subscriptionId: string | null;
+  subscriptionPlanKey: string;
+  subscriptionStatus: string;
+  subscriptionInterval: string | null;
+  subscriptionTrialEndsAt: Date | null;
+  subscriptionCheckedAt: Date | null;
+  foundingDiscountApplied: boolean;
+}): ShopBillingState {
+  return {
+    planKey: resolveEffectivePlanKey(
+      shop.subscriptionPlanKey,
+      shop.subscriptionStatus,
+    ),
+    rawPlanKey: shop.subscriptionPlanKey,
+    subscriptionId: shop.subscriptionId,
+    subscriptionStatus: shop.subscriptionStatus,
+    subscriptionInterval: normalizeInterval(shop.subscriptionInterval),
+    subscriptionTrialEndsAt: shop.subscriptionTrialEndsAt,
+    subscriptionCheckedAt: shop.subscriptionCheckedAt,
+    foundingDiscountApplied: shop.foundingDiscountApplied,
+  };
+}
+
+/**
+ * Checks whether a shop is eligible for the Founding Merchant 30% discount
+ * (first 50 distinct shops, or already claimed by this shop).
+ */
+export async function isFoundingDiscountEligible(
+  shopId: string,
+  db: typeof prisma = prisma,
+): Promise<boolean> {
+  const existingShop = await db.shop.findUnique({
+    where: { id: shopId },
+    select: { foundingDiscountApplied: true },
+  });
+  if (existingShop?.foundingDiscountApplied) {
+    return true;
+  }
+  const claimedCount = await db.shop.count({
+    where: { foundingDiscountApplied: true },
+  });
+  return claimedCount < FOUNDING_DISCOUNT.maxMerchants;
+}
+
+/**
+ * Counts active events (not Completed and not Cancelled) and vendors for a shop.
+ */
+export async function getShopActiveUsage(
+  shopId: string,
+  planKey: PlanKey,
+  db: typeof prisma = prisma,
+): Promise<ShopActiveUsage> {
+  const [activeEvents, vendors] = await Promise.all([
+    db.event.count({
+      where: {
+        shopId,
+        status: { notIn: ["COMPLETED", "CANCELLED"] },
+      },
+    }),
+    db.vendor.count({
+      where: { shopId },
+    }),
+  ]);
+
+  const plan = getPlanDefinition(planKey);
+  return {
+    activeEvents,
+    vendors,
+    activeEventsProgress: getUsageProgress(
+      activeEvents,
+      plan.limits.activeEvents,
+    ),
+    vendorsProgress: getUsageProgress(vendors, plan.limits.vendors),
+  };
+}
+
+/**
+ * Reads activeSubscriptions from Shopify Admin GraphQL (zero extra scopes)
+ * and updates the cached subscription columns on Shop when stale or forced.
+ */
+export async function syncShopSubscriptionState(
+  shopDomain: string,
+  admin: BillingGraphqlClient,
+  db: typeof prisma = prisma,
+  options?: { force?: boolean; ttlMs?: number },
+): Promise<ShopBillingState> {
+  const existing = await db.shop.findUnique({
+    where: { shopDomain },
+    select: {
+      id: true,
+      subscriptionId: true,
+      subscriptionPlanKey: true,
+      subscriptionStatus: true,
+      subscriptionInterval: true,
+      subscriptionTrialEndsAt: true,
+      subscriptionCheckedAt: true,
+      foundingDiscountApplied: true,
+    },
+  });
+
+  const ttlMs = options?.ttlMs ?? SUBSCRIPTION_SYNC_TTL_MS;
+  const isFresh =
+    !options?.force &&
+    Boolean(existing?.subscriptionCheckedAt) &&
+    Date.now() - (existing?.subscriptionCheckedAt?.getTime() ?? 0) < ttlMs;
+
+  if (existing && isFresh) {
+    return extractBillingStateFromShop(existing);
+  }
+
+  try {
+    const response = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
+    const json = (await response.json()) as ActiveSubscriptionsResponse;
+    if (json.errors && json.errors.length > 0) {
+      throw new Error(
+        json.errors.map((e) => e.message ?? "GraphQL error").join("; "),
+      );
+    }
+
+    const activeSubs =
+      json.data?.currentAppInstallation?.activeSubscriptions ?? [];
+    const activeSub =
+      activeSubs.find((s) => s.status?.toUpperCase() === "ACTIVE") ??
+      activeSubs[0] ??
+      null;
+
+    const now = new Date();
+    if (!activeSub) {
+      const preservedNonActiveStatus =
+        existing?.subscriptionStatus &&
+        ["CANCELLED", "FROZEN", "DECLINED", "EXPIRED"].includes(
+          existing.subscriptionStatus.toUpperCase(),
+        )
+          ? existing.subscriptionStatus.toUpperCase()
+          : "FREE";
+
+      if (!existing) {
+        return {
+          planKey: "free",
+          rawPlanKey: "free",
+          subscriptionId: null,
+          subscriptionStatus: preservedNonActiveStatus,
+          subscriptionInterval: null,
+          subscriptionTrialEndsAt: null,
+          subscriptionCheckedAt: now,
+          foundingDiscountApplied: false,
+        };
+      }
+
+      const updated = await db.shop.update({
+        where: { id: existing.id },
+        data: {
+          subscriptionId: null,
+          subscriptionPlanKey: "free",
+          subscriptionStatus: preservedNonActiveStatus,
+          subscriptionInterval: null,
+          subscriptionTrialEndsAt: null,
+          subscriptionCheckedAt: now,
+        },
+        select: {
+          subscriptionId: true,
+          subscriptionPlanKey: true,
+          subscriptionStatus: true,
+          subscriptionInterval: true,
+          subscriptionTrialEndsAt: true,
+          subscriptionCheckedAt: true,
+          foundingDiscountApplied: true,
+        },
+      });
+      return extractBillingStateFromShop(updated);
+    }
+
+    const status = (activeSub.status || "ACTIVE").toUpperCase();
+    const inferredPlan = inferPlanKeyFromSubscriptionName(activeSub.name);
+    const planKeyToCache = inferredPlan ?? "free";
+    const interval = normalizeInterval(
+      activeSub.lineItems?.[0]?.plan?.pricingDetails?.interval,
+    );
+    const trialEndsAt = computeTrialEndsAt(
+      activeSub.createdAt,
+      activeSub.trialDays,
+    );
+
+    let markFoundingClaimed = existing?.foundingDiscountApplied ?? false;
+    if (!markFoundingClaimed && status === "ACTIVE" && planKeyToCache !== "free" && existing) {
+      markFoundingClaimed = await isFoundingDiscountEligible(existing.id, db);
+    }
+
+    if (!existing) {
+      return {
+        planKey: resolveEffectivePlanKey(planKeyToCache, status),
+        rawPlanKey: planKeyToCache,
+        subscriptionId: activeSub.id,
+        subscriptionStatus: status,
+        subscriptionInterval: interval,
+        subscriptionTrialEndsAt: trialEndsAt,
+        subscriptionCheckedAt: now,
+        foundingDiscountApplied: markFoundingClaimed,
+      };
+    }
+
+    const updated = await db.shop.update({
+      where: { id: existing.id },
+      data: {
+        subscriptionId: activeSub.id,
+        subscriptionPlanKey: planKeyToCache,
+        subscriptionStatus: status,
+        subscriptionInterval: interval,
+        subscriptionTrialEndsAt: trialEndsAt,
+        subscriptionCheckedAt: now,
+        foundingDiscountApplied: markFoundingClaimed,
+      },
+      select: {
+        subscriptionId: true,
+        subscriptionPlanKey: true,
+        subscriptionStatus: true,
+        subscriptionInterval: true,
+        subscriptionTrialEndsAt: true,
+        subscriptionCheckedAt: true,
+        foundingDiscountApplied: true,
+      },
+    });
+    return extractBillingStateFromShop(updated);
+  } catch (error) {
+    console.error(
+      `[EventFlow] Failed to sync Shopify subscription state for ${shopDomain}:`,
+      error,
+    );
+    if (existing) {
+      return extractBillingStateFromShop(existing);
+    }
+    return {
+      planKey: "free",
+      rawPlanKey: "free",
+      subscriptionId: null,
+      subscriptionStatus: "FREE",
+      subscriptionInterval: null,
+      subscriptionTrialEndsAt: null,
+      subscriptionCheckedAt: null,
+      foundingDiscountApplied: false,
+    };
+  }
+}
+
+/**
+ * Builds the embedded Shopify Admin return URL for billing confirmation.
+ */
+export function buildBillingReturnUrl(
+  shopDomain: string,
+  requestUrl: string,
+): string {
+  const apiKey = process.env.SHOPIFY_API_KEY?.trim();
+  if (apiKey) {
+    return `https://${shopDomain}/admin/apps/${apiKey}/app/plans?billing_updated=1`;
+  }
+  const url = new URL("/app/plans", requestUrl);
+  url.searchParams.set("billing_updated", "1");
+  return url.toString();
+}
+
+/**
+ * Creates a Shopify AppSubscription for Growth or Pro (14-day trial, test mode
+ * controlled by BILLING_TEST_MODE, and Founding 30% discount if slots remain).
+ */
+export async function createPlanSubscription(params: {
+  shopId: string;
+  shopDomain: string;
+  admin: BillingGraphqlClient;
+  planKey: Exclude<PlanKey, "free">;
+  interval: BillingInterval;
+  returnUrl: string;
+  db?: typeof prisma;
+}): Promise<{
+  confirmationUrl: string;
+  appSubscriptionId: string | null;
+  testMode: boolean;
+  discountApplied: boolean;
+}> {
+  const db = params.db ?? prisma;
+  const plan = getPlanDefinition(params.planKey);
+  const basePriceUsd = getPlanPriceUsd(params.planKey, params.interval);
+  const discountEligible = await isFoundingDiscountEligible(params.shopId, db);
+  const testMode = isBillingTestMode();
+  const subscriptionName = getSubscriptionDisplayName(
+    params.planKey,
+    params.interval,
+  );
+
+  const recurringDetails: Record<string, unknown> = {
+    price: { amount: basePriceUsd, currencyCode: "USD" },
+    interval: params.interval,
+  };
+
+  if (discountEligible) {
+    recurringDetails.discount = {
+      durationLimitInIntervals:
+        params.interval === "ANNUAL"
+          ? FOUNDING_DISCOUNT.intervalsAnnual
+          : FOUNDING_DISCOUNT.intervalsMonthly,
+      value: {
+        percentage: FOUNDING_DISCOUNT.percentage,
+      },
+    };
+  }
+
+  const response = await params.admin.graphql(
+    APP_SUBSCRIPTION_CREATE_MUTATION,
+    {
+      variables: {
+        name: subscriptionName,
+        returnUrl: params.returnUrl,
+        test: testMode,
+        trialDays: plan.trialDays,
+        replacementBehavior: "APPLY_IMMEDIATELY",
+        lineItems: [
+          {
+            plan: {
+              appRecurringPricingDetails: recurringDetails,
+            },
+          },
+        ],
+      },
+    },
+  );
+
+  const json = (await response.json()) as AppSubscriptionCreateResponse;
+  if (json.errors && json.errors.length > 0) {
+    throw new Error(
+      json.errors.map((e) => e.message ?? "GraphQL error").join("; "),
+    );
+  }
+
+  const payload = json.data?.appSubscriptionCreate;
+  const userErrors = payload?.userErrors ?? [];
+  if (userErrors.length > 0) {
+    throw new Error(
+      userErrors.map((e) => e.message ?? "Subscription error").join("; "),
+    );
+  }
+
+  if (!payload?.confirmationUrl) {
+    throw new Error("Shopify did not return a subscription confirmation URL.");
+  }
+
+  return {
+    confirmationUrl: payload.confirmationUrl,
+    appSubscriptionId: payload.appSubscription?.id ?? null,
+    testMode,
+    discountApplied: discountEligible,
+  };
+}
+
+/**
+ * Cancels the active paid Shopify subscription and downgrades the shop to Free.
+ */
+export async function cancelToFreePlan(params: {
+  shopId: string;
+  shopDomain: string;
+  admin: BillingGraphqlClient;
+  db?: typeof prisma;
+}): Promise<ShopBillingState> {
+  const db = params.db ?? prisma;
+  const shop = await db.shop.findUnique({
+    where: { id: params.shopId },
+    select: { subscriptionId: true },
+  });
+
+  if (shop?.subscriptionId) {
+    const response = await params.admin.graphql(
+      APP_SUBSCRIPTION_CANCEL_MUTATION,
+      {
+        variables: { id: shop.subscriptionId },
+      },
+    );
+    const json = (await response.json()) as AppSubscriptionCancelResponse;
+    if (json.errors && json.errors.length > 0) {
+      throw new Error(
+        json.errors.map((e) => e.message ?? "GraphQL error").join("; "),
+      );
+    }
+    const userErrors = json.data?.appSubscriptionCancel?.userErrors ?? [];
+    if (userErrors.length > 0) {
+      const msg = userErrors
+        .map((e) => e.message ?? "Cancel error")
+        .join("; ");
+      // Ignore already-cancelled error so local state still syncs cleanly.
+      if (!msg.toLowerCase().includes("not active")) {
+        throw new Error(msg);
+      }
+    }
+  }
+
+  const now = new Date();
+  const updated = await db.shop.update({
+    where: { id: params.shopId },
+    data: {
+      subscriptionId: null,
+      subscriptionPlanKey: "free",
+      subscriptionStatus: "CANCELLED",
+      subscriptionInterval: null,
+      subscriptionTrialEndsAt: null,
+      subscriptionCheckedAt: now,
+    },
+    select: {
+      subscriptionId: true,
+      subscriptionPlanKey: true,
+      subscriptionStatus: true,
+      subscriptionInterval: true,
+      subscriptionTrialEndsAt: true,
+      subscriptionCheckedAt: true,
+      foundingDiscountApplied: true,
+    },
+  });
+
+  return extractBillingStateFromShop(updated);
+}
+
+export interface SubscriptionWebhookPayload {
+  app_subscription?: {
+    admin_graphql_api_id?: string | null;
+    id?: string | number | null;
+    name?: string | null;
+    status?: string | null;
+    trial_days?: number | null;
+    created_at?: string | null;
+  } | null;
+  admin_graphql_api_id?: string | null;
+  id?: string | number | null;
+  name?: string | null;
+  status?: string | null;
+  trial_days?: number | null;
+  created_at?: string | null;
+}
+
+function toAppSubscriptionGid(id: string | number | null | undefined): string | null {
+  if (id === null || id === undefined) return null;
+  const raw = String(id).trim();
+  if (!raw) return null;
+  return raw.startsWith("gid://")
+    ? raw
+    : `gid://shopify/AppSubscription/${raw}`;
+}
+
+/**
+ * Processes Shopify `app_subscriptions/update` webhooks idempotently.
+ * Any non-ACTIVE status (FROZEN, DECLINED, CANCELLED, EXPIRED, PENDING)
+ * immediately falls back to Free limits.
+ */
+export async function handleSubscriptionUpdateWebhook(params: {
+  shopDomain: string;
+  webhookId: string;
+  shopifyEventId?: string | null;
+  topic: string;
+  payload: SubscriptionWebhookPayload;
+  db?: typeof prisma;
+}): Promise<{
+  status: "processed" | "duplicate_webhook" | "shop_not_found";
+  effectivePlanKey?: PlanKey;
+  subscriptionStatus?: string;
+}> {
+  const db = params.db ?? prisma;
+  const sub = params.payload.app_subscription ?? params.payload;
+  const normalizedStatus = (sub?.status || "FREE").trim().toUpperCase();
+  const subGid =
+    sub?.admin_graphql_api_id?.trim() || toAppSubscriptionGid(sub?.id);
+  const inferredPlan = inferPlanKeyFromSubscriptionName(sub?.name);
+  const now = new Date();
+
+  return db.$transaction(async (tx) => {
+    try {
+      await tx.processedWebhook.create({
+        data: {
+          webhookId: params.webhookId,
+          shopifyEventId: params.shopifyEventId ?? null,
+          topic: params.topic,
+          shopDomain: params.shopDomain,
+        },
+      });
+    } catch (error) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        (error as { code?: string }).code === "P2002"
+      ) {
+        return { status: "duplicate_webhook" as const };
+      }
+      throw error;
+    }
+
+    const shop = await tx.shop.findUnique({
+      where: { shopDomain: params.shopDomain },
+      select: {
+        id: true,
+        subscriptionPlanKey: true,
+        foundingDiscountApplied: true,
+      },
+    });
+    if (!shop) {
+      return { status: "shop_not_found" as const };
+    }
+
+    const candidatePlan =
+      inferredPlan ?? normalizePlanKey(shop.subscriptionPlanKey);
+    const effectivePlan = resolveEffectivePlanKey(
+      candidatePlan,
+      normalizedStatus,
+    );
+    const isActivePaid =
+      normalizedStatus === "ACTIVE" && effectivePlan !== "free";
+
+    let markFoundingClaimed = shop.foundingDiscountApplied;
+    if (isActivePaid && !markFoundingClaimed) {
+      const claimedCount = await tx.shop.count({
+        where: { foundingDiscountApplied: true },
+      });
+      if (claimedCount < FOUNDING_DISCOUNT.maxMerchants) {
+        markFoundingClaimed = true;
+      }
+    }
+
+    const trialEndsAt = isActivePaid
+      ? computeTrialEndsAt(sub?.created_at, sub?.trial_days)
+      : null;
+
+    await tx.shop.update({
+      where: { id: shop.id },
+      data: {
+        subscriptionId: isActivePaid ? subGid : null,
+        subscriptionPlanKey: effectivePlan,
+        subscriptionStatus: normalizedStatus,
+        subscriptionInterval: isActivePaid
+          ? undefined
+          : null,
+        subscriptionTrialEndsAt: trialEndsAt,
+        subscriptionCheckedAt: now,
+        foundingDiscountApplied: markFoundingClaimed,
+      },
+    });
+
+    return {
+      status: "processed" as const,
+      effectivePlanKey: effectivePlan,
+      subscriptionStatus: normalizedStatus,
+    };
+  });
+}

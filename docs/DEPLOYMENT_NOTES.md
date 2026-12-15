@@ -20,6 +20,7 @@ Set these in **Vercel → Project → Settings → Environment Variables** (Prod
 | `SHOP_CUSTOM_DOMAIN` | Optional | `app/shopify.server.ts` | Leave unset unless a custom shop domain override is explicitly required |
 | `SUPPORT_EMAIL` | Recommended | `/privacy`, `/terms`, `/support` | Public support email displayed on legal & support pages (no personal email hard-coded) |
 | `LEGAL_ENTITY_NAME` | Optional | `/privacy`, `/terms`, `/support` | Registered business or operator name shown on legal & support pages |
+| `BILLING_TEST_MODE` | Required | `app/lib/plans.ts` | Defaults to `true` (Shopify test charges only); set `false` only after live App Store billing approval |
 | `TEST_DATABASE_URL` | Local only | `vitest` (`tests/globalSetup.ts`) | Never set in Vercel; local `_test` PostgreSQL DB only |
 
 ---

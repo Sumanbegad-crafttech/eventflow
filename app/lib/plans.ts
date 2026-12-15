@@ -1,0 +1,327 @@
+export type PlanKey = "free" | "growth" | "pro";
+export type BillingInterval = "EVERY_30_DAYS" | "ANNUAL";
+
+export type PlanFeatureKey =
+  | "vendorAvailability"
+  | "defaultTasks"
+  | "whatsapp"
+  | "hideBadge"
+  | "advancedMoney"
+  | "customerPayments"
+  | "calendar"
+  | "printableSummary"
+  | "csvExport"
+  | "customTemplates";
+
+export interface PlanDefinition {
+  key: PlanKey;
+  name: string;
+  tagline: string;
+  monthlyPriceUsd: number;
+  yearlyPriceUsd: number;
+  trialDays: number;
+  limits: {
+    activeEvents: number | null;
+    vendors: number | null;
+  };
+  features: Record<PlanFeatureKey, boolean>;
+}
+
+export const FOUNDING_DISCOUNT = {
+  maxMerchants: 50,
+  percentage: 0.3,
+  percentLabel: 30,
+  months: 12,
+  intervalsMonthly: 12,
+  intervalsAnnual: 1,
+} as const;
+
+export const COMING_SOON_FEATURES: Record<PlanFeatureKey, boolean> = {
+  vendorAvailability: false,
+  defaultTasks: false,
+  whatsapp: false,
+  hideBadge: false,
+  advancedMoney: false,
+  customerPayments: false,
+  calendar: false,
+  printableSummary: false,
+  csvExport: false,
+  customTemplates: true,
+};
+
+export const PLAN_FEATURE_LABELS: Record<
+  PlanFeatureKey,
+  { label: string; description: string }
+> = {
+  vendorAvailability: {
+    label: "Vendor availability & conflict check",
+    description: "Automatic double-booking guard and booked dates view",
+  },
+  defaultTasks: {
+    label: "Auto-created event task checklists",
+    description: "Standard event prep tasks created automatically by event type",
+  },
+  whatsapp: {
+    label: "One-click WhatsApp customer message",
+    description: "Pre-filled WhatsApp reminders for bookings and events",
+  },
+  hideBadge: {
+    label: "Remove Powered by EventFlow badge",
+    description: "Clean storefront booking form without EventFlow branding",
+  },
+  advancedMoney: {
+    label: "Projected profit, vendor dues & risk alerts",
+    description: "Projected profit, pending vendor payouts, and events-at-risk",
+  },
+  customerPayments: {
+    label: "Customer payments & balance due tracking",
+    description: "Log advance/balance receipts and track remaining balance",
+  },
+  calendar: {
+    label: "Month Calendar view",
+    description: "Visual event schedule across days and weeks",
+  },
+  printableSummary: {
+    label: "Printable event summary",
+    description: "Clean print sheet for staff and venue coordination",
+  },
+  csvExport: {
+    label: "CSV export (Events & Expenses)",
+    description: "Spreadsheet export respecting active filters",
+  },
+  customTemplates: {
+    label: "Custom task & checklist templates",
+    description: "Save your own reusable checklist templates per event type",
+  },
+};
+
+export const PLAN_DEFINITIONS: Record<PlanKey, PlanDefinition> = {
+  free: {
+    key: "free",
+    name: "Free",
+    tagline: "Get started with your first bookings and core event tracking",
+    monthlyPriceUsd: 0,
+    yearlyPriceUsd: 0,
+    trialDays: 0,
+    limits: {
+      activeEvents: 2,
+      vendors: 5,
+    },
+    features: {
+      vendorAvailability: false,
+      defaultTasks: false,
+      whatsapp: false,
+      hideBadge: false,
+      advancedMoney: false,
+      customerPayments: false,
+      calendar: false,
+      printableSummary: false,
+      csvExport: false,
+      customTemplates: false,
+    },
+  },
+  growth: {
+    key: "growth",
+    name: "Growth",
+    tagline: "For active planners managing regular client bookings & vendors",
+    monthlyPriceUsd: 19,
+    yearlyPriceUsd: 190,
+    trialDays: 14,
+    limits: {
+      activeEvents: 15,
+      vendors: null,
+    },
+    features: {
+      vendorAvailability: true,
+      defaultTasks: true,
+      whatsapp: true,
+      hideBadge: true,
+      advancedMoney: false,
+      customerPayments: false,
+      calendar: false,
+      printableSummary: false,
+      csvExport: false,
+      customTemplates: false,
+    },
+  },
+  pro: {
+    key: "pro",
+    name: "Pro",
+    tagline: "Full financial visibility, calendar, exports, and unlimited events",
+    monthlyPriceUsd: 39,
+    yearlyPriceUsd: 390,
+    trialDays: 14,
+    limits: {
+      activeEvents: null,
+      vendors: null,
+    },
+    features: {
+      vendorAvailability: true,
+      defaultTasks: true,
+      whatsapp: true,
+      hideBadge: true,
+      advancedMoney: true,
+      customerPayments: true,
+      calendar: true,
+      printableSummary: true,
+      csvExport: true,
+      customTemplates: true,
+    },
+  },
+};
+
+export const PLAN_ORDER: PlanKey[] = ["free", "growth", "pro"];
+
+const PLAN_KEY_SET = new Set<string>(PLAN_ORDER);
+
+/**
+ * Normalises a raw plan key string from DB or subscription name matching.
+ */
+export function normalizePlanKey(value: string | null | undefined): PlanKey {
+  if (!value) return "free";
+  const lower = value.trim().toLowerCase();
+  if (PLAN_KEY_SET.has(lower)) {
+    return lower as PlanKey;
+  }
+  return "free";
+}
+
+/**
+ * Infers a PlanKey from a Shopify AppSubscription name such as
+ * "EventFlow Growth (Monthly)" or "EventFlow Pro Annual".
+ */
+export function inferPlanKeyFromSubscriptionName(
+  name: string | null | undefined,
+): PlanKey | null {
+  if (!name) return null;
+  const lower = name.toLowerCase();
+  if (lower.includes("pro")) return "pro";
+  if (lower.includes("growth")) return "growth";
+  return null;
+}
+
+/**
+ * Shopify subscription statuses that entitle the merchant to paid plan features.
+ * PENDING, DECLINED, EXPIRED, FROZEN, CANCELLED all fall back to Free limits.
+ */
+export const ENTITLED_SUBSCRIPTION_STATUSES = new Set<string>(["ACTIVE"]);
+
+/**
+ * Resolves the effective plan for server enforcement.
+ * Any non-ACTIVE subscription (FROZEN, DECLINED, CANCELLED, EXPIRED, PENDING)
+ * falls back to Free immediately.
+ */
+export function resolveEffectivePlanKey(
+  cachedPlanKey: string | null | undefined,
+  subscriptionStatus: string | null | undefined,
+): PlanKey {
+  const normalized = normalizePlanKey(cachedPlanKey);
+  if (normalized === "free") {
+    return "free";
+  }
+  if (!subscriptionStatus) {
+    return "free";
+  }
+  const upperStatus = subscriptionStatus.trim().toUpperCase();
+  if (!ENTITLED_SUBSCRIPTION_STATUSES.has(upperStatus)) {
+    return "free";
+  }
+  return normalized;
+}
+
+export function getPlanDefinition(planKey: PlanKey): PlanDefinition {
+  return PLAN_DEFINITIONS[planKey] ?? PLAN_DEFINITIONS.free;
+}
+
+export function isFeatureImplemented(feature: PlanFeatureKey): boolean {
+  return !COMING_SOON_FEATURES[feature];
+}
+
+/**
+ * Checks whether a plan currently has an implemented feature enabled.
+ * Features marked as coming soon never resolve to true for enforcement.
+ */
+export function hasPlanFeature(
+  planKey: PlanKey,
+  feature: PlanFeatureKey,
+): boolean {
+  if (!isFeatureImplemented(feature)) {
+    return false;
+  }
+  return Boolean(getPlanDefinition(planKey).features[feature]);
+}
+
+/**
+ * Defaults to test charges unless BILLING_TEST_MODE is explicitly set to "false".
+ */
+export function isBillingTestMode(
+  envValue: string | undefined = process.env.BILLING_TEST_MODE,
+): boolean {
+  if (typeof envValue !== "string") return true;
+  return envValue.trim().toLowerCase() !== "false";
+}
+
+/**
+ * Computes discounted USD price for Founding Merchant 30% discount.
+ */
+export function getDiscountedPrice(
+  basePriceUsd: number,
+  discountEligible: boolean,
+): number {
+  if (!discountEligible || basePriceUsd <= 0) {
+    return basePriceUsd;
+  }
+  return Number((basePriceUsd * (1 - FOUNDING_DISCOUNT.percentage)).toFixed(2));
+}
+
+export function getPlanPriceUsd(
+  planKey: PlanKey,
+  interval: BillingInterval,
+): number {
+  const plan = getPlanDefinition(planKey);
+  return interval === "ANNUAL" ? plan.yearlyPriceUsd : plan.monthlyPriceUsd;
+}
+
+export function getSubscriptionDisplayName(
+  planKey: Exclude<PlanKey, "free">,
+  interval: BillingInterval,
+): string {
+  const plan = getPlanDefinition(planKey);
+  const suffix = interval === "ANNUAL" ? "Annual" : "Monthly";
+  return `EventFlow ${plan.name} (${suffix})`;
+}
+
+export interface UsageProgress {
+  used: number;
+  limit: number | null;
+  percent: number;
+  atLimit: boolean;
+  nearLimit: boolean;
+}
+
+/**
+ * Computes usage ratio and 80% warning threshold for Dashboard & Plans meters.
+ */
+export function getUsageProgress(
+  used: number,
+  limit: number | null,
+): UsageProgress {
+  if (limit === null || limit <= 0) {
+    return {
+      used,
+      limit,
+      percent: 0,
+      atLimit: false,
+      nearLimit: false,
+    };
+  }
+  const rawPercent = Math.round((used / limit) * 100);
+  const percent = Math.min(100, Math.max(0, rawPercent));
+  return {
+    used,
+    limit,
+    percent,
+    atLimit: used >= limit,
+    nearLimit: used < limit && percent >= 80,
+  };
+}
