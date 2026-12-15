@@ -1,11 +1,11 @@
 # EventFlow — Project Progress
 
 > **Current State and Next Step**
-> - **Current State:** **Pre-Launch Features Round (Phase 9 + selected Phase 11 items) Batches 1–4 COMPLETE (2026-12-15)** on local `main` (not pushed; dev/test DBs only). Added event Start Time, Event Notes inline save, customer WhatsApp `wa.me` links, Dashboard Setup Checklist + How-to guide, event-type Default Tasks + `/app/settings` toggle (with nullable `Task.dueDate`), Printable Event Summary (`/app/events/:id/print`), and filtered Events/Expenses CSV exports (`2,000`-row cap, UTF-8 BOM, formula-injection protection).
-> - **Next Step:** Owner review of Batches 3 & 4 in Shopify Admin (`eventflow-dev-store`). Once approved, continue with **Batch 5 (Month Calendar View)** and **Batch 6 (Legal Pages, Support, Error Monitoring)**.
+> - **Current State:** **Pre-Launch Features Round (Phase 9 + selected Phase 11 items) Batches 1–5 and 6a are COMPLETE (2026-12-15)** on local `main` (not pushed; dev/test DBs only; Batch 6b error monitoring & Batch 7 billing intentionally skipped for now). Added Month Calendar view (`/app/calendar` + nav link, 390px mobile agenda, no profit/margin) and public legal/support draft pages (`/privacy`, `/terms`, `/support` reading `SUPPORT_EMAIL` and optional `LEGAL_ENTITY_NAME` env vars, plus footer links).
+> - **Next Step:** Review Batch 5 & Batch 6a in Shopify Admin (`eventflow-dev-store`), review/fill bracketed placeholders & env vars (`SUPPORT_EMAIL`, `LEGAL_ENTITY_NAME`) on the draft legal pages, and decide whether to proceed with Batch 6b (error monitoring), Batch 7 (billing proposal), or `git push` + production deployment.
 
 **Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
-**Overall Status:** Pre-Launch Features Batches 1–4 Complete on Local `main` (2026-12-15 — `15` Vitest files / `66` tests, `typecheck`, `lint`, and `react-router build` passing; awaiting owner review before Batches 5–6).
+**Overall Status:** Pre-Launch Features Batches 1–5 & 6a Complete on Local `main` (2026-12-15 — `15` Vitest files / `68` tests, `typecheck`, `lint`, and `react-router build` passing; clean Git secret scan).
 
 ---
 
@@ -129,10 +129,12 @@
   - **Batch 1 (`1d88f93`):** Additive migration `20261215090303_phase9_batch1_event_start_time` (`Booking.startTime`, `Event.startTime`), storefront optional Start Time (`_ef_start_time`), create/edit/detail/list Start Time formatting (`7:00 PM`), Event Detail inline Notes save box (`updateEventNotes`), and WhatsApp `wa.me` links (`app/lib/whatsapp.ts` with `+91` default when no country code) on Booking Detail and Event Detail.
   - **Batch 2 (`25f50c8`):** Additive migration `20261215090929_phase9_batch2_setup_checklist` (`Shop.setupDismissed`, `setupThemeBlockDone`, `setupProductTaggedDone`, `setupTestOrderDone`), Dashboard dismissible **Get started** checklist (auto-detecting bookings/reviews + manual Theme Editor / tag toggles) and **How to set up EventFlow** help section.
   - **Batch 3 (`034b4b8`):** Additive migration `20261215093110_phase9_batch3_default_tasks` (`Shop.autoCreateDefaultTasks` default `true`, nullable `Task.dueDate`), `app/models/default-tasks.server.ts` (8–9 standard tasks per event type: Wedding, Birthday, Corporate, Anniversary, Baby shower, Other; skips past relative dates), Settings page (`/app/settings` nav link & toggle), and idempotent transaction-safe creation on manual create + booking conversion.
-  - **Batch 4:** Money-free Printable Event Summary (`/app/events/:id/print` + `@media print` CSS + **Print summary** button on Event Detail) and authenticated shop-scoped CSV exports (`/app/events/export` & `/app/expenses/export` via `app/lib/csv.ts` + `download-csv.ts`) with UTF-8 BOM, `= + - @` formula-injection prefixing, plain Decimal money strings, no profit columns on Events CSV, and a `2,000`-row serverless cap.
+  - **Batch 4 (`4dded60`):** Money-free Printable Event Summary (`/app/events/:id/print` + `@media print` CSS + **Print summary** button on Event Detail) and authenticated shop-scoped CSV exports (`/app/events/export` & `/app/expenses/export` via `app/lib/csv.ts` + `download-csv.ts`) with UTF-8 BOM, `= + - @` formula-injection prefixing, plain Decimal money strings, no profit columns on Events CSV, and a `2,000`-row serverless cap.
+  - **Batch 5 (`546d13e`):** Month Calendar view (`/app/calendar` + nav link, `app/lib/calendar.ts`, desktop 7-column grid & 390px agenda list, non-cancelled events default with optional toggle, shop-timezone Today highlight, and zero profit/margin fields).
+  - **Batch 6a (`8bed45c`):** Unauthenticated public draft pages (`/privacy`, `/terms`, `/support`) backed by `SUPPORT_EMAIL` & optional `LEGAL_ENTITY_NAME` env placeholders (`app/lib/legal.server.ts`, `PublicPageLayout.tsx`), in-app & root footer links, and updated `.env.example` / `docs/DEPLOYMENT_NOTES.md`. *(Batch 6b error monitoring & Batch 7 billing skipped as requested.)*
 
 ---
 
 ## Current Status
 
-**Pre-Launch Features Batches 1–4 Complete on Local `main` (2026-12-15):** Verified (`15` test files / `66` tests, `typecheck`, `lint`, `react-router build`). Stopped after Batch 4 for owner review before starting Batches 5–7.
+**Pre-Launch Features Batches 1–5 & 6a Complete on Local `main` (2026-12-15):** Verified (`15` test files / `68` tests, `typecheck`, `lint`, `react-router build`, and clean Git secret scan). Ready for owner review of the calendar and draft legal/support pages.
