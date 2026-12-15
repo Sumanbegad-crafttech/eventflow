@@ -756,6 +756,9 @@ export default function EventDetailPage() {
       <s-button slot="primary-action" variant="primary" href={`/app/events/${event.id}/edit`}>
         Edit Event
       </s-button>
+      <s-button slot="secondary-actions" icon="print" href={`/app/events/${event.id}/print`}>
+        Print summary
+      </s-button>
       <s-button slot="secondary-actions" href="/app/events">
         Back to Events
       </s-button>

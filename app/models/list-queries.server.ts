@@ -1,6 +1,7 @@
-import type { EventStatus, Prisma, TaskPriority, TaskStatus } from "@prisma/client";
+import type { EventStatus, ExpenseCategory, Prisma, TaskPriority, TaskStatus } from "@prisma/client";
 import {
   EVENT_STATUS_LABELS,
+  EXPENSE_CATEGORY_LABELS,
   getShopTodayStartUtc,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
@@ -9,6 +10,7 @@ import {
 const VALID_EVENT_STATUSES = new Set(Object.keys(EVENT_STATUS_LABELS));
 const VALID_TASK_STATUSES = new Set(Object.keys(TASK_STATUS_LABELS));
 const VALID_TASK_PRIORITIES = new Set(Object.keys(TASK_PRIORITY_LABELS));
+const VALID_EXPENSE_CATEGORIES = new Set(Object.keys(EXPENSE_CATEGORY_LABELS));
 
 export function buildEventsListQuery(params: {
   shopId: string;
@@ -143,4 +145,48 @@ export function sortTasksPendingFirst<T extends { status: string; dueDate: Date 
     if (!b.dueDate) return -1;
     return a.dueDate.getTime() - b.dueDate.getTime();
   });
+}
+
+export function buildExpensesListWhere(params: {
+  shopId: string;
+  q?: string;
+  category?: string;
+  eventId?: string;
+  vendorId?: string;
+  from?: string;
+  to?: string;
+}): Prisma.ExpenseWhereInput {
+  const q = params.q?.trim() ?? "";
+  const category = params.category?.trim() ?? "";
+  const eventId = params.eventId?.trim() ?? "";
+  const vendorId = params.vendorId?.trim() ?? "";
+  const from = params.from?.trim() ?? "";
+  const to = params.to?.trim() ?? "";
+
+  const where: Prisma.ExpenseWhereInput = { shopId: params.shopId };
+  if (VALID_EXPENSE_CATEGORIES.has(category)) {
+    where.category = category as ExpenseCategory;
+  }
+  if (eventId) {
+    where.eventId = eventId;
+  }
+  if (vendorId) {
+    where.eventVendor = { vendorId };
+  }
+  if (from || to) {
+    where.expenseDate = {
+      ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
+      ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
+    };
+  }
+  if (q) {
+    where.OR = [
+      { title: { contains: q, mode: "insensitive" } },
+      { description: { contains: q, mode: "insensitive" } },
+      { event: { name: { contains: q, mode: "insensitive" } } },
+      { eventVendor: { vendor: { vendorName: { contains: q, mode: "insensitive" } } } },
+    ];
+  }
+
+  return where;
 }

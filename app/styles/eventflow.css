@@ -1017,6 +1017,172 @@
   color: var(--ef-critical);
 }
 
+/* Printable Event Run-Sheet */
+.ef-print-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.ef-print-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-md);
+  background: var(--ef-surface);
+}
+
+.ef-print-tip {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ef-text-subdued);
+}
+
+.ef-print-sheet {
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  padding: 28px 32px;
+  box-shadow: var(--ef-shadow-sm);
+}
+
+.ef-print-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #111827;
+  margin-bottom: 20px;
+}
+
+.ef-print-kicker {
+  margin: 0 0 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #4b5563;
+}
+
+.ef-print-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.ef-print-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ef-print-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid #9ca3af;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.ef-print-section {
+  margin-bottom: 20px;
+  break-inside: avoid;
+}
+
+.ef-print-heading {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 4px;
+}
+
+.ef-print-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.ef-print-meta-grid dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6b7280;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.ef-print-meta-grid dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.ef-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.ef-print-table th,
+.ef-print-table td {
+  border: 1px solid #d1d5db;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.ef-print-table th {
+  background: #f3f4f6;
+  font-weight: 700;
+}
+
+.ef-print-notes {
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  font-size: 0.875rem;
+}
+
+.ef-print-empty {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+@media print {
+  body,
+  .ef-shell {
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  s-app-nav,
+  .ef-no-print {
+    display: none !important;
+  }
+
+  .ef-print-page {
+    max-width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  .ef-print-sheet {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ef-kpi-card,
   .ef-chip-link-wrap,

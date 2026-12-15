@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useNavigate } from "react-router";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
@@ -12,6 +13,7 @@ import {
   sumDecimals,
 } from "../lib/finance.server";
 import { EVENT_STATUS_LABELS, formatStartTime } from "../lib/format";
+import { downloadProtectedCsv } from "../lib/download-csv";
 import {
   FilterDateField,
   FilterTextField,
@@ -170,11 +172,13 @@ export default function EventsListPage() {
     events,
   } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
+  const shopify = useAppBridge();
 
   const [typeFilter, setTypeFilter] = useState(filters.eventType);
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     setTypeFilter(filters.eventType);
@@ -200,6 +204,32 @@ export default function EventsListPage() {
     navigate(buildEventsUrl({ page: targetPage }));
   };
   const calculateProfitHref = buildEventsUrl({ forceProfit: true });
+  const buildExportUrl = () => {
+    const params = new URLSearchParams();
+    if (filters.q) params.set("q", filters.q);
+    if (filters.status) params.set("status", filters.status);
+    if (filters.upcoming) params.set("upcoming", filters.upcoming);
+    if (filters.eventType) params.set("eventType", filters.eventType);
+    if (filters.from) params.set("from", filters.from);
+    if (filters.to) params.set("to", filters.to);
+    const qs = params.toString();
+    return qs ? `/app/events/export?${qs}` : "/app/events/export";
+  };
+
+  const handleExportCsv = async () => {
+    setIsExporting(true);
+    const result = await downloadProtectedCsv(buildExportUrl(), "eventflow-events.csv");
+    setIsExporting(false);
+    if (!result.ok) {
+      shopify.toast.show(result.error, { isError: true });
+      return;
+    }
+    shopify.toast.show(
+      result.truncated
+        ? `Exported first ${result.limit ?? "2000"} matching events.`
+        : "Events CSV exported.",
+    );
+  };
 
   const hasActiveFilters = Boolean(
     filters.q ||
@@ -332,6 +362,15 @@ export default function EventsListPage() {
                     Calculate profit
                   </s-button>
                 ) : null}
+                <s-button
+                  variant="secondary"
+                  icon="export"
+                  disabled={isExporting || totalCount === 0}
+                  {...(isExporting ? { loading: true } : {})}
+                  onClick={handleExportCsv}
+                >
+                  Export CSV
+                </s-button>
                 <s-button
                   variant={viewMode === "table" ? "primary" : "secondary"}
                   icon="list-bulleted"

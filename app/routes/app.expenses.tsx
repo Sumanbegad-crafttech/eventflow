@@ -3,13 +3,17 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "re
 import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
-import type { ExpenseCategory, Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
-import { buildExpensesOrderBy } from "../models/list-queries.server";
+import {
+  buildExpensesListWhere,
+  buildExpensesOrderBy,
+} from "../models/list-queries.server";
 import { createExpense, deleteExpense, updateExpense } from "../models/expense.server";
 import { expenseFormSchema, parseFormWithSchema } from "../lib/validation.server";
 import { sumDecimals } from "../lib/finance.server";
+import { downloadProtectedCsv } from "../lib/download-csv";
 import { EXPENSE_CATEGORY_LABELS, formatMoney } from "../lib/format";
 import {
   FilterDateField,
@@ -40,8 +44,6 @@ const EXPENSE_CHART_TONES: Record<string, CategoryDatum["tone"]> = {
   OTHER: "neutral",
 };
 
-const VALID_CATEGORIES = new Set(Object.keys(EXPENSE_CATEGORY_LABELS));
-
 interface ActionResponse {
   ok: boolean;
   intent?: string;
@@ -60,31 +62,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const from = url.searchParams.get("from")?.trim() ?? "";
   const to = url.searchParams.get("to")?.trim() ?? "";
   const orderBy = buildExpensesOrderBy();
-
-  const where: Prisma.ExpenseWhereInput = { shopId: shop.id };
-  if (VALID_CATEGORIES.has(categoryParam)) {
-    where.category = categoryParam as ExpenseCategory;
-  }
-  if (eventIdParam) {
-    where.eventId = eventIdParam;
-  }
-  if (vendorIdParam) {
-    where.eventVendor = { vendorId: vendorIdParam };
-  }
-  if (from || to) {
-    where.expenseDate = {
-      ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
-      ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
-    };
-  }
-  if (q) {
-    where.OR = [
-      { title: { contains: q, mode: "insensitive" } },
-      { description: { contains: q, mode: "insensitive" } },
-      { event: { name: { contains: q, mode: "insensitive" } } },
-      { eventVendor: { vendor: { vendorName: { contains: q, mode: "insensitive" } } } },
-    ];
-  }
+  const where = buildExpensesListWhere({
+    shopId: shop.id,
+    q,
+    category: categoryParam,
+    eventId: eventIdParam,
+    vendorId: vendorIdParam,
+    from,
+    to,
+  });
 
   const [events, vendors, expenses] = await Promise.all([
     prisma.event.findMany({
@@ -300,6 +286,34 @@ export default function ExpensesPage() {
   const [expenseDate, setExpenseDate] = useState(new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const buildExportUrl = () => {
+    const params = new URLSearchParams();
+    if (filters.q) params.set("q", filters.q);
+    if (filters.category) params.set("category", filters.category);
+    if (filters.eventId) params.set("eventId", filters.eventId);
+    if (filters.vendorId) params.set("vendorId", filters.vendorId);
+    if (filters.from) params.set("from", filters.from);
+    if (filters.to) params.set("to", filters.to);
+    const qs = params.toString();
+    return qs ? `/app/expenses/export?${qs}` : "/app/expenses/export";
+  };
+
+  const handleExportCsv = async () => {
+    setIsExporting(true);
+    const result = await downloadProtectedCsv(buildExportUrl(), "eventflow-expenses.csv");
+    setIsExporting(false);
+    if (!result.ok) {
+      shopify.toast.show(result.error, { isError: true });
+      return;
+    }
+    shopify.toast.show(
+      result.truncated
+        ? `Exported first ${result.limit ?? "2000"} matching expenses.`
+        : "Expenses CSV exported.",
+    );
+  };
 
   useEffect(() => {
     setEventFilter(filters.eventId);
@@ -710,6 +724,15 @@ export default function ExpensesPage() {
                   nounPlural: "expenses",
                 })}
               </s-text>
+              <s-button
+                variant="secondary"
+                icon="export"
+                disabled={isExporting || expenses.length === 0}
+                {...(isExporting ? { loading: true } : {})}
+                onClick={handleExportCsv}
+              >
+                Export CSV
+              </s-button>
             </div>
 
           {expenses.length === 0 ? (

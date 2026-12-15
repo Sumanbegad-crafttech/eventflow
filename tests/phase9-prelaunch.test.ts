@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { CSV_EXPORT_ROW_LIMIT, sanitizeCsvCell, serializeCsv } from "../app/lib/csv";
 import { formatStartTime, normalizeStartTime } from "../app/lib/format";
 import { buildWhatsAppUrl, normalizePhoneForWhatsApp } from "../app/lib/whatsapp";
 import { eventNotesSchema, createEventSchema, parseFormWithSchema } from "../app/lib/validation.server";
@@ -11,18 +12,50 @@ import {
   DEFAULT_TASK_TEMPLATES,
   resolveEventTaskCategoryKey,
 } from "../app/models/default-tasks.server";
-import { createEvent, updateEvent, updateEventNotes } from "../app/models/event.server";
+import { assignVendorToEvent, createEvent, updateEvent, updateEventNotes } from "../app/models/event.server";
+import { createExpense } from "../app/models/expense.server";
 import {
   updateShopSettings,
   updateShopSetupChecklist,
 } from "../app/models/shop-setup.server";
 import { deleteTask, updateTask } from "../app/models/task.server";
+import { createVendor } from "../app/models/vendor.server";
 import { normalizeWebhookOrderPayload, processNormalizedOrder } from "../app/services/orders.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
 
+const mockState = vi.hoisted(() => ({
+  shop: null as null | {
+    id: string;
+    shopDomain: string;
+    name: string;
+    currencyCode: string | null;
+    ianaTimezone: string | null;
+    metadataSyncedAt: Date | null;
+  },
+  db: null as unknown as PrismaClient,
+}));
+
+vi.mock("../app/db.server", () => ({
+  get default() {
+    return mockState.db;
+  },
+}));
+
+vi.mock("../app/models/shop.server", () => ({
+  requireAuthenticatedShop: async () => ({
+    shop: mockState.shop,
+    admin: {},
+    redirect: (to: string) => new Response(null, { status: 302, headers: { Location: to } }),
+  }),
+}));
+
+import { loader as eventsExportLoader } from "../app/routes/app.events.export";
+import { loader as expensesExportLoader } from "../app/routes/app.expenses.export";
+import { loader as printSummaryLoader } from "../app/routes/app.events.$id.print";
+
 const testDbUrl = resolveTestDatabaseUrl();
 
-describe("Phase 9 Batch 1: Start Time, Event Notes & WhatsApp Helper", () => {
+describe("Phase 9 Pre-Launch Batches 1-4", () => {
   let prisma: PrismaClient;
 
   beforeAll(async () => {
@@ -30,6 +63,7 @@ describe("Phase 9 Batch 1: Start Time, Event Notes & WhatsApp Helper", () => {
       datasources: { db: { url: testDbUrl } },
     });
     await prisma.$connect();
+    mockState.db = prisma;
   });
 
   afterAll(async () => {
@@ -547,5 +581,232 @@ describe("Phase 9 Batch 1: Start Time, Event Notes & WhatsApp Helper", () => {
     expect(await prisma.task.count({ where: { shopId: shopB.id, eventId: shopBEvent.id } })).toBe(
       DEFAULT_TASK_TEMPLATES.anniversary.length,
     );
+  });
+
+  it("Batch 4: prevents CSV formula injection, writes UTF-8 BOM + Hindi/Rupee text, excludes profit from Events CSV, respects filters & shop isolation, and renders money-free Print Summary", async () => {
+    expect(sanitizeCsvCell("=CMD()")).toBe("'=CMD()");
+    expect(sanitizeCsvCell("+1+1")).toBe("'+1+1");
+    expect(sanitizeCsvCell("-100")).toBe("'-100");
+    expect(sanitizeCsvCell("@SUM(A1:A2)")).toBe("'@SUM(A1:A2)");
+    expect(sanitizeCsvCell(" =evil")).toBe("' =evil");
+    expect(sanitizeCsvCell("75000.00")).toBe("75000.00");
+
+    const sampleCsv = serializeCsv(["Name", "Note"], [["प्रिया शर्मा ₹", "Line 1, Line 2"]]);
+    expect(sampleCsv.startsWith("\uFEFF")).toBe(true);
+    expect(sampleCsv).toContain("प्रिया शर्मा ₹");
+    expect(sampleCsv).toContain('"Line 1, Line 2"');
+
+    const [shopA, shopB] = await Promise.all([
+      prisma.shop.create({
+        data: {
+          shopDomain: "p9-b4-a.myshopify.com",
+          name: "Print Export Store A",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+      prisma.shop.create({
+        data: {
+          shopDomain: "p9-b4-b.myshopify.com",
+          name: "Print Export Store B",
+          currencyCode: "USD",
+          ianaTimezone: "America/New_York",
+        },
+      }),
+    ]);
+    mockState.shop = shopA;
+
+    const eventA = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "प्रिया शर्मा",
+        customerEmail: "priya@example.com",
+        customerPhone: "9876543210",
+        name: "=HYPERLINK(\"http://bad\") Wedding",
+        eventType: "Wedding",
+        eventDate: new Date("2028-02-15T00:00:00.000Z"),
+        startTime: "19:00",
+        eventLocation: "उदयपुर Palace",
+        guestCount: 300,
+        packageTitle: "Royal ₹ Package",
+        sellingAmount: "100000.00",
+        taxAmount: "5000.00",
+        estimatedBudget: "40000.00",
+        status: "CONFIRMED",
+        notes: "Special entry lighting",
+      },
+      prisma,
+    );
+    const otherEventA = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Rohan",
+        customerEmail: "rohan@example.com",
+        customerPhone: null,
+        name: "Rohan Birthday",
+        eventType: "Birthday",
+        eventDate: new Date("2028-03-10T00:00:00.000Z"),
+        startTime: null,
+        eventLocation: "Pune",
+        guestCount: 40,
+        packageTitle: null,
+        sellingAmount: "20000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CANCELLED",
+        notes: null,
+      },
+      prisma,
+    );
+    await createEvent(
+      shopB.id,
+      "USD",
+      {
+        customerId: null,
+        customerName: "Shop B Cust",
+        customerEmail: "b@example.com",
+        customerPhone: null,
+        name: "Shop B Secret Gala",
+        eventType: "Corporate",
+        eventDate: new Date("2028-04-01T00:00:00.000Z"),
+        startTime: "10:00",
+        eventLocation: "NYC",
+        guestCount: 100,
+        packageTitle: null,
+        sellingAmount: "99999.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+
+    const vendor = await createVendor(
+      shopA.id,
+      "INR",
+      {
+        vendorName: "Lumina Lights",
+        businessName: "Lumina Co",
+        contactNumber: "9811100000",
+        email: "lights@example.com",
+        serviceCategory: "DECORATOR",
+        charges: "25000.00",
+        notes: null,
+      },
+      prisma,
+    );
+    await assignVendorToEvent(
+      shopA.id,
+      "INR",
+      eventA.id,
+      { vendorId: vendor.id, agreedCharge: "22000.00", notes: "Stage lights" },
+      prisma,
+    );
+    const evAssign = await prisma.eventVendor.findFirstOrThrow({
+      where: { shopId: shopA.id, eventId: eventA.id },
+    });
+
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: eventA.id,
+        eventVendorId: evAssign.id,
+        title: "+100 Lighting Deposit",
+        category: "DECORATION",
+        amount: "12000.00",
+        expenseDate: new Date("2028-01-10T00:00:00.000Z"),
+        description: "@note test",
+      },
+      prisma,
+    );
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: otherEventA.id,
+        eventVendorId: null,
+        title: "Cake order",
+        category: "CATERING",
+        amount: "3000.00",
+        expenseDate: new Date("2028-01-12T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+
+    // 1) Events CSV export: status filter, BOM, formula injection neutralized, plain Decimal money, NO profit, Shop B excluded
+    const eventsCsvRes = await eventsExportLoader({
+      request: new Request("https://app.example/app/events/export?status=CONFIRMED"),
+      params: {},
+      context: {},
+    } as never);
+    expect(eventsCsvRes.headers.get("Content-Type")).toContain("text/csv");
+    expect(eventsCsvRes.headers.get("Content-Disposition")).toMatch(/eventflow-events-\d{4}-\d{2}-\d{2}\.csv/);
+    expect(eventsCsvRes.headers.get("X-EventFlow-Export-Limit")).toBe(String(CSV_EXPORT_ROW_LIMIT));
+    const eventsBytes = new Uint8Array(await eventsCsvRes.arrayBuffer());
+    expect(Array.from(eventsBytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    const eventsCsvText = Buffer.from(eventsBytes).toString("utf8");
+    expect(eventsCsvText.startsWith("\uFEFF")).toBe(true);
+    expect(eventsCsvText).toContain("'=HYPERLINK");
+    expect(eventsCsvText).toContain("प्रिया शर्मा");
+    expect(eventsCsvText).toContain("7:00 PM");
+    expect(eventsCsvText).toContain("100000.00");
+    expect(eventsCsvText).toContain("5000.00");
+    expect(eventsCsvText).toContain("12000.00");
+    expect(eventsCsvText).not.toContain("Rohan Birthday");
+    expect(eventsCsvText).not.toContain("Shop B Secret Gala");
+    expect(eventsCsvText.toLowerCase()).not.toContain("profit");
+    expect(eventsCsvText.toLowerCase()).not.toContain("margin");
+
+    // 2) Expenses CSV export: vendor filter + formula sanitization
+    const expensesCsvRes = await expensesExportLoader({
+      request: new Request(`https://app.example/app/expenses/export?vendorId=${vendor.id}`),
+      params: {},
+      context: {},
+    } as never);
+    const expensesBytes = new Uint8Array(await expensesCsvRes.arrayBuffer());
+    expect(Array.from(expensesBytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    const expensesCsvText = Buffer.from(expensesBytes).toString("utf8");
+    expect(expensesCsvText.startsWith("\uFEFF")).toBe(true);
+    expect(expensesCsvText).toContain("'+100 Lighting Deposit");
+    expect(expensesCsvText).toContain("'@note test");
+    expect(expensesCsvText).toContain("Lumina Lights");
+    expect(expensesCsvText).toContain("12000.00");
+    expect(expensesCsvText).not.toContain("Cake order");
+
+    // 3) Printable summary: includes startTime, contact, vendors + contact, tasks, notes; ZERO money or profit
+    const printData = await printSummaryLoader({
+      request: new Request(`https://app.example/app/events/${eventA.id}/print`),
+      params: { id: eventA.id },
+      context: {},
+    } as never);
+    expect(printData.event.startTimeFormatted).toBe("7:00 PM");
+    expect(printData.event.customer.phone).toBe("9876543210");
+    expect(printData.event.assignedVendors[0].contactNumber).toBe("9811100000");
+    expect(printData.event.tasks.length).toBeGreaterThanOrEqual(8);
+    expect(printData.event.notes).toBe("Special entry lighting");
+    const serializedPrint = JSON.stringify(printData);
+    expect(serializedPrint).not.toContain("100000.00");
+    expect(serializedPrint).not.toContain("22000.00");
+    expect(serializedPrint).not.toContain("sellingAmount");
+    expect(serializedPrint).not.toContain("agreedCharge");
+    expect(serializedPrint).not.toContain("estimatedBudget");
+    expect(serializedPrint).not.toContain("profit");
+
+    // Cross-shop print access returns 404
+    mockState.shop = shopB;
+    await expect(
+      printSummaryLoader({
+        request: new Request(`https://app.example/app/events/${eventA.id}/print`),
+        params: { id: eventA.id },
+        context: {},
+      } as never),
+    ).rejects.toThrow();
   });
 });
