@@ -281,12 +281,11 @@ export default function BookingsListPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero ef-card--bookings">
+        <div className="ef-hero">
           <SectionHeader
             title="Bookings Pipeline"
             subtitle="Sync Shopify storefront orders, verify payment status, and confirm bookings ready for events"
             icon="order"
-            topic="bookings"
           />
         </div>
 
@@ -301,7 +300,6 @@ export default function BookingsListPage() {
           hiddenParams={{ status: filters.status }}
           extraFilterCount={extraFilterCount}
           chips={chips}
-          topic="bookings"
           showApplyInPanel
           onClearChip={(keys) => {
             if (keys.includes("eventType")) setTypeFilter("");
@@ -332,7 +330,7 @@ export default function BookingsListPage() {
           />
         </ListFiltersBar>
 
-        <section className="ef-card ef-card--bookings">
+        <section className="ef-card">
           <s-stack direction="block" gap="base">
             <div className="ef-result-bar">
               <s-text color="subdued">
@@ -359,7 +357,7 @@ export default function BookingsListPage() {
                 tone="accent"
               />
             ) : (
-              <div className="ef-table-wrap ef-topic--bookings">
+              <div className="ef-table-wrap">
                 <PaginatedTable
                   hasNextPage={hasNextPage}
                   hasPreviousPage={hasPreviousPage}
@@ -397,15 +395,13 @@ export default function BookingsListPage() {
                           </s-badge>
                         </s-table-cell>
                         <s-table-cell>
-                          <s-badge tone="info" icon="calendar">
+                          <s-badge tone="neutral" icon="calendar">
                             {b.eventType}
                           </s-badge>
                         </s-table-cell>
                         <s-table-cell>
                           <s-stack direction="inline" alignItems="center" gap="small-200">
-                            <span className="ef-topic--events">
-                              <DateBlockBadge value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
-                            </span>
+                            <DateBlockBadge value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
                             <DateDisplay value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
                           </s-stack>
                         </s-table-cell>

@@ -205,13 +205,13 @@ export default function BookingDetailPage() {
 
       {/* Top Summary & Status Progress Stepper */}
       <s-stack direction="block" gap="base">
-        <div className="ef-hero ef-card--bookings">
+        <div className="ef-hero">
           <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
             <s-stack direction="inline" alignItems="center" gap="base">
               <InitialsAvatar name={booking.customerName} />
               <s-stack direction="block" gap="small-100">
                 <s-stack direction="inline" alignItems="center" gap="small-200">
-                  <s-badge tone="info" icon="calendar">
+                  <s-badge tone="neutral" icon="calendar">
                     {booking.eventType}
                   </s-badge>
                   {booking.shopifyOrder ? (
@@ -276,19 +276,16 @@ export default function BookingDetailPage() {
         <div className="ef-two-col">
         {/* Left Column: Event Details, Customer Contact, Shopify Order Mirror */}
         <s-stack direction="block" gap="base">
-          <div className="ef-card ef-card--events">
+          <div className="ef-card">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title="Event Details"
                 subtitle="Package, date, venue, and customer notes"
                 icon="calendar"
-                topic="events"
               />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(190px, 1fr))" gap="base">
                 <s-stack direction="inline" alignItems="center" gap="small-200">
-                  <span className="ef-topic--events">
-                    <DateBlockBadge value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
-                  </span>
+                  <DateBlockBadge value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
                   <s-stack direction="block" gap="small-100">
                     <s-text color="subdued">Event Date</s-text>
                     <DateDisplay value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
@@ -299,7 +296,7 @@ export default function BookingDetailPage() {
                 </s-stack>
                 <s-stack direction="block" gap="small-100">
                   <s-text color="subdued">Event Type</s-text>
-                  <s-badge tone="info" icon="calendar">
+                  <s-badge tone="neutral" icon="calendar">
                     {booking.eventType}
                   </s-badge>
                 </s-stack>
@@ -336,13 +333,12 @@ export default function BookingDetailPage() {
             </s-stack>
           </div>
 
-          <div className="ef-card ef-card--customer">
+          <div className="ef-card">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title="Customer Details"
                 subtitle="Direct contact information"
                 icon="person"
-                topic="customer"
               />
               <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
                 <s-stack direction="inline" alignItems="center" gap="base">
@@ -402,13 +398,12 @@ export default function BookingDetailPage() {
           </div>
 
           {booking.shopifyOrder ? (
-            <div className="ef-card ef-card--bookings">
+            <div className="ef-card">
               <s-stack direction="block" gap="base">
                 <SectionHeader
                   title="Shopify Order Mirror"
                   subtitle="Synced order reference from your Shopify store"
                   icon="order"
-                  topic="bookings"
                 />
                 <s-grid gridTemplateColumns="repeat(auto-fit, minmax(170px, 1fr))" gap="base">
                   <s-stack direction="block" gap="small-100">
@@ -435,12 +430,12 @@ export default function BookingDetailPage() {
 
         {/* Right Sticky Column: Amount, Statuses & Primary Actions */}
         <div className="ef-sticky-card">
-          <div className="ef-card ef-card--bookings">
+          <div className="ef-card">
             <s-stack direction="block" gap="base">
-              <SectionHeader title="Booking Summary" icon="money" topic="bookings" />
+              <SectionHeader title="Booking Summary" icon="money" />
               <s-stack direction="block" gap="small-100">
-                <s-text color="subdued">Booking Amount</s-text>
-                <div style={{ fontSize: "1.4rem" }}>
+                <span className="ef-kpi-label">Booking Amount</span>
+                <div className="ef-kpi-value">
                   <MoneyDisplay
                     amount={booking.bookingAmount}
                     currencyCode={booking.currencyCode}
