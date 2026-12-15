@@ -26,7 +26,7 @@ import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
-import { InitialsAvatar, SectionHeader } from "../components/DesignPrimitives";
+import { InitialsAvatar, PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 const VALID_CATEGORIES = new Set(Object.keys(VENDOR_CATEGORY_LABELS));
@@ -416,22 +416,21 @@ export default function VendorsPage() {
 
   return (
     <s-page heading="Vendors" inlineSize="large">
-      <s-button slot="primary-action" variant="primary" icon="plus" onClick={openCreateForm}>
-        Add Vendor
-      </s-button>
-
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero">
-          <SectionHeader
-            title="Vendors Directory"
-            subtitle="Manage photographers, decorators, caterers, and live date availability"
-            icon="team"
-          />
-        </div>
+        <PageHeaderBand
+          eyebrow="Vendors"
+          title="Vendors Directory"
+          subtitle="Manage photographers, decorators, caterers, and live date availability"
+          primaryAction={{
+            label: "Add Vendor",
+            icon: "plus",
+            onClick: openCreateForm,
+          }}
+        />
 
         {showForm ? (
           <div className="ef-card">

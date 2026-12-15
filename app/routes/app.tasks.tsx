@@ -35,7 +35,7 @@ import { DateDisplay } from "../components/DateDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
-import { SectionHeader } from "../components/DesignPrimitives";
+import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 
 interface ActionResponse {
   ok: boolean;
@@ -391,28 +391,21 @@ export default function TasksPage() {
 
   return (
     <s-page heading="Tasks" inlineSize="large">
-      {events.length > 0 ? (
-        <s-button slot="primary-action" variant="primary" icon="plus" onClick={openCreateForm}>
-          Add Task
-        </s-button>
-      ) : (
-        <s-button slot="primary-action" variant="primary" icon="plus" href="/app/events/new">
-          Create Event First
-        </s-button>
-      )}
-
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero">
-          <SectionHeader
-            title="Tasks & Deadlines"
-            subtitle="Track overdue items first, manage priorities, and complete event milestones"
-            icon="clipboard-checklist"
-          />
-        </div>
+        <PageHeaderBand
+          eyebrow="Tasks"
+          title="Tasks & Deadlines"
+          subtitle="Track overdue items first, manage priorities, and complete event milestones"
+          primaryAction={
+            events.length > 0
+              ? { label: "Add Task", icon: "plus", onClick: openCreateForm }
+              : { label: "Create Event First", icon: "plus", href: "/app/events/new" }
+          }
+        />
 
         {showForm ? (
           <div className="ef-card">

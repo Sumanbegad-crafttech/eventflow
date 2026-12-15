@@ -32,7 +32,7 @@ import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
-import { SectionHeader } from "../components/DesignPrimitives";
+import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 import { CategoryBreakdownChart, type CategoryDatum } from "../components/MiniCharts";
 
 const EXPENSE_CHART_TONES: Record<string, CategoryDatum["tone"]> = {
@@ -430,28 +430,21 @@ export default function ExpensesPage() {
 
   return (
     <s-page heading="Expenses" inlineSize="large">
-      {events.length > 0 ? (
-        <s-button slot="primary-action" variant="primary" icon="plus" onClick={openCreateForm}>
-          Add Expense
-        </s-button>
-      ) : (
-        <s-button slot="primary-action" variant="primary" icon="plus" href="/app/events/new">
-          Create Event First
-        </s-button>
-      )}
-
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero">
-          <SectionHeader
-            title="Expenses Ledger"
-            subtitle="Track actual event costs, category mix, and filtered totals"
-            icon="receipt-rupee"
-          />
-        </div>
+        <PageHeaderBand
+          eyebrow="Expenses"
+          title="Expenses Ledger"
+          subtitle="Track actual event costs, category mix, and filtered totals"
+          primaryAction={
+            events.length > 0
+              ? { label: "Add Expense", icon: "plus", onClick: openCreateForm }
+              : { label: "Create Event First", icon: "plus", href: "/app/events/new" }
+          }
+        />
 
         {showForm ? (
           <div className="ef-card">

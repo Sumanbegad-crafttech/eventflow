@@ -7,7 +7,7 @@ import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { updateShopSettings } from "../models/shop-setup.server";
 import { parseFormWithSchema, shopSettingsSchema } from "../lib/validation.server";
-import { SectionHeader } from "../components/DesignPrimitives";
+import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 
 interface ActionResponse {
@@ -86,22 +86,19 @@ export default function SettingsPage() {
 
   return (
     <s-page heading="Settings" inlineSize="large">
-      <s-button slot="secondary-actions" href="/app">
-        Back to Dashboard
-      </s-button>
-
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero">
-          <SectionHeader
-            title="Store Settings"
-            subtitle="Configure task automation and inspect store defaults"
-            icon="settings"
-          />
-        </div>
+        <PageHeaderBand
+          eyebrow="Configuration"
+          title="Store Settings"
+          subtitle="Configure task automation and inspect store defaults"
+          secondaryActions={[
+            { label: "Back to Dashboard", href: "/app", icon: "arrow-left" },
+          ]}
+        />
 
         <section className="ef-card">
           <s-stack direction="block" gap="base">
