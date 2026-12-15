@@ -89,6 +89,28 @@ export interface PublicEventMetrics {
   vendorBreakdowns: VendorPaymentBreakdown[];
 }
 
+export interface CustomerPaymentsSummary {
+  receivedAmount: string;
+  balanceDue: string;
+}
+
+/**
+ * Computes customer payments received and balance due (gross selling amount minus received).
+ * Does NOT affect revenue or profit formulas.
+ */
+export function calculateCustomerPaymentsSummary(
+  sellingAmount: DecimalInput,
+  paymentAmounts: DecimalInput[],
+): CustomerPaymentsSummary {
+  const selling = toDecimal(sellingAmount);
+  const received = sumDecimals(paymentAmounts);
+  const balanceDue = selling.minus(received);
+  return {
+    receivedAmount: received.toFixed(2),
+    balanceDue: balanceDue.toFixed(2),
+  };
+}
+
 export interface EventProfitMetrics {
   profitSoFar: string;
   projectedProfit: string;
@@ -262,6 +284,7 @@ export interface DashboardEventFinanceInput {
   estimatedBudget: DecimalInput;
   assignments: Array<EventVendorAssignmentInput & { vendorId?: string }>;
   expenses: EventExpenseInput[];
+  payments?: Array<{ amount: DecimalInput }>;
 }
 
 export interface DashboardPublicFinanceSummary {
@@ -269,6 +292,7 @@ export interface DashboardPublicFinanceSummary {
   totalExpensesPaid: string;
   pendingVendorPayments: string;
   pendingVendorsCount: number;
+  balanceDue: string;
 }
 
 export interface DashboardRiskEvent {
@@ -295,6 +319,7 @@ export function calculateDashboardPublicFinanceSummary(
   let totalRevenue = new Decimal(0);
   let totalExpensesPaid = new Decimal(0);
   let pendingVendorPayments = new Decimal(0);
+  let totalBalanceDue = new Decimal(0);
   const pendingVendorKeySet = new Set<string>();
 
   for (const ev of events) {
@@ -306,11 +331,16 @@ export function calculateDashboardPublicFinanceSummary(
       assignments: ev.assignments,
       expenses: ev.expenses,
     });
+    const paymentSummary = calculateCustomerPaymentsSummary(
+      ev.sellingAmount,
+      (ev.payments ?? []).map((p) => p.amount),
+    );
     totalRevenue = totalRevenue.plus(toDecimal(metrics.revenue));
     totalExpensesPaid = totalExpensesPaid.plus(toDecimal(metrics.paidSoFar));
     pendingVendorPayments = pendingVendorPayments.plus(
       toDecimal(metrics.pendingVendorPayments),
     );
+    totalBalanceDue = totalBalanceDue.plus(toDecimal(paymentSummary.balanceDue));
     metrics.vendorBreakdowns.forEach((vb, idx) => {
       if (toDecimal(vb.pendingAmount).gt(0)) {
         const key = ev.assignments[idx]?.vendorId ?? vb.eventVendorId;
@@ -324,6 +354,7 @@ export function calculateDashboardPublicFinanceSummary(
     totalExpensesPaid: totalExpensesPaid.toFixed(2),
     pendingVendorPayments: pendingVendorPayments.toFixed(2),
     pendingVendorsCount: pendingVendorKeySet.size,
+    balanceDue: totalBalanceDue.toFixed(2),
   };
 }
 

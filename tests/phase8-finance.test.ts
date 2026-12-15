@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  calculateCustomerPaymentsSummary,
   calculateDashboardProfitSummary,
   calculateDashboardPublicFinanceSummary,
   calculateEventMetrics,
@@ -20,6 +21,7 @@ import {
   removeVendorFromEventWithSummary,
 } from "../app/models/event.server";
 import { createExpense, updateExpense } from "../app/models/expense.server";
+import { createEventPayment, deleteEventPayment } from "../app/models/event-payment.server";
 import { createVendor } from "../app/models/vendor.server";
 import {
   normalizeWebhookOrderPayload,
@@ -1632,5 +1634,249 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
     expect(filteredRes.perVendorTotals).toEqual([
       { vendorId: vAlpha.id, vendorName: "Alpha Decor", count: 2, total: "15000.00" },
     ]);
+  });
+
+  it("Batch 6: computes Decimal received & balanceDue independently of profit, auto-creates 1 payment for paid Shopify orders (no duplicates), enforces shop isolation, and excludes cancelled events on Dashboard", async () => {
+    // 1) Pure Decimal payment math + zero effect on profit formulas
+    const paySummary = calculateCustomerPaymentsSummary("75000.00", ["25000.55", "14999.45"]);
+    expect(paySummary).toEqual({
+      receivedAmount: "40000.00",
+      balanceDue: "35000.00",
+    });
+
+    const dashPub = calculateDashboardPublicFinanceSummary([
+      {
+        id: "e1",
+        name: "Active",
+        status: "CONFIRMED",
+        sellingAmount: "75000.00",
+        taxAmount: "5000.00",
+        estimatedBudget: "30000.00",
+        assignments: [],
+        expenses: [{ amount: "10000.00" }],
+        payments: [{ amount: "25000.55" }, { amount: "14999.45" }],
+      },
+      {
+        id: "e2",
+        name: "Cancelled",
+        status: "CANCELLED",
+        sellingAmount: "99999.00",
+        taxAmount: "0.00",
+        estimatedBudget: "10000.00",
+        assignments: [],
+        expenses: [],
+        payments: [],
+      },
+    ]);
+    expect(dashPub.balanceDue).toBe("35000.00");
+
+    // 2) Paid Shopify order booking conversion -> auto-creates ONE EventPayment, never duplicated on retry
+    const [shopA, shopB] = await Promise.all([
+      prisma.shop.create({
+        data: {
+          shopDomain: "p8-pay-a.myshopify.com",
+          name: "Pay Store A",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+      prisma.shop.create({
+        data: {
+          shopDomain: "p8-pay-b.myshopify.com",
+          name: "Pay Store B",
+          currencyCode: "USD",
+          ianaTimezone: "America/New_York",
+        },
+      }),
+    ]);
+    mockState.shop = shopA;
+
+    const custA = await prisma.customer.create({
+      data: {
+        shopId: shopA.id,
+        fullName: "Kiran Patel",
+        email: "kiran@example.com",
+      },
+    });
+    const paidOrder = await prisma.shopifyOrder.create({
+      data: {
+        shopId: shopA.id,
+        shopifyOrderId: "gid://shopify/Order/77001",
+        orderName: "#7701",
+        totalPrice: "75000.00",
+        currencyCode: "INR",
+        financialStatus: "paid",
+        fulfillmentStatus: "UNFULFILLED",
+      },
+    });
+    const unpaidOrder = await prisma.shopifyOrder.create({
+      data: {
+        shopId: shopA.id,
+        shopifyOrderId: "gid://shopify/Order/77002",
+        orderName: "#7702",
+        totalPrice: "40000.00",
+        currencyCode: "INR",
+        financialStatus: "PENDING",
+        fulfillmentStatus: "UNFULFILLED",
+      },
+    });
+
+    const paidBooking = await prisma.booking.create({
+      data: {
+        shopId: shopA.id,
+        customerId: custA.id,
+        shopifyOrderDbId: paidOrder.id,
+        shopifyLineItemId: "gid://shopify/LineItem/770011",
+        customerName: "Kiran Patel",
+        customerEmail: "kiran@example.com",
+        customerPhone: "9811100000",
+        eventType: "Wedding",
+        eventDate: new Date("2027-12-01T00:00:00.000Z"),
+        eventLocation: "Ahmedabad",
+        packageTitle: "Royal Package",
+        bookingAmount: "75000.00",
+        taxAmount: "5000.00",
+        currencyCode: "INR",
+        status: "CONFIRMED",
+      },
+    });
+    const unpaidBooking = await prisma.booking.create({
+      data: {
+        shopId: shopA.id,
+        customerId: custA.id,
+        shopifyOrderDbId: unpaidOrder.id,
+        shopifyLineItemId: "gid://shopify/LineItem/770021",
+        customerName: "Kiran Patel",
+        customerEmail: "kiran@example.com",
+        customerPhone: "9811100000",
+        eventType: "Reception",
+        eventDate: new Date("2027-12-05T00:00:00.000Z"),
+        eventLocation: "Surat",
+        packageTitle: "Classic Package",
+        bookingAmount: "40000.00",
+        taxAmount: "0.00",
+        currencyCode: "INR",
+        status: "CONFIRMED",
+      },
+    });
+
+    const convPaid1 = await convertBookingToEvent(shopA.id, paidBooking.id, undefined, prisma);
+    expect(convPaid1.ok).toBe(true);
+    if (!convPaid1.ok) throw new Error("Expected paid conversion");
+
+    // Retrying conversion does not create a second payment
+    const convPaidRetry = await convertBookingToEvent(shopA.id, paidBooking.id, undefined, prisma);
+    expect(convPaidRetry.ok).toBe(false);
+
+    const paidEventPayments = await prisma.eventPayment.findMany({
+      where: { shopId: shopA.id, eventId: convPaid1.eventId },
+    });
+    expect(paidEventPayments).toHaveLength(1);
+    expect(paidEventPayments[0].amount.toFixed(2)).toBe("75000.00");
+
+    // Unpaid booking conversion creates zero auto-payments
+    const convUnpaid = await convertBookingToEvent(shopA.id, unpaidBooking.id, undefined, prisma);
+    expect(convUnpaid.ok).toBe(true);
+    if (!convUnpaid.ok) throw new Error("Expected unpaid conversion");
+
+    const unpaidEventPayments = await prisma.eventPayment.findMany({
+      where: { shopId: shopA.id, eventId: convUnpaid.eventId },
+    });
+    expect(unpaidEventPayments).toHaveLength(0);
+
+    // 3) Manual add/delete + strict shop isolation + profit gate unaffected
+    expect(
+      await createEventPayment(
+        shopB.id,
+        {
+          eventId: convUnpaid.eventId,
+          amount: "5000.00",
+          receivedDate: new Date("2027-11-10T00:00:00.000Z"),
+          note: "Cross shop hijack",
+        },
+        prisma,
+      ),
+    ).toBeNull();
+
+    const manualPay = await createEventPayment(
+      shopA.id,
+      {
+        eventId: convUnpaid.eventId,
+        amount: "15000.00",
+        receivedDate: new Date("2027-11-10T00:00:00.000Z"),
+        note: "Advance UPI",
+      },
+      prisma,
+    );
+    expect(manualPay?.amount.toFixed(2)).toBe("15000.00");
+
+    // Shop B cannot delete Shop A payment
+    expect(
+      await deleteEventPayment(shopB.id, manualPay!.id, convUnpaid.eventId, prisma),
+    ).toBe(false);
+
+    // Cancelled event excluded from Dashboard Balance due
+    const cancelledEvent = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: custA.id,
+        customerName: "Kiran Patel",
+        customerEmail: "kiran@example.com",
+        customerPhone: null,
+        name: "Cancelled Addon",
+        eventType: "Sangeet",
+        eventDate: new Date("2027-12-10T00:00:00.000Z"),
+        eventLocation: "Vadodara",
+        guestCount: 50,
+        packageTitle: null,
+        sellingAmount: "88888.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CANCELLED",
+        notes: null,
+      },
+      prisma,
+    );
+    expect(cancelledEvent.status).toBe("CANCELLED");
+
+    // Event detail without ?profit=1 shows Received & Balance due, omits profitFinancials
+    const detailHidden = await eventDetailLoader({
+      request: new Request(`https://app.example/app/events/${convUnpaid.eventId}`),
+      params: { id: convUnpaid.eventId },
+      context: {},
+    } as never);
+    expect(detailHidden.event.paymentSummary).toEqual({
+      receivedAmount: "15000.00",
+      balanceDue: "25000.00",
+    });
+    expect(detailHidden.event.profitFinancials).toBeNull();
+
+    // Dashboard without ?profit=1 shows Balance due (0 on paid event + 25000 on unpaid event = 25000), omits profitStats
+    const dashHidden = await dashboardLoader({
+      request: new Request("https://app.example/app"),
+      params: {},
+      context: {},
+    } as never);
+    expect(dashHidden.stats.balanceDue).toBe("25000.00");
+    expect(dashHidden.profitStats).toBeNull();
+    const hiddenJson = JSON.stringify(dashHidden);
+    expect(hiddenJson).not.toContain("actualProfit");
+    expect(hiddenJson).not.toContain("projectedProfit");
+    expect(hiddenJson).not.toContain("eventsAtRisk");
+
+    // Deleting manual payment restores Balance due to full 40000.00
+    expect(
+      await deleteEventPayment(shopA.id, manualPay!.id, convUnpaid.eventId, prisma),
+    ).toBe(true);
+    const detailAfterDelete = await eventDetailLoader({
+      request: new Request(`https://app.example/app/events/${convUnpaid.eventId}`),
+      params: { id: convUnpaid.eventId },
+      context: {},
+    } as never);
+    expect(detailAfterDelete.event.paymentSummary).toEqual({
+      receivedAmount: "0.00",
+      balanceDue: "40000.00",
+    });
   });
 });

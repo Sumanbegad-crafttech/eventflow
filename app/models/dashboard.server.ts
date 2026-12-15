@@ -141,6 +141,11 @@ export async function getDashboardData(
             eventVendorId: true,
           },
         },
+        eventPayments: {
+          select: {
+            amount: true,
+          },
+        },
       },
     }),
     db.booking.findMany({
@@ -209,6 +214,9 @@ export async function getDashboardData(
     expenses: ev.expenses.map((ex) => ({
       amount: ex.amount,
       eventVendorId: ex.eventVendorId,
+    })),
+    payments: ev.eventPayments.map((p) => ({
+      amount: p.amount,
     })),
   }));
 
@@ -279,6 +287,7 @@ export async function getDashboardData(
       totalExpensesPaid: publicFinance.totalExpensesPaid,
       pendingVendorPayments: publicFinance.pendingVendorPayments,
       pendingVendorsCount: publicFinance.pendingVendorsCount,
+      balanceDue: publicFinance.balanceDue,
     },
     profitStats,
     recentBookings: recentBookings.map((b) => ({

@@ -269,6 +269,13 @@ export const expenseFormSchema = z.object({
   description: optionalTrimmedString(1000),
 });
 
+export const eventPaymentFormSchema = z.object({
+  eventId: requiredTrimmedString("Related Event", 64),
+  amount: moneyString("Amount", { positiveOnly: true }),
+  receivedDate: isoDateField("Received Date"),
+  note: optionalTrimmedString(500),
+});
+
 export type ValidationResult<T> =
   | { ok: true; data: T }
   | { ok: false; fieldErrors: Record<string, string>; formError: string };

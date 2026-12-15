@@ -193,6 +193,14 @@ export default function DashboardPage() {
               tone="accent"
             />
             <SummaryCard
+              label="Balance due"
+              value={formatMoney(stats.balanceDue, shop.currencyCode)}
+              subtitle="Gross selling − received (non-cancelled)"
+              href="/app/events"
+              icon="money"
+              tone={Number(stats.balanceDue) > 0 ? "customer" : "profit"}
+            />
+            <SummaryCard
               label="Total Expenses"
               value={formatMoney(stats.totalExpensesPaid, shop.currencyCode)}
               subtitle="Paid across non-cancelled events"

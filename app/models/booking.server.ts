@@ -68,7 +68,10 @@ export async function convertBookingToEvent(
   return db.$transaction(async (tx) => {
     const booking = await tx.booking.findFirst({
       where: { id: bookingId, shopId },
-      include: { event: { select: { id: true } } },
+      include: {
+        event: { select: { id: true } },
+        shopifyOrder: { select: { orderName: true, financialStatus: true } },
+      },
     });
 
     if (!booking) {
@@ -120,6 +123,27 @@ export async function convertBookingToEvent(
       },
       select: { id: true },
     });
+
+    const isShopifyOrderPaid =
+      booking.shopifyOrder?.financialStatus?.trim().toUpperCase() === "PAID";
+    if (isShopifyOrderPaid && booking.bookingAmount.gt(0)) {
+      const existingPaymentCount = await tx.eventPayment.count({
+        where: { shopId, eventId: event.id },
+      });
+      if (existingPaymentCount === 0) {
+        await tx.eventPayment.create({
+          data: {
+            shopId,
+            eventId: event.id,
+            amount: booking.bookingAmount,
+            receivedDate: new Date(),
+            note: booking.shopifyOrder?.orderName
+              ? `Shopify order ${booking.shopifyOrder.orderName} (paid)`
+              : "Shopify order (paid)",
+          },
+        });
+      }
+    }
 
     return { ok: true, eventId: event.id };
   });

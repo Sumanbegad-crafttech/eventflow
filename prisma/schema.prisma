@@ -97,6 +97,7 @@ model Shop {
   eventVendors  EventVendor[]
   tasks         Task[]
   expenses      Expense[]
+  eventPayments EventPayment[]
 }
 
 model Customer {
@@ -206,6 +207,7 @@ model Event {
   eventVendors EventVendor[]
   tasks        Task[]
   expenses     Expense[]
+  eventPayments EventPayment[]
 
   @@index([shopId])
   @@index([shopId, status])
@@ -303,6 +305,24 @@ model Expense {
   @@index([shopId, expenseDate])
   @@index([eventId])
   @@index([eventVendorId])
+}
+
+model EventPayment {
+  id           String   @id @default(cuid())
+  shopId       String
+  eventId      String
+  amount       Decimal  @db.Decimal(12, 2)
+  receivedDate DateTime
+  note         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  shop  Shop  @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([shopId])
+  @@index([eventId])
+  @@index([shopId, receivedDate])
 }
 
 model ProcessedWebhook {

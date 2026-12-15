@@ -16,8 +16,10 @@ import {
 } from "../models/event.server";
 import { createTask, deleteTask, updateTask, updateTaskStatus } from "../models/task.server";
 import { createExpense, deleteExpense, updateExpense } from "../models/expense.server";
+import { createEventPayment, deleteEventPayment } from "../models/event-payment.server";
 import {
   assignVendorSchema,
+  eventPaymentFormSchema,
   eventStatusEnum,
   expenseFormSchema,
   parseFormWithSchema,
@@ -26,6 +28,7 @@ import {
   updateEventVendorSchema,
 } from "../lib/validation.server";
 import {
+  calculateCustomerPaymentsSummary,
   calculateEventMetrics,
   calculateEventProfitMetrics,
   shouldRevealProfit,
@@ -123,6 +126,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           },
           orderBy: { expenseDate: "desc" },
         },
+        eventPayments: {
+          orderBy: [{ receivedDate: "desc" }, { createdAt: "desc" }],
+        },
       },
     }),
     prisma.vendor.findMany({
@@ -194,6 +200,10 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const profitFinancials = includeProfit
     ? calculateEventProfitMetrics(financials, event.status)
     : null;
+  const paymentSummary = calculateCustomerPaymentsSummary(
+    event.sellingAmount,
+    event.eventPayments.map((p) => p.amount),
+  );
 
   const expenseTotalsByCategory = new Map<string, number>();
   for (const ex of event.expenses) {
@@ -312,6 +322,14 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       expenseBreakdown,
       financials,
       profitFinancials,
+      paymentSummary,
+      payments: event.eventPayments.map((p) => ({
+        id: p.id,
+        amount: p.amount.toFixed(2),
+        receivedDate: p.receivedDate.toISOString(),
+        receivedDateYmd: p.receivedDate.toISOString().slice(0, 10),
+        note: p.note ?? "",
+      })),
     },
   };
 };
@@ -547,6 +565,34 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     return Response.json({ ok: true, intent, toast: "Expense deleted." } satisfies ActionResponse);
   }
 
+  if (intent === "createPayment") {
+    formData.set("eventId", eventId);
+    const parsed = parseFormWithSchema(formData, eventPaymentFormSchema);
+    if (!parsed.ok) {
+      return Response.json(
+        { ok: false, intent, formError: parsed.formError, fieldErrors: parsed.fieldErrors } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    const created = await createEventPayment(shop.id, parsed.data);
+    if (!created) {
+      return Response.json(
+        { ok: false, intent, formError: "Event not found." } satisfies ActionResponse,
+        { status: 404 },
+      );
+    }
+    return Response.json({ ok: true, intent, toast: "Customer payment recorded." } satisfies ActionResponse);
+  }
+
+  if (intent === "deletePayment") {
+    const paymentId = String(formData.get("paymentId") ?? "").trim();
+    const ok = await deleteEventPayment(shop.id, paymentId, eventId);
+    if (!ok) {
+      return Response.json({ ok: false, intent, formError: "Payment not found." } satisfies ActionResponse, { status: 404 });
+    }
+    return Response.json({ ok: true, intent, toast: "Payment deleted." } satisfies ActionResponse);
+  }
+
   return Response.json({ ok: false, formError: "Unsupported action." } satisfies ActionResponse, { status: 400 });
 };
 
@@ -557,7 +603,7 @@ export default function EventDetailPage() {
 
   const [eventStatus, setEventStatus] = useState(event.status);
   const [activeTab, setActiveTab] = useState<
-    "all" | "overview" | "financials" | "vendors" | "tasks" | "expenses"
+    "all" | "overview" | "financials" | "payments" | "vendors" | "tasks" | "expenses"
   >("all");
 
   // Vendor assignment state
@@ -596,6 +642,13 @@ export default function EventDetailPage() {
   const [expenseDescription, setExpenseDescription] = useState("");
   const [deleteExpenseTarget, setDeleteExpenseTarget] = useState<{ id: string; title: string } | null>(null);
 
+  // Customer payments inline state
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentDate, setPaymentDate] = useState(todayYmd);
+  const [paymentNote, setPaymentNote] = useState("");
+  const [deletePaymentTarget, setDeletePaymentTarget] = useState<{ id: string; amount: string } | null>(null);
+
   useEffect(() => {
     setEventStatus(event.status);
   }, [event.status]);
@@ -624,8 +677,17 @@ export default function EventDetailPage() {
         setExpenseAmount("");
         setExpenseDescription("");
       }
+      if (fetcher.data.intent === "createPayment") {
+        setShowPaymentForm(false);
+        setPaymentAmount("");
+        setPaymentDate(todayYmd);
+        setPaymentNote("");
+      }
+      if (fetcher.data.intent === "deletePayment") {
+        setDeletePaymentTarget(null);
+      }
     }
-  }, [fetcher.state, fetcher.data, shopify]);
+  }, [fetcher.state, fetcher.data, shopify, todayYmd]);
 
   const isSubmitting = fetcher.state !== "idle";
   const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
@@ -644,6 +706,7 @@ export default function EventDetailPage() {
 
   const showOverview = activeTab === "all" || activeTab === "overview";
   const showFinancials = activeTab === "all" || activeTab === "financials";
+  const showPayments = activeTab === "all" || activeTab === "payments";
   const showVendors = activeTab === "all" || activeTab === "vendors";
   const showTasks = activeTab === "all" || activeTab === "tasks";
   const showExpenses = activeTab === "all" || activeTab === "expenses";
@@ -762,6 +825,12 @@ export default function EventDetailPage() {
                 onClick={() => setActiveTab("financials")}
               >
                 Financial Summary
+              </s-button>
+              <s-button
+                variant={activeTab === "payments" ? "primary" : "secondary"}
+                onClick={() => setActiveTab("payments")}
+              >
+                Payments ({event.payments.length})
               </s-button>
               <s-button
                 variant={activeTab === "vendors" ? "primary" : "secondary"}
@@ -965,6 +1034,43 @@ export default function EventDetailPage() {
                       />
                     </div>
                     <span className="ef-kpi-sub">Agreed vendor cost − linked paid</span>
+                  </div>
+
+                  <div className="ef-kpi-card ef-card--customer">
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Received</span>
+                      <s-badge tone="success" icon="check-circle">Customer</s-badge>
+                    </div>
+                    <div className="ef-kpi-value">
+                      <MoneyDisplay
+                        amount={event.paymentSummary.receivedAmount}
+                        currencyCode={event.currencyCode}
+                        emphasis="strong"
+                      />
+                    </div>
+                    <span className="ef-kpi-sub">Customer payments received</span>
+                  </div>
+
+                  <div
+                    className={`ef-kpi-card ${Number(event.paymentSummary.balanceDue) > 0 ? "ef-card--tasks" : "ef-card--profit"}`}
+                  >
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Balance due</span>
+                      <s-badge
+                        tone={Number(event.paymentSummary.balanceDue) > 0 ? "warning" : "success"}
+                        icon={Number(event.paymentSummary.balanceDue) > 0 ? "clock" : "check-circle"}
+                      >
+                        {Number(event.paymentSummary.balanceDue) > 0 ? "Due" : "Settled"}
+                      </s-badge>
+                    </div>
+                    <div className="ef-kpi-value">
+                      <MoneyDisplay
+                        amount={event.paymentSummary.balanceDue}
+                        currencyCode={event.currencyCode}
+                        emphasis="strong"
+                      />
+                    </div>
+                    <span className="ef-kpi-sub">Gross selling amount − Received</span>
                   </div>
 
                   {profitFinancials ? (
@@ -1171,6 +1277,154 @@ export default function EventDetailPage() {
               </s-stack>
             </div>
           </div>
+      ) : null}
+
+      {showPayments ? (
+        <div className="ef-card ef-card--customer">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title={`Payments Received (${event.payments.length})`}
+              subtitle="Track advance and balance payments received from the customer"
+              icon="money"
+              topic="customer"
+            />
+            <s-stack direction="inline" gap="base">
+              <s-button
+                variant="secondary"
+                icon="plus"
+                onClick={() => {
+                  setPaymentAmount(
+                    Number(event.paymentSummary.balanceDue) > 0
+                      ? event.paymentSummary.balanceDue
+                      : "",
+                  );
+                  setPaymentDate(todayYmd);
+                  setPaymentNote("");
+                  setShowPaymentForm(true);
+                }}
+              >
+                Add Payment
+              </s-button>
+            </s-stack>
+
+            {showPaymentForm ? (
+              <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
+                <s-stack direction="block" gap="base">
+                  <s-heading>Record Customer Payment</s-heading>
+                  <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                    <s-money-field
+                      label="Amount"
+                      autocomplete="off"
+                      currencyCode={event.currencyCode as never}
+                      value={paymentAmount}
+                      onInput={(e) => setPaymentAmount(e.currentTarget.value ?? "")}
+                      error={fieldErrors?.amount}
+                      required
+                    />
+                    <s-date-field
+                      label="Received Date"
+                      value={paymentDate}
+                      onChange={(e) => setPaymentDate(e.currentTarget.value ?? "")}
+                      error={fieldErrors?.receivedDate}
+                      required
+                    />
+                    <s-text-field
+                      label="Note (optional)"
+                      autocomplete="off"
+                      value={paymentNote}
+                      onInput={(e) => setPaymentNote(e.currentTarget.value ?? "")}
+                      error={fieldErrors?.note}
+                    />
+                  </s-grid>
+                  <s-stack direction="inline" gap="base">
+                    <s-button
+                      variant="primary"
+                      icon="check-circle"
+                      onClick={() =>
+                        submitForm({
+                          intent: "createPayment",
+                          amount: paymentAmount,
+                          receivedDate: paymentDate,
+                          note: paymentNote,
+                        })
+                      }
+                      {...(isSubmitting ? { loading: true } : {})}
+                    >
+                      Save Payment
+                    </s-button>
+                    <s-button variant="tertiary" onClick={() => setShowPaymentForm(false)}>
+                      Cancel
+                    </s-button>
+                  </s-stack>
+                </s-stack>
+              </s-box>
+            ) : null}
+
+            {event.payments.length === 0 ? (
+              <EmptyStateCard
+                heading="No customer payments recorded"
+                subheading="Record advance or balance payments received for this event. Profit formulas do not depend on payments received."
+                actionLabel="Add Payment"
+                tone="info"
+                onAction={() => {
+                  setPaymentAmount(
+                    Number(event.paymentSummary.balanceDue) > 0
+                      ? event.paymentSummary.balanceDue
+                      : "",
+                  );
+                  setPaymentDate(todayYmd);
+                  setPaymentNote("");
+                  setShowPaymentForm(true);
+                }}
+              />
+            ) : (
+              <div className="ef-table-wrap ef-topic--customer">
+                <s-table variant="auto">
+                  <s-table-header-row>
+                    <s-table-header>#</s-table-header>
+                    <s-table-header>Received Date</s-table-header>
+                    <s-table-header>Note</s-table-header>
+                    <s-table-header format="numeric">Amount</s-table-header>
+                    <s-table-header>Actions</s-table-header>
+                  </s-table-header-row>
+                  <s-table-body>
+                    {event.payments.map((p, idx) => (
+                      <s-table-row key={p.id}>
+                        <s-table-cell>{idx + 1}</s-table-cell>
+                        <s-table-cell>
+                          <DateDisplay value={p.receivedDate} ianaTimezone={shop.ianaTimezone} />
+                        </s-table-cell>
+                        <s-table-cell>
+                          {p.note || <s-text color="subdued">—</s-text>}
+                        </s-table-cell>
+                        <s-table-cell>
+                          <MoneyDisplay
+                            amount={p.amount}
+                            currencyCode={event.currencyCode}
+                            emphasis="strong"
+                          />
+                        </s-table-cell>
+                        <s-table-cell>
+                          <s-button
+                            variant="tertiary"
+                            tone="critical"
+                            commandFor="delete-event-payment-modal"
+                            command="--show"
+                            onClick={() =>
+                              setDeletePaymentTarget({ id: p.id, amount: p.amount })
+                            }
+                          >
+                            Delete
+                          </s-button>
+                        </s-table-cell>
+                      </s-table-row>
+                    ))}
+                  </s-table-body>
+                </s-table>
+              </div>
+            )}
+          </s-stack>
+        </div>
       ) : null}
 
       {showVendors ? (
@@ -1911,6 +2165,21 @@ export default function EventDetailPage() {
         onConfirm={() =>
           deleteExpenseTarget &&
           submitForm({ intent: "deleteExpense", expenseId: deleteExpenseTarget.id })
+        }
+      />
+      <ConfirmModal
+        id="delete-event-payment-modal"
+        heading="Delete Customer Payment"
+        body={
+          deletePaymentTarget
+            ? `Remove recorded payment of ${formatMoney(deletePaymentTarget.amount, event.currencyCode)}?`
+            : "Remove this recorded payment?"
+        }
+        confirmLabel="Delete Payment"
+        loading={isSubmitting}
+        onConfirm={() =>
+          deletePaymentTarget &&
+          submitForm({ intent: "deletePayment", paymentId: deletePaymentTarget.id })
         }
       />
     </s-page>
