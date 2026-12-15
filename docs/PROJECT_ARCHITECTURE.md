@@ -204,3 +204,12 @@ All financial math uses `decimal.js` (`Decimal`) and excludes `CANCELLED` events
 - **Margin % (`?profit=1` only):** `(profit / Revenue) × 100` when `Revenue > 0`. Events with negative profit, `< 10%` margin, or `Paid so far > Effective budget` appear under **Events at Risk** when `?profit=1` is active.
 - **Customer Payments & Balance Due (Public — always visible):** `Received = sum(EventPayment.amount)`, `Balance due = event.sellingAmount (gross) − Received`. Profit formulas do not depend on `EventPayment`. Converting a confirmed booking with a `PAID` `ShopifyOrder` auto-creates one `EventPayment` equal to `bookingAmount` inside the conversion transaction (with duplicate guard).
 - **Profit Visibility Gate (`shouldRevealProfit`):** Dashboard (`app._index.tsx`), Events list (`app.events._index.tsx`), and Event Detail (`app.events.$id._index.tsx`) loaders omit all profit, margin, and `Events at Risk` fields unless `?profit=1` is present in the request URL; UI renders `"Calculate profit"` links (`?profit=1`) when omitted.
+
+---
+
+## Pre-Launch Event Enhancements & Merchant Onboarding (Batches 1–2)
+
+- **Start Time (`Booking.startTime`, `Event.startTime`):** Optional 24-hour `"HH:MM"` string validated via `normalizeStartTime` / `optionalStartTimeField` and formatted to 12-hour wall-clock labels (`"7:00 PM"`) via `formatStartTime` so event start times never shift across timezones. Captured optionally on storefront (`_ef_start_time`) and Admin create/edit forms, carried on booking conversion.
+- **Event Notes (`updateEventNotes`):** Event Detail Overview supports direct inline saving (`intent: "updateNotes"`) with Zod `2000`-character validation and `shopId` scoping.
+- **WhatsApp Quick Link (`app/lib/whatsapp.ts`):** Pure client-safe `normalizePhoneForWhatsApp` + `buildWhatsAppUrl` generating `https://wa.me/<digits>?text=...` links on Booking Detail and Event Detail using stored customer phone numbers (`+91` default applied only to 10-digit numbers without an explicit `+` country code; hidden when invalid).
+- **Dashboard Setup Checklist (`app/models/shop-setup.server.ts`):** Stores `setupDismissed`, `setupThemeBlockDone`, `setupProductTaggedDone`, and `setupTestOrderDone` per `Shop`, while auto-detecting real `Booking` / `Event` rows so test-order and booking-review steps tick automatically.

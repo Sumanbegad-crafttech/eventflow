@@ -1,11 +1,11 @@
 # EventFlow — Project Progress
 
 > **Current State and Next Step**
-> - **Current State:** **Phase 8 (Money Logic Improvements + `?profit=1` Profit Visibility Gate) Batches 1–6 are COMPLETE (2026-12-15)** on local `main` (not yet pushed to GitHub; tested only against local `eventflow` and `eventflow_test` databases). Includes budget edit rule + `Event.taxAmount`, linked vendor expenses (`Expense.eventVendorId`), Plan/Actual/Forecast blocks + warnings + `?profit=1` profit gate across Event Detail / Events list / Dashboard (`Revenue`, `Total Expenses`, `Pending Vendor Payments`, `Balance due`, `?status=PENDING_PAYMENTS`, `Events at Risk`), Expenses vendor filter & per-vendor totals, and `EventPayment` customer payments received with idempotent paid-order auto-recording.
-> - **Next Step:** Run through the Phase 8 manual verification checklist in Shopify Admin (`eventflow-dev-store`), then `git push origin main` when satisfied (Vercel runs `prisma migrate deploy` on deploy). After pushing, follow `docs/DEPLOYMENT_NOTES.md` Section 5 for production Neon + Vercel + Shopify app deployment.
+> - **Current State:** **Pre-Launch Features Round (Phase 9 + selected Phase 11 items) Batches 1 & 2 COMPLETE (2026-12-15)** on local `main` (not pushed; dev/test DBs only). Added optional event Start Time, inline Event Detail Notes save box, customer WhatsApp `wa.me` links, and the Dashboard Setup Checklist (`Get started`) + `How to set up` guide with DB persistence and auto-detection.
+> - **Next Step:** Owner review of Batches 1 & 2 in Shopify Admin (`eventflow-dev-store`). Once approved, continue with **Batch 3 (Default Tasks)** and **Batch 4 (Printable Event Summary & CSV Export)**, keeping profit strictly gated behind `?profit=1`.
 
 **Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
-**Overall Status:** Phase 8 Complete on Local `main` (2026-12-15 — `14` Vitest files / `59` tests, `typecheck`, `lint`, and `react-router build` passing; awaiting owner's manual review and `git push`).
+**Overall Status:** Pre-Launch Features Batches 1–2 Complete on Local `main` (2026-12-15 — `15` Vitest files / `63` tests, `typecheck`, `lint`, and `react-router build` passing; awaiting owner review before Batches 3–4).
 
 ---
 
@@ -125,9 +125,12 @@
   - **Batch 4 (`080b993`):** Dashboard `Revenue`, `Total Expenses`, `Pending Vendor Payments` (clickable to `/app/vendors?status=PENDING_PAYMENTS`), and `?profit=1`-gated `Actual Profit`, `Projected Profit`, and `Events at Risk` table, plus Vendors `Pending Payments` tab & badge.
   - **Batch 5 (`44588ae`):** Expenses `?vendorId=` filter and `Total Paid per Vendor` summary cards.
   - **Batch 6 (`d4a015a`):** Additive migration `20261215083538_phase8_batch6_event_payments` (`EventPayment` model), Event Detail `Payments Received` CRUD + `Received` & `Balance due` summary cards, Dashboard `Balance due` card (excluding cancelled events, visible without `?profit=1`), and idempotent auto-payment on paid Shopify order conversion.
+- **Pre-Launch Features Round (Phase 9 + Selected Phase 11 Items — In Progress, 2026-12-15):** Save point `1034ae7` created; Batches 1 & 2 complete:
+  - **Batch 1 (`1d88f93`):** Additive migration `20261215090303_phase9_batch1_event_start_time` (`Booking.startTime`, `Event.startTime`), storefront optional Start Time (`_ef_start_time`), create/edit/detail/list Start Time formatting (`7:00 PM`), Event Detail inline Notes save box (`updateEventNotes`), and WhatsApp `wa.me` links (`app/lib/whatsapp.ts` with `+91` default when no country code) on Booking Detail and Event Detail.
+  - **Batch 2:** Additive migration `20261215090929_phase9_batch2_setup_checklist` (`Shop.setupDismissed`, `setupThemeBlockDone`, `setupProductTaggedDone`, `setupTestOrderDone`), Dashboard dismissible **Get started** checklist (auto-detecting bookings/reviews + manual Theme Editor / tag toggles) and **How to set up EventFlow** help section.
 
 ---
 
 ## Current Status
 
-**Phase 8 Complete on Local `main` (2026-12-15):** All 6 batches verified (`14` test files / `59` tests, `typecheck`, `lint`, `react-router build`). Local commits are ahead of `origin/main` pending manual review in Shopify Admin and `git push`.
+**Pre-Launch Features Batches 1–2 Complete on Local `main` (2026-12-15):** Verified (`15` test files / `63` tests, `typecheck`, `lint`, `react-router build`). Stopped after Batch 2 for owner review before starting Batches 3–7.

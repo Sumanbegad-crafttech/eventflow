@@ -4,16 +4,10 @@ This document tracks remaining planned phases after **Phase 7B (Colour Theme & V
 
 ---
 
-## Phase 8: Money-Logic & Pricing Refinements
+## Phase 8: Money-Logic & Pricing Refinements *(Completed 2026-12-15)*
 
-> *Kept intentionally frozen during Batch 1–5 QA refinements and Phase 7 / 7B.*
-
-- [ ] **Order Amendments, Refunds & Cancellations Sync:** Decide how partial/full Shopify order refunds or order edits (`orders/updated` webhook) should reflect on `ShopifyOrder.totalPrice`, `Booking.bookingAmount`, and linked `Event.sellingAmount` (read-only audit badge vs configurable prompt).
-- [ ] **Deposit vs Full Package Payment Tracking:** Distinguish package booking deposit collected at Shopify checkout vs total event selling price (`Event.sellingAmount`) and balance due, without double-counting revenue on Dashboard or Event Financial Summary.
-- [ ] **Tax, Discounts & Multi-Line-Item Precision:** Audit discounted order line items, quantity > 1 bookings on one order, and GST / tax-inclusive vs tax-exclusive reporting clarity.
-- [ ] **Vendor Charge → Expense Shortcut (Optional Workflow):** Evaluate an explicit merchant-triggered "Record Vendor Payment as Expense" action (keeping automatic profit integrity: never auto-summing `agreedVendorCharges` with `actualExpenses` unless recorded as an `Expense`).
-- [ ] **Budget Zero / Converted Booking UX:** Review converted bookings (`estimatedBudget = 0.00` initially vs `>= 500` requirement when editing) and decide whether to add an optional estimated budget prompt during Convert to Event.
-- [ ] **Regression Tests (`vitest`):** Add `Prisma.Decimal` integration tests covering every new money formula and edge case.
+- [x] **Order Amendments, Refunds & Cancellations Notice:** Event Detail surfaces `ShopifyOrder.financialStatus` / `cancelledAt` read-only refund/cancellation notice without altering EventFlow amounts.
+- [x] **Tax, Budget Rule, Vendor Linked Expenses & Customer Payments Received:** Implemented additive migrations (`taxAmount`, `Expense.eventVendorId`, `EventPayment`), shared `Decimal` finance definitions, `?profit=1` profit visibility gate, Events/Dashboard/Vendors/Expenses views, and idempotent paid-order auto-payment.
 
 ---
 
@@ -38,5 +32,6 @@ This document tracks remaining planned phases after **Phase 7B (Colour Theme & V
 ## Phase 11: Launch Tasks
 
 - [ ] **Shopify App Store Listing Assets:** Prepare app icon, feature screenshots (desktop & mobile), demo walkthrough video/screencast, feature copy, pricing plan configuration (or Free Launch billing setup), privacy policy URL, and support contact URL/FAQ.
-- [ ] **Merchant Onboarding Guide:** Add an in-app quick-start link or merchant guide explaining how to tag booking products (`eventflow-package`) and add the **EventFlow Booking Form** block in the Theme Editor.
+- [x] **Merchant Onboarding Guide (`Pre-Launch Batch 2`):** Dismissible **Get started** 4-step checklist (`Shop.setupDismissed`, manual toggles + live booking auto-detection) and **How to set up EventFlow** guide added to Dashboard (`app/routes/app._index.tsx`).
+- [ ] **Pre-Launch Batches 3–7 Remaining:** Default tasks by event type + Settings toggle (Batch 3), Printable Event Summary & CSV Export (Batch 4), Month Calendar View (Batch 5), Public Legal/Support pages + Error monitoring proposal/setup (Batch 6), Billing/Plan Limits proposal (Batch 7).
 - [ ] **App Store Submission & Review:** Run Shopify's automated pre-submission checks, respond to reviewer feedback, verify clean uninstall/reinstall OAuth flow, and monitor initial merchant installs post-approval.
