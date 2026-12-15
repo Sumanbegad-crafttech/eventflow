@@ -29,7 +29,7 @@ import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
-import { DateBlockBadge, InitialsAvatar, SectionHeader } from "../components/DesignPrimitives";
+import { DateBlockBadge, InitialsAvatar, PageHeaderBand } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 const VALID_STATUSES = new Set(["PENDING", "CONFIRMED", "CANCELLED"]);
@@ -255,19 +255,6 @@ export default function BookingsListPage() {
 
   return (
     <s-page heading="Bookings" inlineSize="large">
-      <s-button
-        slot="primary-action"
-        variant="primary"
-        onClick={() => {
-          const fd = new FormData();
-          fd.set("intent", "syncOrders");
-          fetcher.submit(fd, { method: "post" });
-        }}
-        {...(isSubmitting ? { loading: true } : {})}
-      >
-        Sync Shopify orders
-      </s-button>
-
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
@@ -281,13 +268,21 @@ export default function BookingsListPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero">
-          <SectionHeader
-            title="Bookings Pipeline"
-            subtitle="Sync Shopify storefront orders, verify payment status, and confirm bookings ready for events"
-            icon="order"
-          />
-        </div>
+        <PageHeaderBand
+          eyebrow="Bookings"
+          title="Bookings Pipeline"
+          subtitle="Sync Shopify storefront orders, verify payment status, and confirm bookings ready for events"
+          primaryAction={{
+            label: "Sync Shopify orders",
+            icon: "refresh",
+            loading: isSubmitting,
+            onClick: () => {
+              const fd = new FormData();
+              fd.set("intent", "syncOrders");
+              fetcher.submit(fd, { method: "post" });
+            },
+          }}
+        />
 
         <ListFiltersBar
           action="/app/bookings"

@@ -16,6 +16,7 @@ import { ConfirmModal } from "../components/ConfirmModal";
 import {
   DateBlockBadge,
   InitialsAvatar,
+  PageHeaderBand,
   SectionHeader,
 } from "../components/DesignPrimitives";
 
@@ -173,26 +174,6 @@ export default function BookingDetailPage() {
 
   return (
     <s-page heading={`Booking: ${booking.customerName}`} inlineSize="large">
-      <s-button slot="secondary-actions" href="/app/bookings">
-        Back to Bookings
-      </s-button>
-      {booking.event ? (
-        <s-button slot="primary-action" variant="primary" href={`/app/events/${booking.event.id}`}>
-          View Linked Event
-        </s-button>
-      ) : booking.status === "CONFIRMED" ? (
-        <s-button
-          slot="primary-action"
-          variant="primary"
-          onClick={() =>
-            submitIntent("convert", fallbackEventDate ? { fallbackEventDate } : undefined)
-          }
-          {...(isSubmitting ? { loading: true } : {})}
-        >
-          Convert to Event
-        </s-button>
-      ) : null}
-
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
@@ -205,73 +186,87 @@ export default function BookingDetailPage() {
 
       {/* Top Summary & Status Progress Stepper */}
       <s-stack direction="block" gap="base">
-        <div className="ef-hero">
-          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
-            <s-stack direction="inline" alignItems="center" gap="base">
-              <InitialsAvatar name={booking.customerName} />
-              <s-stack direction="block" gap="small-100">
-                <s-stack direction="inline" alignItems="center" gap="small-200">
-                  <s-badge tone="neutral" icon="calendar">
-                    {booking.eventType}
-                  </s-badge>
-                  {booking.shopifyOrder ? (
-                    <s-badge tone="neutral" icon="order">
-                      Order {booking.shopifyOrder.orderName}
-                    </s-badge>
-                  ) : null}
-                </s-stack>
-                <p className="ef-hero-subtitle" style={{ margin: 0 }}>
-                  Booking ID: <code>{booking.id}</code> · Created{" "}
-                  <DateDisplay value={booking.createdAt} ianaTimezone={shop.ianaTimezone} />
-                </p>
-              </s-stack>
-            </s-stack>
-
-            <div className="ef-stepper" aria-label="Booking progress">
-              <div
-                className={`ef-step-item ${
-                  booking.status === "CANCELLED" ? "ef-step-item--cancelled" : "ef-step-item--done"
-                }`}
-              >
-                <span className="ef-step-dot">1</span>
-                <span>Booked</span>
-              </div>
-              <span aria-hidden="true">→</span>
-              {booking.status === "CANCELLED" ? (
-                <div className="ef-step-item ef-step-item--cancelled">
-                  <span className="ef-step-dot">×</span>
-                  <span>Cancelled</span>
-                </div>
-              ) : (
-                <>
-                  <div
-                    className={`ef-step-item ${
-                      booking.status === "CONFIRMED" || booking.event
-                        ? "ef-step-item--done"
-                        : "ef-step-item--active"
-                    }`}
-                  >
-                    <span className="ef-step-dot">2</span>
-                    <span>Confirmed</span>
-                  </div>
-                  <span aria-hidden="true">→</span>
-                  <div
-                    className={`ef-step-item ${
-                      booking.event
-                        ? "ef-step-item--done"
-                        : booking.status === "CONFIRMED"
-                          ? "ef-step-item--active"
-                          : ""
-                    }`}
-                  >
-                    <span className="ef-step-dot">3</span>
-                    <span>Converted to Event</span>
-                  </div>
-                </>
-              )}
+        <PageHeaderBand
+          eyebrow={booking.shopifyOrder ? `Order ${booking.shopifyOrder.orderName}` : "Manual Booking"}
+          title={booking.customerName}
+          subtitle={`${booking.eventType} · ${booking.packageTitle}`}
+          badges={
+            <>
+              <BookingStatusBadge status={booking.status} />
+              <ShopifyPaymentBadge status={booking.shopifyOrder?.financialStatus} />
+            </>
+          }
+          meta={
+            <span className="ef-header-band-meta-item">
+              Booking ID: <code>{booking.id}</code> · Created{" "}
+              <DateDisplay value={booking.createdAt} ianaTimezone={shop.ianaTimezone} />
+            </span>
+          }
+          secondaryActions={[
+            { label: "Back to Bookings", href: "/app/bookings", icon: "arrow-left" },
+          ]}
+          primaryAction={
+            booking.event
+              ? {
+                  label: "View Linked Event",
+                  href: `/app/events/${booking.event.id}`,
+                  icon: "calendar",
+                }
+              : booking.status === "CONFIRMED"
+                ? {
+                    label: "Convert to Event",
+                    icon: "calendar",
+                    loading: isSubmitting,
+                    onClick: () =>
+                      submitIntent("convert", fallbackEventDate ? { fallbackEventDate } : undefined),
+                  }
+                : undefined
+          }
+        >
+          <div className="ef-stepper" aria-label="Booking progress">
+            <div
+              className={`ef-step-item ${
+                booking.status === "CANCELLED" ? "ef-step-item--cancelled" : "ef-step-item--done"
+              }`}
+            >
+              <span className="ef-step-dot">1</span>
+              <span>Booked</span>
             </div>
-          </s-stack>
-        </div>
+            <span aria-hidden="true">→</span>
+            {booking.status === "CANCELLED" ? (
+              <div className="ef-step-item ef-step-item--cancelled">
+                <span className="ef-step-dot">×</span>
+                <span>Cancelled</span>
+              </div>
+            ) : (
+              <>
+                <div
+                  className={`ef-step-item ${
+                    booking.status === "CONFIRMED" || booking.event
+                      ? "ef-step-item--done"
+                      : "ef-step-item--active"
+                  }`}
+                >
+                  <span className="ef-step-dot">2</span>
+                  <span>Confirmed</span>
+                </div>
+                <span aria-hidden="true">→</span>
+                <div
+                  className={`ef-step-item ${
+                    booking.event
+                      ? "ef-step-item--done"
+                      : booking.status === "CONFIRMED"
+                        ? "ef-step-item--active"
+                        : ""
+                  }`}
+                >
+                  <span className="ef-step-dot">3</span>
+                  <span>Converted to Event</span>
+                </div>
+              </>
+            )}
+          </div>
+        </PageHeaderBand>
 
         <div className="ef-two-col">
         {/* Left Column: Event Details, Customer Contact, Shopify Order Mirror */}
