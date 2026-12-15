@@ -1,0 +1,104 @@
+import type { LinksFunction } from "react-router";
+import { useLoaderData } from "react-router";
+import eventflowStylesUrl from "../styles/eventflow.css?url";
+import { getPublicLegalConfig } from "../lib/legal.server";
+import { PublicPageLayout } from "../components/PublicPageLayout";
+
+export const links: LinksFunction = () => [
+  { rel: "stylesheet", href: eventflowStylesUrl },
+];
+
+export const loader = async () => {
+  return getPublicLegalConfig();
+};
+
+export default function TermsOfServicePage() {
+  const {
+    supportEmail,
+    supportEmailIsPlaceholder,
+    legalEntityName,
+  } = useLoaderData<typeof loader>();
+
+  return (
+    <PublicPageLayout
+      title="Terms of Service (Draft)"
+      subtitle="Terms governing merchant use of the EventFlow Shopify application and storefront booking extension."
+      activePath="/terms"
+      entityName={legalEntityName}
+      supportEmail={supportEmail}
+      supportEmailIsPlaceholder={supportEmailIsPlaceholder}
+    >
+      <p>
+        <strong>Effective Date:</strong> [INSERT EFFECTIVE DATE, e.g. December 15, 2026]
+        <br />
+        <strong>Service Operator:</strong> {legalEntityName}
+        <br />
+        <strong>Support Contact:</strong>{" "}
+        {supportEmailIsPlaceholder ? (
+          <code>{supportEmail}</code>
+        ) : (
+          <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
+        )}
+      </p>
+
+      <h2>1. Acceptance &amp; Scope of Service</h2>
+      <p>
+        By installing or using EventFlow on a Shopify store, you (&ldquo;Merchant&rdquo;) agree to
+        these Terms of Service. EventFlow provides embedded booking intake, event scheduling,
+        vendor availability tracking, task checklists, expense and customer payment tracking,
+        printable summaries, and CSV exports.
+      </p>
+
+      <h2>2. Shopify Store &amp; Merchant Responsibilities</h2>
+      <ul>
+        <li>
+          You are responsible for obtaining any required customer notices and consents on your
+          storefront when collecting booking details through the EventFlow Booking Form block.
+        </li>
+        <li>
+          You remain solely responsible for order fulfillment, refunds, cancellations, event delivery,
+          vendor contracts, and customer terms displayed on your store.
+        </li>
+        <li>
+          [INSERT MERCHANT REFUND / CANCELLATION POLICY DISCLAIMER IF APPLICABLE].
+        </li>
+      </ul>
+
+      <h2>3. Financial &amp; Tax Calculation Disclaimer</h2>
+      <p>
+        EventFlow displays revenue, tax amounts, vendor balances, expenses, customer payments
+        received, balance due, and optional profit estimates strictly as operational bookkeeping
+        aids. EventFlow does not modify Shopify orders, process refunds, or provide legal,
+        accounting, or tax advice. You are responsible for verifying figures with your accountant
+        before tax filing.
+      </p>
+
+      <h2>4. Acceptable Use</h2>
+      <p>
+        You agree not to misuse the application, attempt unauthorized cross-store data access,
+        bypass Shopify authentication, or upload malicious formulas/content into exported reports.
+      </p>
+
+      <h2>5. Availability, Termination &amp; Data Deletion</h2>
+      <p>
+        You may uninstall EventFlow from Shopify Admin at any time. Upon uninstallation and receipt
+        of Shopify&apos;s <code>shop/redact</code> compliance webhook, stored merchant and customer
+        records for your shop are permanently deleted in accordance with our{" "}
+        <a href="/privacy">Privacy Policy</a>.
+      </p>
+
+      <h2>6. Disclaimers &amp; Limitation of Liability</h2>
+      <p>
+        To the maximum extent permitted by applicable law, EventFlow is provided on an &ldquo;AS
+        IS&rdquo; and &ldquo;AS AVAILABLE&rdquo; basis without warranties of uninterrupted
+        availability. [INSERT LIABILITY CAP / EXCLUSION CLAUSE REVIEWED BY LEGAL COUNSEL].
+      </p>
+
+      <h2>7. Governing Law &amp; Disputes</h2>
+      <p>
+        These Terms are governed by the laws of [INSERT GOVERNING COUNTRY / STATE AND COURTS
+        JURISDICTION], without regard to conflict-of-law rules.
+      </p>
+    </PublicPageLayout>
+  );
+}

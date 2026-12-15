@@ -1349,6 +1349,202 @@
   }
 }
 
+/* App Footer Links */
+.ef-app-footer {
+  max-width: 1120px;
+  margin: 24px auto 0;
+  padding: 14px 4px 20px;
+  border-top: 1px solid var(--ef-border);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 18px;
+  font-size: 0.8125rem;
+  color: var(--ef-text-subdued);
+}
+
+.ef-app-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.ef-app-footer a {
+  color: var(--ef-accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.ef-app-footer a:hover {
+  text-decoration: underline;
+}
+
+/* Public Legal & Support Pages (/privacy, /terms, /support) */
+.ef-public-shell {
+  min-height: 100vh;
+  background: var(--ef-page-bg);
+  color: var(--ef-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+.ef-public-header {
+  background: var(--ef-surface);
+  border-bottom: 1px solid var(--ef-border);
+}
+
+.ef-public-header-inner {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 14px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.ef-public-brand {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--ef-accent);
+  text-decoration: none;
+}
+
+.ef-public-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ef-public-nav-link {
+  padding: 6px 12px;
+  border-radius: var(--ef-radius-pill);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ef-text-subdued);
+  text-decoration: none;
+}
+
+.ef-public-nav-link.is-active,
+.ef-public-nav-link:hover {
+  background: var(--ef-accent-soft);
+  color: var(--ef-accent);
+}
+
+.ef-public-main {
+  flex: 1;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px 20px 36px;
+  box-sizing: border-box;
+}
+
+.ef-public-draft-banner {
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border-radius: var(--ef-radius-md);
+  border: 1px solid var(--ef-warning-border);
+  background: var(--ef-warning-soft);
+  color: var(--ef-text);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.ef-public-card {
+  background: var(--ef-surface);
+  border: 1px solid var(--ef-border);
+  border-top: 3px solid var(--ef-accent);
+  border-radius: var(--ef-radius-lg);
+  padding: 28px 32px;
+  box-shadow: var(--ef-shadow-sm);
+}
+
+.ef-public-title-block {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ef-border);
+  margin-bottom: 20px;
+}
+
+.ef-public-kicker {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ef-accent);
+}
+
+.ef-public-title {
+  margin: 0 0 6px;
+  font-size: 1.65rem;
+  line-height: 1.25;
+}
+
+.ef-public-subtitle {
+  margin: 0;
+  color: var(--ef-text-subdued);
+  font-size: 0.9375rem;
+}
+
+.ef-public-prose {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.ef-public-prose h2 {
+  margin: 24px 0 8px;
+  font-size: 1.125rem;
+  color: var(--ef-text);
+}
+
+.ef-public-prose p,
+.ef-public-prose ul,
+.ef-public-prose ol {
+  margin: 0 0 12px;
+}
+
+.ef-public-prose li {
+  margin-bottom: 6px;
+}
+
+.ef-public-prose a {
+  color: var(--ef-accent);
+}
+
+.ef-public-footer {
+  max-width: 880px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 16px 20px 28px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--ef-border);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8125rem;
+  color: var(--ef-text-subdued);
+}
+
+.ef-public-footer-links {
+  display: flex;
+  gap: 14px;
+}
+
+.ef-public-footer a {
+  color: var(--ef-accent);
+  text-decoration: none;
+}
+
+.ef-public-footer a:hover {
+  text-decoration: underline;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ef-kpi-card,
   .ef-chip-link-wrap,

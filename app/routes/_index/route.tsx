@@ -60,6 +60,10 @@ export default function App() {
             its benefit to your customer.
           </li>
         </ul>
+        <p className={styles.text} style={{ marginTop: "16px", fontSize: "0.875rem" }}>
+          <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> ·{" "}
+          <a href="/support">Support</a>
+        </p>
       </div>
     </div>
   );

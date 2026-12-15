@@ -54,6 +54,9 @@ import { loader as calendarLoader } from "../app/routes/app.calendar";
 import { loader as eventsExportLoader } from "../app/routes/app.events.export";
 import { loader as expensesExportLoader } from "../app/routes/app.expenses.export";
 import { loader as printSummaryLoader } from "../app/routes/app.events.$id.print";
+import { loader as privacyLoader } from "../app/routes/privacy";
+import { loader as supportLoader } from "../app/routes/support";
+import { loader as termsLoader } from "../app/routes/terms";
 
 const testDbUrl = resolveTestDatabaseUrl();
 
@@ -956,5 +959,38 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
       context: {},
     } as never);
     expect(febWithCancelled.events).toHaveLength(2);
+  });
+
+  it("Batch 6a: public /privacy, /terms, and /support loaders run without auth and reflect SUPPORT_EMAIL & LEGAL_ENTITY_NAME env vars", async () => {
+    const prevEmail = process.env.SUPPORT_EMAIL;
+    const prevEntity = process.env.LEGAL_ENTITY_NAME;
+    mockState.shop = null; // ensures zero Shopify session required
+
+    try {
+      delete process.env.SUPPORT_EMAIL;
+      delete process.env.LEGAL_ENTITY_NAME;
+      const p1 = await privacyLoader();
+      expect(p1.supportEmailIsPlaceholder).toBe(true);
+      expect(p1.legalEntityIsPlaceholder).toBe(true);
+
+      process.env.SUPPORT_EMAIL = "support@eventflow-demo.example";
+      process.env.LEGAL_ENTITY_NAME = "EventFlow Demo Co.";
+      const [p2, t2, s2] = await Promise.all([
+        privacyLoader(),
+        termsLoader(),
+        supportLoader(),
+      ]);
+      for (const res of [p2, t2, s2]) {
+        expect(res.supportEmailIsPlaceholder).toBe(false);
+        expect(res.legalEntityIsPlaceholder).toBe(false);
+        expect(res.supportEmail).toBe("support@eventflow-demo.example");
+        expect(res.legalEntityName).toBe("EventFlow Demo Co.");
+      }
+    } finally {
+      if (prevEmail === undefined) delete process.env.SUPPORT_EMAIL;
+      else process.env.SUPPORT_EMAIL = prevEmail;
+      if (prevEntity === undefined) delete process.env.LEGAL_ENTITY_NAME;
+      else process.env.LEGAL_ENTITY_NAME = prevEntity;
+    }
   });
 });

@@ -45,6 +45,20 @@ export default function App() {
           </div>
         ) : null}
         <Outlet />
+        <footer className="ef-app-footer ef-no-print">
+          <span>EventFlow · Minimal scopes (read_orders, read_products)</span>
+          <div className="ef-app-footer-links">
+            <a href="/privacy" target="_blank" rel="noopener noreferrer">
+              Privacy Policy
+            </a>
+            <a href="/terms" target="_blank" rel="noopener noreferrer">
+              Terms of Service
+            </a>
+            <a href="/support" target="_blank" rel="noopener noreferrer">
+              Support
+            </a>
+          </div>
+        </footer>
       </div>
     </AppProvider>
   );

@@ -18,6 +18,8 @@ Set these in **Vercel → Project → Settings → Environment Variables** (Prod
 | `DIRECT_URL` | Yes | Prisma CLI (`prisma migrate deploy`) | Neon **direct / unpooled** URL (no `-pooler` suffix) with `?sslmode=require` (in Neon Vercel integration this comes from `DATABASE_URL_UNPOOLED` — ensure `DIRECT_URL` is also set!) |
 | `NODE_ENV` | Recommended | Runtime | Vercel sets `production` automatically |
 | `SHOP_CUSTOM_DOMAIN` | Optional | `app/shopify.server.ts` | Leave unset unless a custom shop domain override is explicitly required |
+| `SUPPORT_EMAIL` | Recommended | `/privacy`, `/terms`, `/support` | Public support email displayed on legal & support pages (no personal email hard-coded) |
+| `LEGAL_ENTITY_NAME` | Optional | `/privacy`, `/terms`, `/support` | Registered business or operator name shown on legal & support pages |
 | `TEST_DATABASE_URL` | Local only | `vitest` (`tests/globalSetup.ts`) | Never set in Vercel; local `_test` PostgreSQL DB only |
 
 ---
