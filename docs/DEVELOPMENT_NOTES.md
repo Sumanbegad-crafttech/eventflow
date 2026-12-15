@@ -112,37 +112,40 @@
 
 ---
 
-## 6. Design System v2 (Calm Neutral Theme)
+## 6. Design System (Refined Indigo Family)
 
-Replaced Phase 7B per-module `--ef-topic-*` pastel card tints, rainbow KPI boxes, coloured circle icons, and coloured card top strips with a unified Stripe / Linear / Shopify Admin look.
+EventFlow uses one cohesive Indigo family theme across every Admin page, public legal/support route, and storefront booking form — zero per-module rainbow tints.
 
 ### Core Tokens (`app/styles/eventflow.css`)
-- **Surfaces & Borders (Light / Dark):**
-  - `--ef-page-bg`: `#f7f7f5` (warm light neutral) / `#111214` (deep neutral grey)
-  - `--ef-surface`: `#ffffff` / `#1b1c20`
-  - `--ef-surface-subdued`: `#f2f2ee` / `#23252b` (table headers, row hover, neutral avatars, date blocks)
-  - `--ef-surface-hover`: `#ecece7` / `#2b2d34`
-  - `--ef-border`: `#e5e5e0` / `#2c2e35` (1px subtle border; cards use `border-radius: 12px`, `--ef-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04)`)
-  - `--ef-text` / `--ef-text-subdued`: `#141413` & `#63635e` (light) / `#f4f4f5` & `#a1a1aa` (dark)
-- **Single Accent (Deep Indigo):**
+- **Deep Indigo Header Band (`PageHeaderBand.tsx`):**
+  - Light mode gradient: `linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)` (`border-radius: 16px`), crisp `#ffffff` title (`23px` semibold), `rgba(255, 255, 255, 0.72)` subtitle, white primary action button + translucent secondary action buttons.
+  - Dark mode gradient: `linear-gradient(135deg, #252162 0%, #4338ca 100%)`.
+- **Page & Card Surfaces (Light / Dark):**
+  - `--ef-page-bg`: `#f3f4fa` / `#0f1222`
+  - `--ef-surface`: `#ffffff` / `#171b30`
+  - `--ef-surface-subdued`: `#f1f2fe` / `#1e2440` (table header row tint)
+  - `--ef-surface-hover`: `#f7f8ff` / `#22294a` (table row hover tint)
+  - `--ef-border`: `#e6e8f2` / `#272d4d` (`1px` subtle border, `border-radius: 14px`, `--ef-shadow-sm: 0 2px 8px rgba(49, 46, 129, 0.06)`)
+  - `--ef-indigo-deep`: `#312e81` / `#e0e7ff` (KPI & money values with `tabular-nums`)
+  - `--ef-text` / `--ef-text-subdued`: `#181a2a` & `#5b5e7a` / `#f1f5f9` & `#a5acc9`
+- **Primary Indigo Accent:**
   - `--ef-accent`: `#4f46e5` (hover `#4338ca`) light / `#818cf8` (hover `#a5b4fc`) dark
-  - Reserved strictly for primary buttons, links, active tab underline (`.ef-tab-btn--active`), focus rings, calendar today/selected states, and interactive card hover borders.
-- **Semantic Colours (Small Elements Only):**
+  - `--ef-accent-soft` (`#eef0fe` / `rgba(129, 140, 248, 0.16)`) & `--ef-accent-border` (`#c7cbf9`): active underline tabs (`.ef-tab-btn--active`), filter chips, calendar chips, section left bar (`.ef-section-bar`), and 3px KPI card top accents.
+- **Semantic Colours (Small Elements Only — Badges, Amounts, Dots, Alerts):**
   - `--ef-success` (`#047857` / `#34d399`): paid, completed, confirmed, free, positive profit
   - `--ef-warning` (`#b45309` / `#fbbf24`): pending, booked, medium priority, warnings
   - `--ef-critical` (`#b91c1c` / `#f87171`): negative profit, overdue, high priority, errors
-  - `--ef-info` (`#4338ca` / `#a5b4fc`): in-progress indicators
-  - `--ef-neutral` (`#52525b` / `#a1a1aa`): cancelled status, category/metadata pills, neutral badges
+  - `--ef-info` (`#4f46e5` / `#a5b4fc`): in-progress indicators
+  - `--ef-neutral` (`#52566e` / `#a5acc9`): cancelled status, neutral categories & metadata
 
 ### Rules
-1. **No tinted card backgrounds or coloured card strips:** `.ef-hero`, `.ef-card`, `.ef-kpi-card`, `.ef-chart-card`, `.ef-filter-card`, `.ef-list-card`, `.ef-empty-card`, `.ef-public-card`, and `.ef-booking-card` use neutral card surfaces with 1px subtle borders and `12px` radius.
-2. **Typography & Hierarchy:** `--ef-font-sans` stack; page titles (`22px` semibold `.ef-hero-title`), section titles (`15.5px` semibold `.ef-section-title`), labels (`12.5px` muted `.ef-kpi-label`), and KPI/money figures (`24px` semibold with `tabular-nums`).
-3. **Summary / KPI Cards (`SummaryCard.tsx`):** White surface, muted label on top, tabular figure, subtle muted hint, accent border only on interactive hover; zero icons in coloured circles.
-4. **Tables & Tabs:** Non-sticky subdued header rows (`position: static`), light row dividers, calm hover, no zebra tints; underline-style active status/section tabs (`.ef-tab-btn--active`).
+1. **Shared `PageHeaderBand` on every app page:** All Admin routes open with `<PageHeaderBand>` carrying title, subtitle/meta/badges, and actions inside the band; Dashboard integrates the Needs Attention strip below a subtle divider; detail pages show status badges and key event/booking info right in the band.
+2. **KPI Cards (`SummaryCard.tsx`) & Section Titles:** White surface, `3px` indigo top border, muted label, deep indigo `tabular-nums` metric, gentle hover lift; section headers inside cards use a `3px` indigo left bar (`.ef-section-bar`).
+3. **Tables, Filter Tabs & Calendar:** Non-sticky light-indigo table headers (`#f1f2fe`), light-indigo row hover (`#f7f8ff`), underline + light-indigo active status tabs, solid indigo calendar Today marker, and light-indigo calendar event chips with semantic dots.
+4. **Storefront & Public Pages:** `extensions/eventflow-booking/assets/eventflow-booking.css` and `/privacy`, `/terms`, `/support` use matching indigo family light surfaces (`#4f46e5`, `#e6e8f2`, `14px` radius; no dark band on storefront).
 
-### Files Updated in Design System v2
-- Styles & tokens: `app/styles/eventflow.css`, `extensions/eventflow-booking/assets/eventflow-booking.css`, `extensions/eventflow-booking/blocks/booking-form.liquid`
-- Shared components & helpers: `app/components/DesignPrimitives.tsx`, `app/components/SummaryCard.tsx`, `app/components/EmptyStateCard.tsx`, `app/components/StatusBadge.tsx`, `app/components/MiniCharts.tsx`, `app/components/ListFiltersBar.tsx`, `app/models/dashboard.server.ts`
+### Files Updated in Design System Indigo Round
+- Shared styles & components: `app/styles/eventflow.css`, `app/components/PageHeaderBand.tsx`, `app/components/DesignPrimitives.tsx`
 - Embedded routes: `app/routes/app._index.tsx`, `app/routes/app.bookings._index.tsx`, `app/routes/app.bookings.$id.tsx`, `app/routes/app.events._index.tsx`, `app/routes/app.events.$id._index.tsx`, `app/routes/app.events.new.tsx`, `app/routes/app.events.$id.edit.tsx`, `app/routes/app.calendar.tsx`, `app/routes/app.vendors.tsx`, `app/routes/app.tasks.tsx`, `app/routes/app.expenses.tsx`, `app/routes/app.settings.tsx`
-- Documentation: `docs/DEVELOPMENT_NOTES.md`
+- Storefront & documentation: `extensions/eventflow-booking/assets/eventflow-booking.css`, `docs/DEVELOPMENT_NOTES.md`
 
