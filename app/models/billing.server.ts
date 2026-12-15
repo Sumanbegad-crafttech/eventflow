@@ -435,19 +435,42 @@ export async function syncShopSubscriptionState(
 }
 
 /**
- * Builds the embedded Shopify Admin return URL for billing confirmation.
+ * Builds a valid HTTPS embedded return URL pointing back to /app/plans?billing_updated=1
+ * so EventFlow re-syncs the active Shopify subscription upon return.
  */
 export function buildBillingReturnUrl(
   shopDomain: string,
   requestUrl: string,
 ): string {
+  const reqUrl = new URL(requestUrl);
+  const hostParam = reqUrl.searchParams.get("host");
+  const shopParam = reqUrl.searchParams.get("shop") || shopDomain;
+
+  const appUrlRaw = process.env.SHOPIFY_APP_URL?.trim();
+  if (appUrlRaw) {
+    try {
+      const appBase = new URL(appUrlRaw);
+      if (appBase.protocol === "https:") {
+        const target = new URL("/app/plans", appBase);
+        target.searchParams.set("billing_updated", "1");
+        if (shopParam) target.searchParams.set("shop", shopParam);
+        if (hostParam) target.searchParams.set("host", hostParam);
+        return target.toString();
+      }
+    } catch {
+      // Fall through to admin URL / request URL fallback
+    }
+  }
+
   const apiKey = process.env.SHOPIFY_API_KEY?.trim();
   if (apiKey) {
     return `https://${shopDomain}/admin/apps/${apiKey}/app/plans?billing_updated=1`;
   }
-  const url = new URL("/app/plans", requestUrl);
-  url.searchParams.set("billing_updated", "1");
-  return url.toString();
+
+  const fallback = new URL("/app/plans", reqUrl);
+  fallback.protocol = "https:";
+  fallback.searchParams.set("billing_updated", "1");
+  return fallback.toString();
 }
 
 /**
@@ -517,26 +540,53 @@ export async function createPlanSubscription(params: {
 
   const json = (await response.json()) as AppSubscriptionCreateResponse;
   if (json.errors && json.errors.length > 0) {
-    throw new Error(
-      json.errors.map((e) => e.message ?? "GraphQL error").join("; "),
-    );
+    const errorSummary = json.errors
+      .map((e) => e.message ?? "GraphQL error")
+      .join("; ");
+    console.error("[EventFlow] appSubscriptionCreate GraphQL error", {
+      shopDomain: params.shopDomain,
+      planKey: params.planKey,
+      interval: params.interval,
+      testMode,
+      errorSummary,
+    });
+    throw new Error(errorSummary);
   }
 
   const payload = json.data?.appSubscriptionCreate;
   const userErrors = payload?.userErrors ?? [];
   if (userErrors.length > 0) {
+    const userErrorSummary = userErrors
+      .map((e) => e.message ?? "Subscription error")
+      .join("; ");
+    console.warn("[EventFlow] appSubscriptionCreate returned userErrors", {
+      shopDomain: params.shopDomain,
+      planKey: params.planKey,
+      interval: params.interval,
+      testMode,
+      userErrorsCount: userErrors.length,
+      userErrorSummary,
+    });
+    throw new Error(userErrorSummary);
+  }
+
+  const confirmationUrl = payload?.confirmationUrl?.trim() ?? "";
+  if (!confirmationUrl) {
+    console.error("[EventFlow] appSubscriptionCreate returned empty confirmationUrl", {
+      shopDomain: params.shopDomain,
+      planKey: params.planKey,
+      interval: params.interval,
+      testMode,
+      appSubscriptionStatus: payload?.appSubscription?.status ?? null,
+    });
     throw new Error(
-      userErrors.map((e) => e.message ?? "Subscription error").join("; "),
+      "Shopify did not return a subscription confirmation URL. Please verify app billing settings and try again.",
     );
   }
 
-  if (!payload?.confirmationUrl) {
-    throw new Error("Shopify did not return a subscription confirmation URL.");
-  }
-
   return {
-    confirmationUrl: payload.confirmationUrl,
-    appSubscriptionId: payload.appSubscription?.id ?? null,
+    confirmationUrl,
+    appSubscriptionId: payload?.appSubscription?.id ?? null,
     testMode,
     discountApplied: discountEligible,
   };

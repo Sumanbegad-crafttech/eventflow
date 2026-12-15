@@ -41,7 +41,9 @@ interface PlanActionResponse {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop, admin, billing: initialBilling } = await requireAuthenticatedShop(request);
   const url = new URL(request.url);
-  const billingUpdated = url.searchParams.get("billing_updated") === "1";
+  const billingUpdated =
+    url.searchParams.get("billing_updated") === "1" ||
+    url.searchParams.has("charge_id");
 
   const billing = billingUpdated
     ? await syncShopSubscriptionState(shop.shopDomain, admin, prisma, { force: true })
@@ -99,6 +101,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         returnUrl,
       });
 
+      console.info("[EventFlow] Created subscription confirmationUrl", {
+        shopDomain: shop.shopDomain,
+        planKey: rawPlan,
+        interval,
+        testMode: result.testMode,
+        hasConfirmationUrl: Boolean(result.confirmationUrl),
+      });
+
       return Response.json({
         ok: true,
         confirmationUrl: result.confirmationUrl,
@@ -108,6 +118,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         error instanceof Error
           ? error.message
           : "Unable to create Shopify subscription.";
+      console.error("[EventFlow] Subscribe action failed", {
+        shopDomain: shop.shopDomain,
+        planKey: rawPlan,
+        interval,
+        message,
+      });
       return Response.json(
         { ok: false, formError: message } satisfies PlanActionResponse,
         { status: 400 },
@@ -156,40 +172,90 @@ export default function PlansPage() {
     testMode,
     billingUpdated,
   } = useLoaderData<typeof loader>();
-  const fetcher = useFetcher<PlanActionResponse>();
+  const growthFetcher = useFetcher<PlanActionResponse>();
+  const proFetcher = useFetcher<PlanActionResponse>();
+  const cancelFetcher = useFetcher<PlanActionResponse>();
   const shopify = useAppBridge();
 
   const [interval, setInterval] = useState<BillingInterval>(
     billing.subscriptionInterval === "ANNUAL" ? "ANNUAL" : "EVERY_30_DAYS",
   );
+  const [pendingConfirmationUrl, setPendingConfirmationUrl] = useState<string | null>(
+    null,
+  );
+
+  const navigateTopLevel = (url: string) => {
+    setPendingConfirmationUrl(url);
+    try {
+      if (window.top && window.top !== window.self) {
+        window.top.location.href = url;
+      } else {
+        window.location.href = url;
+      }
+    } catch {
+      // Cross-origin fallback link stays visible in the banner below.
+    }
+  };
 
   useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data?.ok) {
-      if (fetcher.data.confirmationUrl) {
-        window.open(fetcher.data.confirmationUrl, "_top");
-        return;
-      }
-      if (fetcher.data.toast) {
-        shopify.toast.show(fetcher.data.toast);
-      }
+    if (
+      growthFetcher.state === "idle" &&
+      growthFetcher.data?.ok &&
+      growthFetcher.data.confirmationUrl
+    ) {
+      navigateTopLevel(growthFetcher.data.confirmationUrl);
     }
-  }, [fetcher.state, fetcher.data, shopify]);
+  }, [growthFetcher.state, growthFetcher.data]);
+
+  useEffect(() => {
+    if (
+      proFetcher.state === "idle" &&
+      proFetcher.data?.ok &&
+      proFetcher.data.confirmationUrl
+    ) {
+      navigateTopLevel(proFetcher.data.confirmationUrl);
+    }
+  }, [proFetcher.state, proFetcher.data]);
+
+  useEffect(() => {
+    if (
+      cancelFetcher.state === "idle" &&
+      cancelFetcher.data?.ok &&
+      cancelFetcher.data.toast
+    ) {
+      shopify.toast.show(cancelFetcher.data.toast);
+    }
+  }, [cancelFetcher.state, cancelFetcher.data, shopify]);
 
   const currentPlan = PLAN_DEFINITIONS[billing.planKey];
-  const isSubmitting = fetcher.state !== "idle";
+  const isGrowthSubmitting = growthFetcher.state !== "idle";
+  const isProSubmitting = proFetcher.state !== "idle";
+  const isCancelSubmitting = cancelFetcher.state !== "idle";
+  const isAnySubmitting =
+    isGrowthSubmitting || isProSubmitting || isCancelSubmitting;
+
+  const actionError =
+    (growthFetcher.data && !growthFetcher.data.ok ? growthFetcher.data.formError : null) ??
+    (proFetcher.data && !proFetcher.data.ok ? proFetcher.data.formError : null) ??
+    (cancelFetcher.data && !cancelFetcher.data.ok ? cancelFetcher.data.formError : null);
 
   const startSubscription = (planKey: Exclude<PlanKey, "free">) => {
+    setPendingConfirmationUrl(null);
     const fd = new FormData();
     fd.set("intent", "subscribe");
     fd.set("planKey", planKey);
     fd.set("interval", interval);
-    fetcher.submit(fd, { method: "post" });
+    if (planKey === "growth") {
+      growthFetcher.submit(fd, { method: "post" });
+    } else {
+      proFetcher.submit(fd, { method: "post" });
+    }
   };
 
   const confirmCancelToFree = () => {
     const fd = new FormData();
     fd.set("intent", "cancelToFree");
-    fetcher.submit(fd, { method: "post" });
+    cancelFetcher.submit(fd, { method: "post" });
   };
 
   const planActionLabel = (planKey: PlanKey): string => {
@@ -218,8 +284,21 @@ export default function PlansPage() {
   return (
     <s-page heading="Plans & Billing" inlineSize="large">
       <s-stack direction="block" gap="base">
-        {fetcher.data && !fetcher.data.ok ? (
-          <FormErrorBanner message={fetcher.data.formError} />
+        <FormErrorBanner
+          heading="Subscription request failed"
+          message={actionError}
+        />
+
+        {pendingConfirmationUrl ? (
+          <s-banner tone="info" heading="Redirecting to Shopify billing approval">
+            <s-paragraph>
+              If the Shopify billing screen does not open automatically,{" "}
+              <a href={pendingConfirmationUrl} target="_top" rel="noopener noreferrer">
+                continue to approve your subscription
+              </a>
+              .
+            </s-paragraph>
+          </s-banner>
         ) : null}
 
         {billingUpdated ? (
@@ -457,7 +536,8 @@ export default function PlansPage() {
                         <s-button
                           variant="secondary"
                           tone="critical"
-                          disabled={isSubmitting}
+                          disabled={isAnySubmitting}
+                          loading={isCancelSubmitting}
                           commandFor="ef-cancel-to-free-modal"
                           command="--show"
                         >
@@ -467,8 +547,12 @@ export default function PlansPage() {
                     ) : (
                       <s-button
                         variant={isCurrent ? "secondary" : "primary"}
-                        disabled={isCurrent || isSubmitting}
-                        loading={isSubmitting}
+                        disabled={isCurrent || isAnySubmitting}
+                        loading={
+                          planKey === "growth"
+                            ? isGrowthSubmitting
+                            : isProSubmitting
+                        }
                         onClick={() => startSubscription(planKey)}
                       >
                         {label}
@@ -554,7 +638,7 @@ export default function PlansPage() {
         heading="Downgrade to Free plan?"
         body="Cancelling your paid subscription immediately switches your store to Free limits (2 active events, 5 vendors). Your existing events, bookings, and vendors remain viewable and editable."
         confirmLabel="Confirm downgrade to Free"
-        loading={isSubmitting}
+        loading={isCancelSubmitting}
         onConfirm={confirmCancelToFree}
       />
     </s-page>
