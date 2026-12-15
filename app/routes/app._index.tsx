@@ -147,7 +147,7 @@ export default function DashboardPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-      <div className="ef-hero ef-card--bookings">
+      <div className="ef-hero">
         <s-stack direction="block" gap="base">
           <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
             <div>
@@ -195,14 +195,13 @@ export default function DashboardPage() {
       </div>
 
       {!setupChecklist.dismissed ? (
-        <section className="ef-card ef-card--bookings">
+        <section className="ef-card">
           <s-stack direction="block" gap="base">
             <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="base">
               <SectionHeader
                 title="Get started with EventFlow"
                 subtitle="Complete these 4 quick steps to accept bookings from your Shopify storefront"
                 icon="check-circle"
-                topic="bookings"
               />
               <s-button
                 variant="tertiary"
@@ -224,10 +223,7 @@ export default function DashboardPage() {
 
             <s-stack direction="block" gap="small-200">
               {setupChecklist.steps.map((step, idx) => (
-                <div
-                  key={step.id}
-                  className={`ef-list-card ${step.done ? "ef-card--profit" : "ef-card--neutral"}`}
-                >
+                <div key={step.id} className="ef-list-card">
                   <s-stack
                     direction="inline"
                     justifyContent="space-between"
@@ -283,13 +279,12 @@ export default function DashboardPage() {
         </section>
       ) : null}
 
-      <section className="ef-card ef-card--neutral">
+      <section className="ef-card">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Business Overview"
             subtitle="Live counts and financial health across non-cancelled events"
             icon="money"
-            topic="neutral"
             actionHref={includeProfit ? "/app" : undefined}
             actionLabel={includeProfit ? "Hide profit" : undefined}
           />
@@ -385,15 +380,12 @@ export default function DashboardPage() {
                 tone={Number(profitStats.actualProfit) >= 0 ? "profit" : "critical"}
               />
             ) : (
-              <div className="ef-kpi-card ef-topic--profit">
+              <div className="ef-kpi-card">
                 <s-box padding="base" borderRadius="base">
                   <s-stack direction="block" gap="small-200">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-100">
+                    <div className="ef-kpi-header">
                       <span className="ef-kpi-label">Actual Profit</span>
-                      <span className="ef-kpi-icon ef-tone-profit" aria-hidden="true">
-                        <s-icon type="money" />
-                      </span>
-                    </s-stack>
+                    </div>
                     <span className="ef-kpi-sub">Hidden until calculated</span>
                     <div>
                       <s-button variant="primary" icon="money" href="/app?profit=1">
@@ -414,15 +406,12 @@ export default function DashboardPage() {
                 tone={Number(profitStats.projectedProfit) >= 0 ? "profit" : "critical"}
               />
             ) : (
-              <div className="ef-kpi-card ef-topic--profit">
+              <div className="ef-kpi-card">
                 <s-box padding="base" borderRadius="base">
                   <s-stack direction="block" gap="small-200">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-100">
+                    <div className="ef-kpi-header">
                       <span className="ef-kpi-label">Projected Profit</span>
-                      <span className="ef-kpi-icon ef-tone-profit" aria-hidden="true">
-                        <s-icon type="money" />
-                      </span>
-                    </s-stack>
+                    </div>
                     <span className="ef-kpi-sub">Hidden until calculated</span>
                     <div>
                       <s-button variant="primary" icon="money" href="/app?profit=1">
@@ -437,21 +426,12 @@ export default function DashboardPage() {
         </s-stack>
       </section>
 
-      <section
-        className={
-          includeProfit && profitStats
-            ? profitStats.eventsAtRisk.length > 0
-              ? "ef-card ef-card--negative"
-              : "ef-card ef-card--profit"
-            : "ef-card ef-card--neutral"
-        }
-      >
+      <section className="ef-card">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Events at Risk"
             subtitle="Negative profit, low margin (below 10%), or spending over effective budget"
             icon="alert-triangle"
-            topic={includeProfit && profitStats && profitStats.eventsAtRisk.length === 0 ? "profit" : "tasks"}
             actionHref="/app/events?profit=1"
             actionLabel={includeProfit ? "View Events with Profit" : undefined}
           />
@@ -475,7 +455,7 @@ export default function DashboardPage() {
               tone="success"
             />
           ) : (
-            <div className="ef-table-wrap ef-topic--expenses">
+            <div className="ef-table-wrap">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -542,13 +522,12 @@ export default function DashboardPage() {
         </s-stack>
       </section>
 
-      <section className="ef-card ef-card--neutral">
+      <section className="ef-card">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Activity & Breakdown"
             subtitle="Booking trends, spending mix, and event lifecycle"
             icon="calendar-check"
-            topic="bookings"
           />
           <div className="ef-chart-grid">
             <MonthlyBarChart
@@ -561,7 +540,6 @@ export default function DashboardPage() {
               subtitle="Recorded spend share"
               data={charts.expensesByCategory}
               currencyCode={shop.currencyCode}
-              topic="expenses"
             />
             <StatusBreakdownChart
               title="Event Status Breakdown"
@@ -572,13 +550,12 @@ export default function DashboardPage() {
         </s-stack>
       </section>
 
-      <section className="ef-card ef-card--events">
+      <section className="ef-card">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Upcoming Events"
             subtitle="Next 14 days · Non-cancelled events (tap to open)"
             icon="calendar-check"
-            topic="events"
             actionHref="/app/calendar"
             actionLabel="View full calendar"
           />
@@ -618,13 +595,12 @@ export default function DashboardPage() {
         </s-stack>
       </section>
 
-      <section className="ef-card ef-card--bookings">
+      <section className="ef-card">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Recent Bookings"
             subtitle="Latest storefront & manual bookings"
             icon="order"
-            topic="bookings"
             actionHref="/app/bookings"
             actionLabel="View all"
           />
@@ -637,7 +613,7 @@ export default function DashboardPage() {
               tone="accent"
             />
           ) : (
-            <div className="ef-table-wrap ef-topic--bookings">
+            <div className="ef-table-wrap">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -680,13 +656,12 @@ export default function DashboardPage() {
         </s-stack>
       </section>
 
-      <section className="ef-card ef-card--events">
+      <section className="ef-card">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Recent Events"
             subtitle="Latest created events (all statuses, including manual events)"
             icon="calendar"
-            topic="events"
             actionHref="/app/events"
             actionLabel="View all"
           />
@@ -699,7 +674,7 @@ export default function DashboardPage() {
               tone="accent"
             />
           ) : (
-            <div className="ef-table-wrap ef-topic--events">
+            <div className="ef-table-wrap">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -745,13 +720,12 @@ export default function DashboardPage() {
         </s-stack>
       </section>
 
-      <section className="ef-card ef-card--tasks">
+      <section className="ef-card">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Pending Tasks"
             subtitle="Overdue tasks shown first"
             icon="clipboard-checklist"
-            topic="tasks"
             actionHref="/app/tasks?status=OPEN"
             actionLabel="View all"
           />
@@ -764,7 +738,7 @@ export default function DashboardPage() {
               tone="warning"
             />
           ) : (
-            <div className="ef-table-wrap ef-topic--tasks">
+            <div className="ef-table-wrap">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -807,13 +781,12 @@ export default function DashboardPage() {
         </s-stack>
       </section>
 
-      <section className="ef-card ef-card--expenses">
+      <section className="ef-card">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Recent Expenses"
             subtitle="Newest recorded event expenses"
             icon="receipt-rupee"
-            topic="expenses"
             actionHref="/app/expenses"
             actionLabel="View all"
           />
@@ -826,7 +799,7 @@ export default function DashboardPage() {
               tone="warning"
             />
           ) : (
-            <div className="ef-table-wrap ef-topic--expenses">
+            <div className="ef-table-wrap">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -866,14 +839,13 @@ export default function DashboardPage() {
         </s-stack>
       </section>
 
-      <section className="ef-card ef-card--customer">
+      <section className="ef-card">
         <s-stack direction="block" gap="base">
           <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
             <SectionHeader
               title="How to set up EventFlow"
               subtitle="Quick store setup guide (works with read_orders and read_products only)"
               icon="info"
-              topic="customer"
             />
             {setupChecklist.dismissed ? (
               <s-button
