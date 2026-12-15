@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { calculateDashboardEstimatedProfit, sumDecimals } from "../app/lib/finance.server";
+import { getDashboardData } from "../app/models/dashboard.server";
 import { formatMoney, getShopTodayStartUtc } from "../app/lib/format";
 import { transitionBookingStatus } from "../app/models/booking.server";
 import { processNormalizedOrder } from "../app/services/orders.server";
@@ -539,53 +539,42 @@ describe("Phase 6 Timezone Edge Cases, Webhook HMAC Auth, Order Preservation & D
       ],
     });
 
-    const [
-      totalBookings,
-      pendingBookings,
-      totalEvents,
-      upcomingEventsCount,
-      completedEventsCount,
-      pendingTasksCount,
-      totalVendors,
-      expenseAggregate,
-      nonCancelledEventsForProfit,
-    ] = await Promise.all([
-      prisma.booking.count({ where: { shopId: shopA.id } }),
-      prisma.booking.count({ where: { shopId: shopA.id, status: "PENDING" } }),
-      prisma.event.count({ where: { shopId: shopA.id } }),
-      prisma.event.count({
-        where: {
-          shopId: shopA.id,
-          eventDate: { gte: todayStartA },
-          status: { notIn: ["COMPLETED", "CANCELLED"] },
-        },
-      }),
-      prisma.event.count({ where: { shopId: shopA.id, status: "COMPLETED" } }),
-      prisma.task.count({ where: { shopId: shopA.id, status: { not: "COMPLETED" } } }),
-      prisma.vendor.count({ where: { shopId: shopA.id } }),
-      prisma.expense.aggregate({
-        where: { shopId: shopA.id },
-        _sum: { amount: true },
-      }),
-      prisma.event.findMany({
-        where: { shopId: shopA.id, status: { not: "CANCELLED" } },
-        select: { status: true, sellingAmount: true, estimatedBudget: true },
-      }),
-    ]);
+    const now = new Date();
+    const dashHidden = await getDashboardData(
+      shopA.id,
+      shopA.ianaTimezone,
+      prisma,
+      now,
+      { includeProfit: false },
+    );
+    const dashRevealed = await getDashboardData(
+      shopA.id,
+      shopA.ianaTimezone,
+      prisma,
+      now,
+      { includeProfit: true },
+    );
 
-    const totalExpenses = sumDecimals([expenseAggregate._sum.amount]).toFixed(2);
-    const estimatedProfit = calculateDashboardEstimatedProfit(nonCancelledEventsForProfit);
-
-    expect(totalBookings).toBe(2);
-    expect(pendingBookings).toBe(1);
-    expect(totalEvents).toBe(3);
-    expect(upcomingEventsCount).toBe(1);
-    expect(completedEventsCount).toBe(1);
-    expect(pendingTasksCount).toBe(1);
-    expect(totalVendors).toBe(2);
-    expect(totalExpenses).toBe("25000.00");
-    expect(formatMoney(totalExpenses, shopA.currencyCode)).toBe("₹25,000.00");
-    expect(estimatedProfit).toBe("90000.00");
-    expect(formatMoney(estimatedProfit, shopA.currencyCode)).toBe("₹90,000.00");
+    expect(dashHidden.profitStats).toBeNull();
+    expect(dashHidden.stats.totalBookings).toBe(2);
+    expect(dashHidden.stats.pendingBookings).toBe(1);
+    expect(dashHidden.stats.totalEvents).toBe(3);
+    expect(dashHidden.stats.upcomingEventsCount).toBe(1);
+    expect(dashHidden.stats.completedEventsCount).toBe(1);
+    expect(dashHidden.stats.pendingTasksCount).toBe(1);
+    expect(dashHidden.stats.totalVendors).toBe(2);
+    expect(dashHidden.stats.revenue).toBe("150000.00");
+    expect(dashHidden.stats.totalExpensesPaid).toBe("25000.00");
+    expect(formatMoney(dashHidden.stats.totalExpensesPaid, shopA.currencyCode)).toBe("₹25,000.00");
+    expect(dashHidden.stats.pendingVendorPayments).toBe("0.00");
+    expect(dashHidden.stats.pendingVendorsCount).toBe(0);
+    expect(dashRevealed.profitStats?.actualProfit).toBe("125000.00");
+    expect(formatMoney(dashRevealed.profitStats!.actualProfit, shopA.currencyCode)).toBe(
+      "₹125,000.00",
+    );
+    expect(dashRevealed.profitStats?.projectedProfit).toBe("90000.00");
+    expect(formatMoney(dashRevealed.profitStats!.projectedProfit, shopA.currencyCode)).toBe(
+      "₹90,000.00",
+    );
   });
 });

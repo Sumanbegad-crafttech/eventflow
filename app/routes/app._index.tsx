@@ -3,6 +3,7 @@ import { useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { getDashboardData } from "../models/dashboard.server";
+import { shouldRevealProfit } from "../lib/finance.server";
 import { formatMoney } from "../lib/format";
 import { SummaryCard } from "../components/SummaryCard";
 import {
@@ -30,7 +31,10 @@ import {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
-  const data = await getDashboardData(shop.id, shop.ianaTimezone);
+  const includeProfit = shouldRevealProfit(request);
+  const data = await getDashboardData(shop.id, shop.ianaTimezone, undefined, new Date(), {
+    includeProfit,
+  });
 
   return {
     shop,
@@ -43,8 +47,10 @@ export default function DashboardPage() {
     shop,
     greeting,
     attention,
+    includeProfit,
     charts,
     stats,
+    profitStats,
     recentBookings,
     recentEvents,
     upcomingEvents,
@@ -52,7 +58,6 @@ export default function DashboardPage() {
     recentExpenses,
   } = useLoaderData<typeof loader>();
 
-  const profitNumber = Number(stats.estimatedProfit);
   const shopDisplayName = shop.name || shop.shopDomain.replace(".myshopify.com", "");
   const summaryLine = `${attention.eventsNext7DaysCount} event(s) in the next 7 days · ${attention.overdueTasksCount} task(s) overdue · ${attention.pendingBookingsCount} pending booking(s)`;
 
@@ -123,9 +128,11 @@ export default function DashboardPage() {
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Business Overview"
-            subtitle="Live counts and estimated financial health across your store"
+            subtitle="Live counts and financial health across non-cancelled events"
             icon="money"
             topic="neutral"
+            actionHref={includeProfit ? "/app" : undefined}
+            actionLabel={includeProfit ? "Hide profit" : undefined}
           />
           <s-grid gridTemplateColumns="repeat(auto-fit, minmax(195px, 1fr))" gap="base">
             <SummaryCard
@@ -178,22 +185,193 @@ export default function DashboardPage() {
               tone="vendors"
             />
             <SummaryCard
+              label="Revenue"
+              value={formatMoney(stats.revenue, shop.currencyCode)}
+              subtitle="Net revenue (non-cancelled)"
+              href="/app/events"
+              icon="money"
+              tone="accent"
+            />
+            <SummaryCard
               label="Total Expenses"
-              value={formatMoney(stats.totalExpenses, shop.currencyCode)}
-              subtitle="Recorded expenses"
+              value={formatMoney(stats.totalExpensesPaid, shop.currencyCode)}
+              subtitle="Paid across non-cancelled events"
               href="/app/expenses"
               icon="receipt-rupee"
               tone="expenses"
             />
             <SummaryCard
-              label="Estimated Profit"
-              value={formatMoney(stats.estimatedProfit, shop.currencyCode)}
-              subtitle="Selling − Estimated Budget (non-cancelled)"
-              href="/app/events"
-              icon="money"
-              tone={profitNumber >= 0 ? "profit" : "critical"}
+              label="Pending Vendor Payments"
+              value={formatMoney(stats.pendingVendorPayments, shop.currencyCode)}
+              subtitle={`${stats.pendingVendorsCount} vendor${stats.pendingVendorsCount === 1 ? "" : "s"} pending`}
+              href="/app/vendors?status=PENDING_PAYMENTS"
+              icon="clock"
+              tone="vendors"
             />
+            {includeProfit && profitStats ? (
+              <SummaryCard
+                label="Actual Profit"
+                value={formatMoney(profitStats.actualProfit, shop.currencyCode)}
+                subtitle="Profit so far (non-cancelled)"
+                href="/app/events?profit=1"
+                icon="money"
+                tone={Number(profitStats.actualProfit) >= 0 ? "profit" : "critical"}
+              />
+            ) : (
+              <div className="ef-kpi-card ef-topic--profit">
+                <s-box padding="base" borderRadius="base">
+                  <s-stack direction="block" gap="small-200">
+                    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-100">
+                      <span className="ef-kpi-label">Actual Profit</span>
+                      <span className="ef-kpi-icon ef-tone-profit" aria-hidden="true">
+                        <s-icon type="money" />
+                      </span>
+                    </s-stack>
+                    <span className="ef-kpi-sub">Hidden until calculated</span>
+                    <div>
+                      <s-button variant="primary" icon="money" href="/app?profit=1">
+                        Calculate profit
+                      </s-button>
+                    </div>
+                  </s-stack>
+                </s-box>
+              </div>
+            )}
+            {includeProfit && profitStats ? (
+              <SummaryCard
+                label="Projected Profit"
+                value={formatMoney(profitStats.projectedProfit, shop.currencyCode)}
+                subtitle="After committed & budget"
+                href="/app/events?profit=1"
+                icon="money"
+                tone={Number(profitStats.projectedProfit) >= 0 ? "profit" : "critical"}
+              />
+            ) : (
+              <div className="ef-kpi-card ef-topic--profit">
+                <s-box padding="base" borderRadius="base">
+                  <s-stack direction="block" gap="small-200">
+                    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-100">
+                      <span className="ef-kpi-label">Projected Profit</span>
+                      <span className="ef-kpi-icon ef-tone-profit" aria-hidden="true">
+                        <s-icon type="money" />
+                      </span>
+                    </s-stack>
+                    <span className="ef-kpi-sub">Hidden until calculated</span>
+                    <div>
+                      <s-button variant="primary" icon="money" href="/app?profit=1">
+                        Calculate profit
+                      </s-button>
+                    </div>
+                  </s-stack>
+                </s-box>
+              </div>
+            )}
           </s-grid>
+        </s-stack>
+      </section>
+
+      <section
+        className={
+          includeProfit && profitStats
+            ? profitStats.eventsAtRisk.length > 0
+              ? "ef-card ef-card--negative"
+              : "ef-card ef-card--profit"
+            : "ef-card ef-card--neutral"
+        }
+      >
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Events at Risk"
+            subtitle="Negative profit, low margin (below 10%), or spending over effective budget"
+            icon="alert-triangle"
+            topic={includeProfit && profitStats && profitStats.eventsAtRisk.length === 0 ? "profit" : "tasks"}
+            actionHref="/app/events?profit=1"
+            actionLabel={includeProfit ? "View Events with Profit" : undefined}
+          />
+          {!includeProfit || !profitStats ? (
+            <div className="ef-muted-panel">
+              <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+                <s-text color="subdued">
+                  Events at risk depend on profit and margin calculations and are hidden until requested.
+                </s-text>
+                <s-button variant="primary" icon="money" href="/app?profit=1">
+                  Calculate profit
+                </s-button>
+              </s-stack>
+            </div>
+          ) : profitStats.eventsAtRisk.length === 0 ? (
+            <EmptyStateCard
+              heading="No events at risk"
+              subheading="All non-cancelled events are within budget with at least 10% projected and actual margin."
+              actionLabel="View Events"
+              actionHref="/app/events?profit=1"
+              tone="success"
+            />
+          ) : (
+            <div className="ef-table-wrap ef-topic--expenses">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Event</s-table-header>
+                  <s-table-header>Risk Factors</s-table-header>
+                  <s-table-header format="numeric">Revenue</s-table-header>
+                  <s-table-header format="numeric">Profit So Far</s-table-header>
+                  <s-table-header format="numeric">Projected Profit</s-table-header>
+                  <s-table-header format="numeric">Margin</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {profitStats.eventsAtRisk.map((ev, idx) => (
+                    <s-table-row key={ev.eventId}>
+                      <s-table-cell>
+                        <span className="ef-tabular">{idx + 1}</span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-100">
+                          <s-link href={`/app/events/${ev.eventId}?profit=1`}>{ev.eventName}</s-link>
+                          <EventStatusBadge status={ev.status} />
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" gap="small-100">
+                          {ev.reasons.map((reason) => (
+                            <s-badge
+                              key={reason}
+                              tone={reason.includes("Negative") || reason.includes("Over budget") ? "critical" : "warning"}
+                              icon="alert-triangle"
+                            >
+                              {reason}
+                            </s-badge>
+                          ))}
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay amount={ev.revenue} currencyCode={shop.currencyCode} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay
+                          amount={ev.profitSoFar}
+                          currencyCode={shop.currencyCode}
+                          emphasis={Number(ev.profitSoFar) < 0 ? "negative" : "default"}
+                        />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay
+                          amount={ev.projectedProfit}
+                          currencyCode={shop.currencyCode}
+                          emphasis={Number(ev.projectedProfit) < 0 ? "negative" : "default"}
+                        />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <span className="ef-tabular">
+                          {ev.profitMarginPct !== null ? `${ev.profitMarginPct}%` : "N/A"}
+                        </span>
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </s-table>
+            </div>
+          )}
         </s-stack>
       </section>
 

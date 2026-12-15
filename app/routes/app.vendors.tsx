@@ -9,7 +9,8 @@ import { requireAuthenticatedShop } from "../models/shop.server";
 import { buildVendorsOrderBy } from "../models/list-queries.server";
 import { createVendor, deleteVendor, updateVendor } from "../models/vendor.server";
 import { parseFormWithSchema, vendorFormSchema } from "../lib/validation.server";
-import { VENDOR_CATEGORY_LABELS } from "../lib/format";
+import { formatMoney, VENDOR_CATEGORY_LABELS } from "../lib/format";
+import { calculateVendorPendingSummary } from "../lib/finance.server";
 import { FilterSelectField, ListFiltersBar } from "../components/ListFiltersBar";
 import {
   countActiveExtraFilters,
@@ -33,10 +34,12 @@ const VENDOR_TABS: StatusTabItem[] = [
   { id: "all", label: "All", params: { status: "" } },
   { id: "FREE", label: "Free", params: { status: "FREE" } },
   { id: "BOOKED", label: "Booked", params: { status: "BOOKED" } },
+  { id: "PENDING_PAYMENTS", label: "Pending Payments", params: { status: "PENDING_PAYMENTS" } },
 ];
 const VENDOR_STATUS_LABELS: Record<string, string> = {
   FREE: "Free",
   BOOKED: "Booked",
+  PENDING_PAYMENTS: "Pending Payments",
 };
 
 interface ActionResponse {
@@ -77,25 +80,93 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ];
   }
 
-  const [totalCount, vendors] = await Promise.all([
-    prisma.vendor.count({ where }),
-    prisma.vendor.findMany({
-      where,
-      orderBy: buildVendorsOrderBy(),
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+  const isPendingPaymentsFilter = statusParam === "PENDING_PAYMENTS";
+  const vendorsInclude = {
+    eventVendors: {
+      orderBy: { event: { eventDate: "asc" } as const },
       include: {
-        eventVendors: {
-          orderBy: { event: { eventDate: "asc" } },
-          include: {
-            event: {
-              select: { id: true, name: true, eventDate: true, status: true },
-            },
-          },
+        event: {
+          select: { id: true, name: true, eventDate: true, status: true },
+        },
+        expenses: {
+          select: { amount: true },
         },
       },
-    }),
-  ]);
+    },
+  };
+
+  const [rawTotalCount, rawVendors] = isPendingPaymentsFilter
+    ? await prisma.vendor
+        .findMany({
+          where,
+          orderBy: buildVendorsOrderBy(),
+          include: vendorsInclude,
+        })
+        .then((rows) => [rows.length, rows] as const)
+    : await Promise.all([
+        prisma.vendor.count({ where }),
+        prisma.vendor.findMany({
+          where,
+          orderBy: buildVendorsOrderBy(),
+          skip: (page - 1) * PAGE_SIZE,
+          take: PAGE_SIZE,
+          include: vendorsInclude,
+        }),
+      ]);
+
+  const mappedVendors = rawVendors.map((v) => {
+    const bookedEvents = v.eventVendors
+      .filter((ev) => ev.event.status !== "CANCELLED")
+      .map((ev) => ({
+        id: ev.event.id,
+        name: ev.event.name,
+        eventDate: ev.event.eventDate.toISOString(),
+        status: ev.event.status,
+      }));
+    const cancelledEvents = v.eventVendors
+      .filter((ev) => ev.event.status === "CANCELLED")
+      .map((ev) => ({
+        id: ev.event.id,
+        name: ev.event.name,
+        eventDate: ev.event.eventDate.toISOString(),
+      }));
+    const isBooked = bookedEvents.some((ev) => ev.status !== "COMPLETED");
+
+    const { pendingAmount, hasPendingPayment } = calculateVendorPendingSummary(
+      v.eventVendors
+        .filter((ev) => ev.event.status !== "CANCELLED")
+        .map((ev) => ({
+          agreedCharge: ev.agreedCharge,
+          vendorCharges: v.charges,
+          expenseAmounts: ev.expenses.map((ex) => ex.amount),
+        })),
+    );
+
+    return {
+      id: v.id,
+      vendorName: v.vendorName,
+      businessName: v.businessName,
+      contactNumber: v.contactNumber,
+      email: v.email ?? "",
+      serviceCategory: v.serviceCategory,
+      charges: v.charges.toFixed(2),
+      currencyCode: v.currencyCode,
+      notes: v.notes ?? "",
+      isBooked,
+      pendingAmount,
+      hasPendingPayment,
+      bookedEvents,
+      cancelledEvents,
+    };
+  });
+
+  const filteredVendors = isPendingPaymentsFilter
+    ? mappedVendors.filter((v) => v.hasPendingPayment)
+    : mappedVendors;
+  const totalCount = isPendingPaymentsFilter ? filteredVendors.length : rawTotalCount;
+  const vendors = isPendingPaymentsFilter
+    ? filteredVendors.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    : filteredVendors;
 
   return {
     shop,
@@ -104,39 +175,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     totalCount,
     hasNextPage: page * PAGE_SIZE < totalCount,
     hasPreviousPage: page > 1,
-    vendors: vendors.map((v) => {
-      const bookedEvents = v.eventVendors
-        .filter((ev) => ev.event.status !== "CANCELLED")
-        .map((ev) => ({
-          id: ev.event.id,
-          name: ev.event.name,
-          eventDate: ev.event.eventDate.toISOString(),
-          status: ev.event.status,
-        }));
-      const cancelledEvents = v.eventVendors
-        .filter((ev) => ev.event.status === "CANCELLED")
-        .map((ev) => ({
-          id: ev.event.id,
-          name: ev.event.name,
-          eventDate: ev.event.eventDate.toISOString(),
-        }));
-      const isBooked = bookedEvents.some((ev) => ev.status !== "COMPLETED");
-
-      return {
-        id: v.id,
-        vendorName: v.vendorName,
-        businessName: v.businessName,
-        contactNumber: v.contactNumber,
-        email: v.email ?? "",
-        serviceCategory: v.serviceCategory,
-        charges: v.charges.toFixed(2),
-        currencyCode: v.currencyCode,
-        notes: v.notes ?? "",
-        isBooked,
-        bookedEvents,
-        cancelledEvents,
-      };
-    }),
+    vendors,
   };
 };
 
@@ -622,11 +661,18 @@ export default function VendorsPage() {
                         </s-stack>
                       </s-table-cell>
                       <s-table-cell>
-                        <MoneyDisplay
-                          amount={v.charges}
-                          currencyCode={v.currencyCode}
-                          emphasis="strong"
-                        />
+                        <s-stack direction="block" gap="small-100">
+                          <MoneyDisplay
+                            amount={v.charges}
+                            currencyCode={v.currencyCode}
+                            emphasis="strong"
+                          />
+                          {v.hasPendingPayment ? (
+                            <s-badge tone="warning" icon="clock">
+                              Pending {formatMoney(v.pendingAmount, v.currencyCode)}
+                            </s-badge>
+                          ) : null}
+                        </s-stack>
                       </s-table-cell>
                       <s-table-cell>
                         <AvailabilityBadge isBooked={v.isBooked} />

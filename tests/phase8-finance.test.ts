@@ -54,8 +54,10 @@ vi.mock("../app/models/shop.server", () => ({
   }),
 }));
 
+import { loader as dashboardLoader } from "../app/routes/app._index";
 import { loader as eventDetailLoader } from "../app/routes/app.events.$id._index";
 import { loader as eventsListLoader } from "../app/routes/app.events._index";
+import { loader as vendorsLoader } from "../app/routes/app.vendors";
 
 const testDbUrl = resolveTestDatabaseUrl();
 
@@ -915,5 +917,485 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
     expect(detail.event.shopifyOrderNotice).toContain("#8801");
     expect(detail.event.shopifyOrderNotice).toContain("refunded/cancelled");
     expect(detail.event.profitFinancials).toBeNull();
+  });
+
+  it("Dashboard loader gates Actual Profit, Projected Profit, and Events at Risk behind ?profit=1 while returning Revenue, Paid Expenses, and Pending Vendor Payments", async () => {
+    const [shopA, shopB] = await Promise.all([
+      prisma.shop.create({
+        data: {
+          shopDomain: "p8-dash-a.myshopify.com",
+          name: "Dash Store A",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+      prisma.shop.create({
+        data: {
+          shopDomain: "p8-dash-b.myshopify.com",
+          name: "Dash Store B",
+          currencyCode: "USD",
+          ianaTimezone: "America/New_York",
+        },
+      }),
+    ]);
+    mockState.shop = shopA;
+
+    const vPending = await createVendor(
+      shopA.id,
+      "INR",
+      {
+        vendorName: "Arjun Decor",
+        businessName: "",
+        contactNumber: "9900011122",
+        email: null,
+        serviceCategory: "DECORATOR",
+        charges: "20000.00",
+        notes: null,
+      },
+      prisma,
+    );
+    const vOther = await createVendor(
+      shopB.id,
+      "USD",
+      {
+        vendorName: "Shop B Vendor",
+        businessName: "",
+        contactNumber: "5551112222",
+        email: null,
+        serviceCategory: "DJ",
+        charges: "5000.00",
+        notes: null,
+      },
+      prisma,
+    );
+
+    // Event 1: Healthy (Rev 100k, Budget 40k, Paid 20k, Vendor pending 0)
+    const healthyEvent = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Riya Sen",
+        customerEmail: "riya@example.com",
+        customerPhone: null,
+        name: "Riya Gala",
+        eventType: "Wedding",
+        eventDate: new Date("2027-09-01T00:00:00.000Z"),
+        eventLocation: "Delhi",
+        guestCount: 200,
+        packageTitle: null,
+        sellingAmount: "100000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "40000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: healthyEvent.id,
+        eventVendorId: null,
+        title: "Venue advance",
+        category: "VENUE",
+        amount: "20000.00",
+        expenseDate: new Date("2027-08-15T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+
+    // Event 2: Low margin (< 10%) & Over budget (Rev 50,000, Budget 40,000, Paid 47,000 -> profit 3,000 = 6%)
+    const riskEvent = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Kabir Malhotra",
+        customerEmail: "kabir@example.com",
+        customerPhone: null,
+        name: "Kabir Launch",
+        eventType: "Corporate",
+        eventDate: new Date("2027-09-10T00:00:00.000Z"),
+        eventLocation: "Bengaluru",
+        guestCount: 120,
+        packageTitle: null,
+        sellingAmount: "50000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "40000.00",
+        status: "IN_PROGRESS",
+        notes: null,
+      },
+      prisma,
+    );
+    await assignVendorToEvent(
+      shopA.id,
+      "INR",
+      riskEvent.id,
+      { vendorId: vPending.id, agreedCharge: "20000.00", notes: null },
+      prisma,
+    );
+    const riskAssignment = await prisma.eventVendor.findFirstOrThrow({
+      where: { shopId: shopA.id, eventId: riskEvent.id, vendorId: vPending.id },
+    });
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: riskEvent.id,
+        eventVendorId: riskAssignment.id,
+        title: "Decor advance",
+        category: "DECORATION",
+        amount: "12000.00",
+        expenseDate: new Date("2027-08-20T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: riskEvent.id,
+        eventVendorId: null,
+        title: "Sound and AV",
+        category: "OTHER",
+        amount: "35000.00",
+        expenseDate: new Date("2027-08-21T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+
+    // Event 3: Cancelled (must be excluded from all totals)
+    const cancelledEvent = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Cancelled User",
+        customerEmail: "cancel@example.com",
+        customerPhone: null,
+        name: "Cancelled Expo",
+        eventType: "Corporate",
+        eventDate: new Date("2027-09-20T00:00:00.000Z"),
+        eventLocation: "Pune",
+        guestCount: 50,
+        packageTitle: null,
+        sellingAmount: "99999.00",
+        taxAmount: "0.00",
+        estimatedBudget: "10000.00",
+        status: "CANCELLED",
+        notes: null,
+      },
+      prisma,
+    );
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: cancelledEvent.id,
+        eventVendorId: null,
+        title: "Cancelled expense",
+        category: "OTHER",
+        amount: "9000.00",
+        expenseDate: new Date("2027-08-22T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+
+    // Shop B event must never affect Shop A
+    const eventB = await createEvent(
+      shopB.id,
+      "USD",
+      {
+        customerId: null,
+        customerName: "Shop B Cust",
+        customerEmail: "shopb@example.com",
+        customerPhone: null,
+        name: "Shop B Event",
+        eventType: "Party",
+        eventDate: new Date("2027-09-25T00:00:00.000Z"),
+        eventLocation: "NYC",
+        guestCount: 40,
+        packageTitle: null,
+        sellingAmount: "20000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+    await assignVendorToEvent(
+      shopB.id,
+      "USD",
+      eventB.id,
+      { vendorId: vOther.id, agreedCharge: "5000.00", notes: null },
+      prisma,
+    );
+
+    const hidden = await dashboardLoader({
+      request: new Request("https://app.example/app"),
+      params: {},
+      context: {},
+    } as never);
+    expect(hidden.includeProfit).toBe(false);
+    expect(hidden.profitStats).toBeNull();
+    // Non-cancelled Shop A: revenue = 100k + 50k = 150k, paid = 20k + 47k = 67k, pending = 20k - 12k = 8k
+    expect(hidden.stats.revenue).toBe("150000.00");
+    expect(hidden.stats.totalExpensesPaid).toBe("67000.00");
+    expect(hidden.stats.pendingVendorPayments).toBe("8000.00");
+    expect(hidden.stats.pendingVendorsCount).toBe(1);
+
+    const serializedHidden = JSON.stringify(hidden);
+    expect(serializedHidden).not.toContain("actualProfit");
+    expect(serializedHidden).not.toContain("projectedProfit");
+    expect(serializedHidden).not.toContain("eventsAtRisk");
+    expect(serializedHidden).not.toContain("83000.00");
+    expect(serializedHidden).not.toContain("55000.00");
+
+    const revealed = await dashboardLoader({
+      request: new Request("https://app.example/app?profit=1"),
+      params: {},
+      context: {},
+    } as never);
+    expect(revealed.includeProfit).toBe(true);
+    // Healthy: profitSoFar = 80,000; projected = 100,000 - max(40k, 20k) = 60,000
+    // Risk: profitSoFar = 50,000 - 47,000 = 3,000; projected = 50,000 - max(40k, 47k + 8k=55k) = -5,000
+    // Totals: actualProfit = 83,000.00; projectedProfit = 55,000.00
+    expect(revealed.profitStats?.actualProfit).toBe("83000.00");
+    expect(revealed.profitStats?.projectedProfit).toBe("55000.00");
+    expect(revealed.profitStats?.eventsAtRisk).toHaveLength(1);
+    expect(revealed.profitStats?.eventsAtRisk[0].eventId).toBe(riskEvent.id);
+    expect(revealed.profitStats?.eventsAtRisk[0].isOverBudget).toBe(true);
+    expect(revealed.profitStats?.eventsAtRisk[0].reasons.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("Vendors loader ?status=PENDING_PAYMENTS filters exclusively to shop vendors with unpaid non-cancelled assignments", async () => {
+    const [shopA, shopB] = await Promise.all([
+      prisma.shop.create({
+        data: {
+          shopDomain: "p8-vpend-a.myshopify.com",
+          name: "Vendor Pending A",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+      prisma.shop.create({
+        data: {
+          shopDomain: "p8-vpend-b.myshopify.com",
+          name: "Vendor Pending B",
+          currencyCode: "USD",
+          ianaTimezone: "America/New_York",
+        },
+      }),
+    ]);
+    mockState.shop = shopA;
+
+    const [vPaid, vPending, vCancelledOnly, vShopB] = await Promise.all([
+      createVendor(
+        shopA.id,
+        "INR",
+        {
+          vendorName: "Paid Photographer",
+          businessName: "",
+          contactNumber: "9111111111",
+          email: null,
+          serviceCategory: "PHOTOGRAPHER",
+          charges: "10000.00",
+          notes: null,
+        },
+        prisma,
+      ),
+      createVendor(
+        shopA.id,
+        "INR",
+        {
+          vendorName: "Unpaid Caterer",
+          businessName: "",
+          contactNumber: "9222222222",
+          email: null,
+          serviceCategory: "CATERER",
+          charges: "25000.00",
+          notes: null,
+        },
+        prisma,
+      ),
+      createVendor(
+        shopA.id,
+        "INR",
+        {
+          vendorName: "Cancelled Event DJ",
+          businessName: "",
+          contactNumber: "9333333333",
+          email: null,
+          serviceCategory: "DJ",
+          charges: "12000.00",
+          notes: null,
+        },
+        prisma,
+      ),
+      createVendor(
+        shopB.id,
+        "USD",
+        {
+          vendorName: "Shop B Florist",
+          businessName: "",
+          contactNumber: "5559990000",
+          email: null,
+          serviceCategory: "FLORIST",
+          charges: "3000.00",
+          notes: null,
+        },
+        prisma,
+      ),
+    ]);
+
+    const activeEvent = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Neha Singh",
+        customerEmail: "neha@example.com",
+        customerPhone: null,
+        name: "Neha Wedding",
+        eventType: "Wedding",
+        eventDate: new Date("2027-10-01T00:00:00.000Z"),
+        eventLocation: "Udaipur",
+        guestCount: 180,
+        packageTitle: null,
+        sellingAmount: "120000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "50000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+    const cancelledEvent = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Cancelled Customer",
+        customerEmail: "cancel2@example.com",
+        customerPhone: null,
+        name: "Cancelled Party",
+        eventType: "Party",
+        eventDate: new Date("2027-10-05T00:00:00.000Z"),
+        eventLocation: "Goa",
+        guestCount: 60,
+        packageTitle: null,
+        sellingAmount: "30000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "10000.00",
+        status: "CANCELLED",
+        notes: null,
+      },
+      prisma,
+    );
+    const eventB = await createEvent(
+      shopB.id,
+      "USD",
+      {
+        customerId: null,
+        customerName: "B Customer",
+        customerEmail: "b@example.com",
+        customerPhone: null,
+        name: "B Event",
+        eventType: "Party",
+        eventDate: new Date("2027-10-10T00:00:00.000Z"),
+        eventLocation: "Boston",
+        guestCount: 50,
+        packageTitle: null,
+        sellingAmount: "15000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+
+    await assignVendorToEvent(
+      shopA.id,
+      "INR",
+      activeEvent.id,
+      { vendorId: vPaid.id, agreedCharge: "10000.00", notes: null },
+      prisma,
+    );
+    const paidAssign = await prisma.eventVendor.findFirstOrThrow({
+      where: { shopId: shopA.id, eventId: activeEvent.id, vendorId: vPaid.id },
+    });
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: activeEvent.id,
+        eventVendorId: paidAssign.id,
+        title: "Full photo fee",
+        category: "PHOTOGRAPHY",
+        amount: "10000.00",
+        expenseDate: new Date("2027-09-15T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+
+    await assignVendorToEvent(
+      shopA.id,
+      "INR",
+      activeEvent.id,
+      { vendorId: vPending.id, agreedCharge: "25000.00", notes: null },
+      prisma,
+    );
+    const pendingAssign = await prisma.eventVendor.findFirstOrThrow({
+      where: { shopId: shopA.id, eventId: activeEvent.id, vendorId: vPending.id },
+    });
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: activeEvent.id,
+        eventVendorId: pendingAssign.id,
+        title: "Catering advance",
+        category: "CATERING",
+        amount: "10000.00",
+        expenseDate: new Date("2027-09-15T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+
+    await assignVendorToEvent(
+      shopA.id,
+      "INR",
+      cancelledEvent.id,
+      { vendorId: vCancelledOnly.id, agreedCharge: "12000.00", notes: null },
+      prisma,
+    );
+    await assignVendorToEvent(
+      shopB.id,
+      "USD",
+      eventB.id,
+      { vendorId: vShopB.id, agreedCharge: "3000.00", notes: null },
+      prisma,
+    );
+
+    const pendingRes = await vendorsLoader({
+      request: new Request("https://app.example/app/vendors?status=PENDING_PAYMENTS"),
+      params: {},
+      context: {},
+    } as never);
+    expect(pendingRes.totalCount).toBe(1);
+    expect(pendingRes.vendors).toHaveLength(1);
+    expect(pendingRes.vendors[0].id).toBe(vPending.id);
+    expect(pendingRes.vendors[0].pendingAmount).toBe("15000.00");
+    expect(pendingRes.vendors[0].hasPendingPayment).toBe(true);
   });
 });

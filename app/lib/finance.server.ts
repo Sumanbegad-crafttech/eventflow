@@ -15,6 +15,31 @@ export function sumDecimals(values: DecimalInput[]): Decimal {
   return values.reduce<Decimal>((acc, val) => acc.plus(toDecimal(val)), new Decimal(0));
 }
 
+export function calculateVendorPendingSummary(
+  assignments: Array<{
+    agreedCharge: DecimalInput;
+    vendorCharges: DecimalInput;
+    expenseAmounts: DecimalInput[];
+  }>,
+): { pendingAmount: string; hasPendingPayment: boolean } {
+  let totalPending = new Decimal(0);
+  for (const a of assignments) {
+    const agreed =
+      a.agreedCharge !== null && a.agreedCharge !== undefined && a.agreedCharge !== ""
+        ? toDecimal(a.agreedCharge)
+        : toDecimal(a.vendorCharges);
+    const paid = sumDecimals(a.expenseAmounts);
+    const diff = agreed.minus(paid);
+    if (diff.greaterThan(0)) {
+      totalPending = totalPending.plus(diff);
+    }
+  }
+  return {
+    pendingAmount: totalPending.toFixed(2),
+    hasPendingPayment: totalPending.greaterThan(0),
+  };
+}
+
 export function shouldRevealProfit(requestOrUrl: Request | URL | string): boolean {
   try {
     const url =

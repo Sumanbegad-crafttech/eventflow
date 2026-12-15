@@ -1,6 +1,10 @@
 import prisma from "../db.server";
 import { getDaysUntilLabel, getGreeting } from "../lib/display-helpers";
-import { calculateDashboardEstimatedProfit, sumDecimals } from "../lib/finance.server";
+import {
+  calculateDashboardProfitSummary,
+  calculateDashboardPublicFinanceSummary,
+  type DashboardEventFinanceInput,
+} from "../lib/finance.server";
 import {
   EVENT_STATUS_LABELS,
   EXPENSE_CATEGORY_LABELS,
@@ -63,7 +67,9 @@ export async function getDashboardData(
   ianaTimezone: string | null | undefined,
   db = prisma,
   now = new Date(),
+  options: { includeProfit?: boolean } = {},
 ) {
+  const includeProfit = options.includeProfit === true;
   const todayStart = getShopTodayStartUtc(ianaTimezone, now);
   const next7DaysEnd = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
   const monthBuckets = buildLastSixMonthBuckets(todayStart);
@@ -79,8 +85,7 @@ export async function getDashboardData(
     overdueTasksCount,
     eventsNext7DaysCount,
     totalVendors,
-    expenseAggregate,
-    nonCancelledEventsForProfit,
+    nonCancelledEventsFinance,
     recentBookings,
     recentEvents,
     upcomingEvents,
@@ -113,13 +118,30 @@ export async function getDashboardData(
       },
     }),
     db.vendor.count({ where: { shopId } }),
-    db.expense.aggregate({
-      where: { shopId },
-      _sum: { amount: true },
-    }),
     db.event.findMany({
       where: { shopId, status: { not: "CANCELLED" } },
-      select: { status: true, sellingAmount: true, estimatedBudget: true },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        sellingAmount: true,
+        taxAmount: true,
+        estimatedBudget: true,
+        eventVendors: {
+          select: {
+            id: true,
+            vendorId: true,
+            agreedCharge: true,
+            vendor: { select: { charges: true } },
+          },
+        },
+        expenses: {
+          select: {
+            amount: true,
+            eventVendorId: true,
+          },
+        },
+      },
     }),
     db.booking.findMany({
       where: { shopId },
@@ -171,8 +193,27 @@ export async function getDashboardData(
     }),
   ]);
 
-  const totalExpenses = sumDecimals([expenseAggregate._sum.amount]).toFixed(2);
-  const estimatedProfit = calculateDashboardEstimatedProfit(nonCancelledEventsForProfit);
+  const financeInputs: DashboardEventFinanceInput[] = nonCancelledEventsFinance.map((ev) => ({
+    id: ev.id,
+    name: ev.name,
+    status: ev.status,
+    sellingAmount: ev.sellingAmount,
+    taxAmount: ev.taxAmount,
+    estimatedBudget: ev.estimatedBudget,
+    assignments: ev.eventVendors.map((evVendor) => ({
+      id: evVendor.id,
+      vendorId: evVendor.vendorId,
+      agreedCharge: evVendor.agreedCharge,
+      vendorCharges: evVendor.vendor.charges,
+    })),
+    expenses: ev.expenses.map((ex) => ({
+      amount: ex.amount,
+      eventVendorId: ex.eventVendorId,
+    })),
+  }));
+
+  const publicFinance = calculateDashboardPublicFinanceSummary(financeInputs);
+  const profitStats = includeProfit ? calculateDashboardProfitSummary(financeInputs) : null;
 
   const monthCountMap = new Map<string, number>();
   for (const b of bookingsLast6Months) {
@@ -220,6 +261,7 @@ export async function getDashboardData(
       overdueTasksCount,
       eventsNext7DaysCount,
     },
+    includeProfit,
     charts: {
       bookingsByMonth,
       expensesByCategory,
@@ -233,9 +275,12 @@ export async function getDashboardData(
       pendingBookings,
       pendingTasksCount,
       totalVendors,
-      totalExpenses,
-      estimatedProfit,
+      revenue: publicFinance.totalRevenue,
+      totalExpensesPaid: publicFinance.totalExpensesPaid,
+      pendingVendorPayments: publicFinance.pendingVendorPayments,
+      pendingVendorsCount: publicFinance.pendingVendorsCount,
     },
+    profitStats,
     recentBookings: recentBookings.map((b) => ({
       id: b.id,
       customerName: b.customerName,
