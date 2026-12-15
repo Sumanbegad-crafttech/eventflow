@@ -425,23 +425,21 @@ export default function VendorsPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero ef-card--vendors">
+        <div className="ef-hero">
           <SectionHeader
             title="Vendors Directory"
             subtitle="Manage photographers, decorators, caterers, and live date availability"
             icon="team"
-            topic="vendors"
           />
         </div>
 
         {showForm ? (
-          <div className="ef-card ef-card--vendors">
+          <div className="ef-card">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={formState.id ? "Edit Vendor" : "Add New Vendor"}
                 subtitle="Identity, contact details, service category, and standard rate"
                 icon="team"
-                topic="vendors"
               />
 
               <s-text color="subdued">Identity &amp; Category</s-text>
@@ -570,7 +568,6 @@ export default function VendorsPage() {
           hiddenParams={{ status: filters.status }}
           extraFilterCount={extraFilterCount}
           chips={chips}
-          topic="vendors"
           onClearChip={(keys) => {
             if (keys.includes("category")) setCategoryFilter("");
           }}
@@ -591,7 +588,7 @@ export default function VendorsPage() {
           </FilterSelectField>
         </ListFiltersBar>
 
-        <section className="ef-card ef-card--vendors">
+        <section className="ef-card">
           <s-stack direction="block" gap="base">
             <div className="ef-result-bar">
               <s-text color="subdued">
@@ -616,10 +613,10 @@ export default function VendorsPage() {
                 actionLabel={hasActiveFilters ? "Clear filters" : "Add Vendor"}
                 actionHref={hasActiveFilters ? "/app/vendors" : undefined}
                 onAction={hasActiveFilters ? undefined : openCreateForm}
-                tone="info"
+                tone="accent"
               />
             ) : (
-              <div className="ef-table-wrap ef-topic--vendors">
+              <div className="ef-table-wrap">
               <PaginatedTable
                 hasNextPage={hasNextPage}
                 hasPreviousPage={hasPreviousPage}

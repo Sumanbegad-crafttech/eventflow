@@ -313,7 +313,7 @@ export default function TasksPage() {
         return (
                 <div
                   key={t.id}
-                  className={`ef-list-card ${t.isOverdue ? "ef-list-card--overdue" : "ef-card--tasks"}`}
+                  className={`ef-list-card ${t.isOverdue ? "ef-list-card--overdue" : ""}`}
                   style={isDone ? { opacity: 0.72 } : undefined}
                 >
             <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
@@ -406,23 +406,21 @@ export default function TasksPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero ef-card--tasks">
+        <div className="ef-hero">
           <SectionHeader
             title="Tasks & Deadlines"
             subtitle="Track overdue items first, manage priorities, and complete event milestones"
             icon="clipboard-checklist"
-            topic="tasks"
           />
         </div>
 
         {showForm ? (
-          <div className="ef-card ef-card--tasks">
+          <div className="ef-card">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={editingId ? "Edit Task" : "Add New Task"}
                 subtitle="Assign task deadlines, priorities, and linked event"
                 icon="clipboard-checklist"
-                topic="tasks"
               />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                 <s-text-field
@@ -510,16 +508,13 @@ export default function TasksPage() {
           </div>
         ) : null}
 
-        <div
-          className={`ef-card ${overdueTasks.length > 0 ? "ef-card--negative" : "ef-card--positive"}`}
-        >
+        <div className="ef-card">
           <s-stack direction="block" gap="small-200">
             <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
               <SectionHeader
                 title="Overdue Tasks"
                 subtitle="Incomplete tasks past their due date in your store timezone"
                 icon="alert-circle"
-                topic={overdueTasks.length > 0 ? "expenses" : "profit"}
               />
               <s-badge
                 tone={overdueTasks.length > 0 ? "critical" : "success"}
@@ -545,7 +540,6 @@ export default function TasksPage() {
           hiddenParams={{ status: filters.status }}
           extraFilterCount={extraFilterCount}
           chips={chips}
-          topic="tasks"
           onClearChip={(keys) => {
             if (keys.includes("eventId")) setEventFilter("");
             if (keys.includes("priority")) setPriorityFilter("");
@@ -581,7 +575,7 @@ export default function TasksPage() {
           </FilterSelectField>
         </ListFiltersBar>
 
-        <section className="ef-card ef-card--tasks">
+        <section className="ef-card">
           <s-stack direction="block" gap="base">
             <div className="ef-result-bar">
               <s-text color="subdued">
@@ -619,7 +613,7 @@ export default function TasksPage() {
                       ? "/app/events/new"
                       : undefined
                 }
-                tone="warning"
+                tone="accent"
                 onAction={
                   !hasActiveFilters && events.length > 0 ? openCreateForm : undefined
                 }

@@ -95,22 +95,20 @@ export default function SettingsPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero ef-card--tasks">
+        <div className="ef-hero">
           <SectionHeader
             title="Store Settings"
             subtitle="Configure task automation and inspect store defaults"
             icon="settings"
-            topic="tasks"
           />
         </div>
 
-        <section className="ef-card ef-card--tasks">
+        <section className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Task Automation"
               subtitle="Automatically populate a planning checklist when new events are created or converted from bookings"
               icon="clipboard-checklist"
-              topic="tasks"
             />
 
             <div className="ef-muted-panel">
@@ -148,13 +146,12 @@ export default function SettingsPage() {
           </s-stack>
         </section>
 
-        <section className="ef-card ef-card--neutral">
+        <section className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Store Configuration"
               subtitle="Synced automatically from Shopify Admin GraphQL"
               icon="info"
-              topic="neutral"
             />
             <s-grid gridTemplateColumns="repeat(auto-fit, minmax(210px, 1fr))" gap="base">
               <div className="ef-muted-panel">

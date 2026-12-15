@@ -445,23 +445,21 @@ export default function ExpensesPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero ef-card--expenses">
+        <div className="ef-hero">
           <SectionHeader
             title="Expenses Ledger"
             subtitle="Track actual event costs, category mix, and filtered totals"
             icon="receipt-rupee"
-            topic="expenses"
           />
         </div>
 
         {showForm ? (
-          <div className="ef-card ef-card--expenses">
+          <div className="ef-card">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={editingId ? "Edit Expense" : "Record New Expense"}
                 subtitle="Log actual spending against an event to keep profit accurate"
                 icon="receipt-rupee"
-                topic="expenses"
               />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                 <s-text-field
@@ -547,28 +545,23 @@ export default function ExpensesPage() {
           </div>
         ) : null}
 
-        <section className="ef-card ef-card--expenses">
+        <section className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Expense Summary"
               subtitle="Filtered spend metrics and category distribution"
               icon="receipt-rupee"
-              topic="expenses"
             />
             <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
               <SummaryCard
                 label="Filtered Total"
                 value={formatMoney(filteredTotal, shop.currencyCode)}
                 subtitle="Sum of matching recorded expenses"
-                icon="receipt-rupee"
-                tone="expenses"
               />
               <SummaryCard
                 label="Number of Entries"
                 value={expenses.length}
                 subtitle={hasActiveFilters ? "Matching current filters" : "Across all events"}
-                icon="list-bulleted"
-                tone="customer"
               />
               <SummaryCard
                 label="Top Category"
@@ -578,8 +571,6 @@ export default function ExpensesPage() {
                     ? formatMoney(topCategory.amount, shop.currencyCode)
                     : "No expenses in view"
                 }
-                icon="chart-vertical"
-                tone="bookings"
               />
             </s-grid>
 
@@ -589,7 +580,6 @@ export default function ExpensesPage() {
                 subtitle="Distribution for current filter selection"
                 data={categoryBreakdown}
                 currencyCode={shop.currencyCode}
-                topic="expenses"
               />
             ) : null}
 
@@ -638,7 +628,6 @@ export default function ExpensesPage() {
           hasActiveFilters={hasActiveFilters}
           extraFilterCount={extraFilterCount}
           chips={chips}
-          topic="expenses"
           onClearChip={(keys) => {
             if (keys.includes("eventId")) setEventFilter("");
             if (keys.includes("vendorId")) setVendorFilter("");
@@ -705,13 +694,12 @@ export default function ExpensesPage() {
           />
         </ListFiltersBar>
 
-        <section className="ef-card ef-card--expenses">
+        <section className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Recorded Expenses"
               subtitle="Newest expenses shown first"
               icon="receipt-rupee"
-              topic="expenses"
             />
 
             <div className="ef-result-bar">
@@ -759,13 +747,13 @@ export default function ExpensesPage() {
                     ? "/app/events/new"
                     : undefined
               }
-              tone="warning"
+              tone="accent"
               onAction={
                 !hasActiveFilters && events.length > 0 ? openCreateForm : undefined
               }
             />
           ) : (
-            <div className="ef-table-wrap ef-topic--expenses">
+            <div className="ef-table-wrap">
               <s-table variant="auto">
                 <s-table-header-row>
                   <s-table-header>#</s-table-header>
@@ -787,7 +775,7 @@ export default function ExpensesPage() {
                       </s-table-cell>
                       <s-table-cell>
                         {ex.vendorName ? (
-                          <s-badge tone="info" icon="team">
+                          <s-badge tone="neutral" icon="team">
                             {ex.vendorName}
                           </s-badge>
                         ) : (
@@ -836,7 +824,7 @@ export default function ExpensesPage() {
                   alignItems: "center",
                   gap: "12px",
                   padding: "12px 16px",
-                  borderTop: "1px solid var(--ef-topic-border)",
+                  borderTop: "1px solid var(--ef-border)",
                 }}
               >
                 <s-stack direction="inline" alignItems="center" gap="small-200">
