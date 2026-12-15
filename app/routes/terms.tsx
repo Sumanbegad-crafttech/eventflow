@@ -29,9 +29,11 @@ export default function TermsOfServicePage() {
       supportEmailIsPlaceholder={supportEmailIsPlaceholder}
     >
       <p>
-        <strong>Effective Date:</strong> [INSERT EFFECTIVE DATE, e.g. December 15, 2026]
+        <strong>Effective Date:</strong> 15 December 2026
         <br />
         <strong>Service Operator:</strong> {legalEntityName}
+        <br />
+        <strong>Address:</strong> H-13 Gandhinagar, Naka Madar, Ajmer
         <br />
         <strong>Support Contact:</strong>{" "}
         {supportEmailIsPlaceholder ? (
@@ -60,7 +62,9 @@ export default function TermsOfServicePage() {
           vendor contracts, and customer terms displayed on your store.
         </li>
         <li>
-          [INSERT MERCHANT REFUND / CANCELLATION POLICY DISCLAIMER IF APPLICABLE].
+          EventFlow does not issue customer refunds or manage store-level booking cancellations;
+          each merchant sets and handles refund and cancellation terms directly with their
+          customers.
         </li>
       </ul>
 
@@ -91,13 +95,15 @@ export default function TermsOfServicePage() {
       <p>
         To the maximum extent permitted by applicable law, EventFlow is provided on an &ldquo;AS
         IS&rdquo; and &ldquo;AS AVAILABLE&rdquo; basis without warranties of uninterrupted
-        availability. [INSERT LIABILITY CAP / EXCLUSION CLAUSE REVIEWED BY LEGAL COUNSEL].
+        availability, and {legalEntityName} is not liable for indirect, incidental, or
+        consequential damages arising from store operations. Exact monetary liability caps remain
+        to be confirmed with legal counsel.
       </p>
 
       <h2>7. Governing Law &amp; Disputes</h2>
       <p>
-        These Terms are governed by the laws of [INSERT GOVERNING COUNTRY / STATE AND COURTS
-        JURISDICTION], without regard to conflict-of-law rules.
+        These Terms are governed by the laws of India, and the courts of Ajmer shall have
+        jurisdiction, without regard to conflict-of-law rules.
       </p>
     </PublicPageLayout>
   );

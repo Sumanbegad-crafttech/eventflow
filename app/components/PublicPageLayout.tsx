@@ -51,10 +51,10 @@ export function PublicPageLayout({
 
       <main className="ef-public-main">
         <div className="ef-public-draft-banner" role="note">
-          <strong>DRAFT DOCUMENT — Review Required Before Public Launch:</strong> Review this
-          draft (ideally with legal counsel) and fill in every bracketed placeholder plus set{" "}
-          <code>SUPPORT_EMAIL</code> and <code>LEGAL_ENTITY_NAME</code> in your environment
-          variables before submitting to the Shopify App Store.
+          <strong>DRAFT DOCUMENT — Legal Review Recommended:</strong> Business details for{" "}
+          <strong>{entityName}</strong> are included below. Set <code>SUPPORT_EMAIL</code> in
+          your environment variables and have legal counsel review final wording before Shopify
+          App Store submission.
         </div>
 
         <article className="ef-public-card">

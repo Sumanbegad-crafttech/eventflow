@@ -29,12 +29,12 @@ export default function PrivacyPolicyPage() {
       supportEmailIsPlaceholder={supportEmailIsPlaceholder}
     >
       <p>
-        <strong>Effective Date:</strong> [INSERT EFFECTIVE DATE, e.g. December 15, 2026]
+        <strong>Effective Date:</strong> 15 December 2026
         <br />
         <strong>Service Operator:</strong> {legalEntityName} (&ldquo;EventFlow&rdquo;,
         &ldquo;we&rdquo;, &ldquo;us&rdquo;)
         <br />
-        <strong>Registered Address:</strong> [INSERT REGISTERED BUSINESS ADDRESS]
+        <strong>Registered Address:</strong> H-13 Gandhinagar, Naka Madar, Ajmer
       </p>
 
       <h2>1. Shopify API Scopes &amp; Information We Access</h2>
@@ -129,9 +129,10 @@ export default function PrivacyPolicyPage() {
         Merchants may also request account assistance using the same contact email.
       </p>
       <p>
-        <strong>Jurisdiction / Supplemental Regional Disclosures:</strong> [INSERT APPLICABLE
-        PRIVACY LAW DISCLOSURES, e.g. India DPDP Act / GDPR / CCPA REPRESENTATIVE DETAILS IF
-        APPLICABLE].
+        <strong>Governing Jurisdiction &amp; Regional Disclosures:</strong> Operated under the laws
+        of India (courts of Ajmer). Any region-specific statutory privacy notices (such as India
+        DPDP Act, GDPR, or CCPA disclosures, if applicable to your target merchant regions) remain
+        subject to legal counsel review.
       </p>
     </PublicPageLayout>
   );

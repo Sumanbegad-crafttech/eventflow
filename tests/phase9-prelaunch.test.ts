@@ -971,7 +971,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
       delete process.env.LEGAL_ENTITY_NAME;
       const p1 = await privacyLoader();
       expect(p1.supportEmailIsPlaceholder).toBe(true);
-      expect(p1.legalEntityIsPlaceholder).toBe(true);
+      expect(p1.legalEntityIsPlaceholder).toBe(false);
+      expect(p1.legalEntityName).toBe("CraftTech Global");
 
       process.env.SUPPORT_EMAIL = "support@eventflow-demo.example";
       process.env.LEGAL_ENTITY_NAME = "EventFlow Demo Co.";

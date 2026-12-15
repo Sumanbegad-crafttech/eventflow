@@ -32,6 +32,8 @@ export default function SupportPage() {
       <p>
         <strong>Operator:</strong> {legalEntityName}
         <br />
+        <strong>Address:</strong> H-13 Gandhinagar, Naka Madar, Ajmer
+        <br />
         <strong>Support Email:</strong>{" "}
         {supportEmailIsPlaceholder ? (
           <code>{supportEmail}</code>
@@ -39,9 +41,9 @@ export default function SupportPage() {
           <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
         )}
         <br />
-        <strong>Support Hours:</strong> [INSERT SUPPORT HOURS, e.g. Monday–Friday, 10:00 AM – 6:00 PM IST]
+        <strong>Support Hours:</strong> Mon-Fri 10 AM to 6 PM IST
         <br />
-        <strong>Typical Response Time:</strong> [INSERT SLA, e.g. Within 1–2 business days]
+        <strong>Typical Response Time:</strong> Within 2 business days
       </p>
       <p>
         When emailing support, please include your <code>.myshopify.com</code> store domain, a

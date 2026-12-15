@@ -12,7 +12,7 @@ export function getPublicLegalConfig(): PublicLegalConfig {
   return {
     supportEmail: rawEmail || "[SUPPORT_EMAIL — set SUPPORT_EMAIL env var]",
     supportEmailIsPlaceholder: rawEmail.length === 0,
-    legalEntityName: rawEntity || "[INSERT LEGAL ENTITY / BUSINESS NAME — set LEGAL_ENTITY_NAME env var]",
-    legalEntityIsPlaceholder: rawEntity.length === 0,
+    legalEntityName: rawEntity || "CraftTech Global",
+    legalEntityIsPlaceholder: false,
   };
 }
