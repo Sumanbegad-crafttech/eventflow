@@ -29,6 +29,7 @@ import {
   AttentionChip,
   DateBlockBadge,
   InitialsAvatar,
+  PageHeaderBand,
   ProgressBar,
   SectionHeader,
 } from "../components/DesignPrimitives";
@@ -133,13 +134,6 @@ export default function DashboardPage() {
 
   return (
     <s-page heading="EventFlow Dashboard" inlineSize="large">
-      <s-button slot="primary-action" variant="primary" href="/app/events/new">
-        Create Event
-      </s-button>
-      <s-button slot="secondary-actions" href="/app/bookings">
-        View Bookings
-      </s-button>
-
       {!shop.metadataSyncedAt ? (
         <s-banner tone="warning" heading="Store currency & timezone pending sync">
           EventFlow could not fetch your store currency and timezone from Shopify Admin yet. Reload the page to retry.
@@ -147,52 +141,37 @@ export default function DashboardPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-      <div className="ef-hero">
-        <s-stack direction="block" gap="base">
-          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
-            <div>
-              <h2 className="ef-hero-title">
-                {greeting}, {shopDisplayName}
-              </h2>
-              <p className="ef-hero-subtitle">{summaryLine}</p>
-            </div>
-            <s-stack direction="inline" gap="small-200">
-              <s-button variant="primary" href="/app/events/new" icon="plus">
-                Create Event
-              </s-button>
-              <s-button variant="secondary" href="/app/bookings" icon="order">
-                View Bookings
-              </s-button>
-            </s-stack>
-          </s-stack>
-
-          <div>
-            <div className="ef-attention-strip" aria-label="Needs attention">
-              <AttentionChip
-                href="/app/bookings?status=PENDING"
-                label="Pending Bookings"
-                count={attention.pendingBookingsCount}
-                tone="warning"
-                icon="clock"
-              />
-              <AttentionChip
-                href="/app/tasks?status=OPEN"
-                label="Overdue Tasks"
-                count={attention.overdueTasksCount}
-                tone="critical"
-                icon="alert-triangle"
-              />
-              <AttentionChip
-                href="/app/events?upcoming=1"
-                label="Next 7 Days Events"
-                count={attention.eventsNext7DaysCount}
-                tone="accent"
-                icon="calendar-check"
-              />
-            </div>
-          </div>
-        </s-stack>
-      </div>
+      <PageHeaderBand
+        eyebrow="EventFlow Overview"
+        title={`${greeting}, ${shopDisplayName}`}
+        subtitle={summaryLine}
+        primaryAction={{ label: "Create Event", href: "/app/events/new", icon: "plus" }}
+        secondaryActions={[{ label: "View Bookings", href: "/app/bookings", icon: "order" }]}
+      >
+        <div className="ef-attention-strip" aria-label="Needs attention">
+          <AttentionChip
+            href="/app/bookings?status=PENDING"
+            label="Pending Bookings"
+            count={attention.pendingBookingsCount}
+            tone="warning"
+            icon="clock"
+          />
+          <AttentionChip
+            href="/app/tasks?status=OPEN"
+            label="Overdue Tasks"
+            count={attention.overdueTasksCount}
+            tone="critical"
+            icon="alert-triangle"
+          />
+          <AttentionChip
+            href="/app/events?upcoming=1"
+            label="Next 7 Days Events"
+            count={attention.eventsNext7DaysCount}
+            tone="accent"
+            icon="calendar-check"
+          />
+        </div>
+      </PageHeaderBand>
 
       {!setupChecklist.dismissed ? (
         <section className="ef-card">
