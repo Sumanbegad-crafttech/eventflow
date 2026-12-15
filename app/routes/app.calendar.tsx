@@ -1,4 +1,5 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { useEffect, useState } from "react";
 import { useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
@@ -18,6 +19,8 @@ const STATUS_PILL_CLASS: Record<string, string> = {
   COMPLETED: "ef-cal-event--completed",
   CANCELLED: "ef-cal-event--cancelled",
 };
+
+const MAX_CELL_EVENTS = 2;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -74,6 +77,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export default function CalendarPage() {
   const { shop, includeCancelled, calendar, events } = useLoaderData<typeof loader>();
+  const [selectedYmd, setSelectedYmd] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedYmd(null);
+  }, [calendar.monthKey]);
 
   const eventsByYmd = new Map<string, typeof events>();
   for (const ev of events) {
@@ -81,6 +89,8 @@ export default function CalendarPage() {
     list.push(ev);
     eventsByYmd.set(ev.ymd, list);
   }
+
+  const selectedDayEvents = selectedYmd ? eventsByYmd.get(selectedYmd) ?? [] : [];
 
   const buildMonthHref = (monthKey: string, nextIncludeCancelled = includeCancelled) => {
     const params = new URLSearchParams();
@@ -98,13 +108,13 @@ export default function CalendarPage() {
         Events List
       </s-button>
 
-      <s-stack direction="block" gap="base">
-        <div className="ef-hero ef-card--events">
+      <s-stack direction="block" gap="small-200">
+        <div className="ef-hero ef-card--events ef-cal-hero">
           <s-stack
             direction="inline"
             justifyContent="space-between"
             alignItems="center"
-            gap="base"
+            gap="small-200"
           >
             <SectionHeader
               title="Events Calendar"
@@ -123,10 +133,10 @@ export default function CalendarPage() {
           </s-stack>
         </div>
 
-        <section className="ef-card ef-card--events">
-          <s-stack direction="block" gap="base">
+        <section className="ef-card ef-card--events ef-cal-card">
+          <div className="ef-cal-shell">
             <div className="ef-cal-toolbar">
-              <s-stack direction="inline" alignItems="center" gap="small-200">
+              <div className="ef-cal-nav-group">
                 <s-button
                   variant="secondary"
                   icon="chevron-left"
@@ -147,11 +157,13 @@ export default function CalendarPage() {
                 >
                   Next
                 </s-button>
-              </s-stack>
+              </div>
               <h2 className="ef-cal-month-title">{calendar.monthLabel}</h2>
-              <s-badge tone="info" icon="calendar">
-                {events.length} event{events.length === 1 ? "" : "s"}
-              </s-badge>
+              <div className="ef-cal-count-badge">
+                <s-badge tone="info" icon="calendar">
+                  {events.length} event{events.length === 1 ? "" : "s"}
+                </s-badge>
+              </div>
             </div>
 
             {events.length === 0 ? (
@@ -164,7 +176,7 @@ export default function CalendarPage() {
               />
             ) : null}
 
-            {/* Desktop Month Grid */}
+            {/* Desktop Compact Month Grid */}
             <div className="ef-cal-desktop" role="region" aria-label={`${calendar.monthLabel} calendar`}>
               <div className="ef-cal-grid-header">
                 {WEEKDAY_HEADERS.map((day) => (
@@ -176,12 +188,17 @@ export default function CalendarPage() {
               <div className="ef-cal-grid">
                 {calendar.weeks.flat().map((cell) => {
                   const dayEvents = eventsByYmd.get(cell.ymd) ?? [];
+                  const visibleEvents = dayEvents.slice(0, MAX_CELL_EVENTS);
+                  const hiddenCount = dayEvents.length - visibleEvents.length;
+                  const isSelected = selectedYmd === cell.ymd;
                   return (
                     <div
                       key={cell.ymd}
                       className={`ef-cal-cell ${
                         cell.inCurrentMonth ? "" : "ef-cal-cell--outside"
-                      } ${cell.isToday ? "ef-cal-cell--today" : ""}`}
+                      } ${cell.isToday ? "ef-cal-cell--today" : ""} ${
+                        isSelected ? "ef-cal-cell--selected" : ""
+                      }`}
                     >
                       <div className="ef-cal-day-row">
                         <span className="ef-cal-day-num">{cell.dayNumber}</span>
@@ -190,67 +207,109 @@ export default function CalendarPage() {
                         ) : null}
                       </div>
                       <div className="ef-cal-day-events">
-                        {dayEvents.map((ev) => (
+                        {visibleEvents.map((ev) => (
                           <a
                             key={ev.id}
                             href={`/app/events/${ev.id}`}
                             className={`ef-cal-event-pill ${STATUS_PILL_CLASS[ev.status] ?? ""}`}
-                            title={`${ev.name} (${ev.statusLabel})`}
+                            title={`${ev.name}${ev.startTimeFormatted ? ` (${ev.startTimeFormatted})` : ""} · ${ev.statusLabel}`}
                           >
+                            <span className="ef-cal-event-dot" aria-hidden="true" />
                             <span className="ef-cal-event-title">{ev.name}</span>
-                            <span className="ef-cal-event-meta">
-                              {ev.startTimeFormatted ? `${ev.startTimeFormatted} · ` : ""}
-                              {ev.statusLabel}
-                            </span>
                           </a>
                         ))}
+                        {hiddenCount > 0 ? (
+                          <button
+                            type="button"
+                            className="ef-cal-more-btn"
+                            aria-expanded={isSelected}
+                            onClick={() =>
+                              setSelectedYmd((prev) => (prev === cell.ymd ? null : cell.ymd))
+                            }
+                          >
+                            +{hiddenCount} more
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   );
                 })}
               </div>
+
+              {selectedDayEvents.length > 0 ? (
+                <div className="ef-cal-day-drawer" aria-live="polite">
+                  <div className="ef-cal-day-drawer-head">
+                    <span className="ef-cal-day-drawer-title">
+                      {selectedDayEvents[0].dateFormatted} · {selectedDayEvents.length} events
+                    </span>
+                    <button
+                      type="button"
+                      className="ef-cal-day-drawer-close"
+                      onClick={() => setSelectedYmd(null)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="ef-cal-day-drawer-list">
+                    {selectedDayEvents.map((ev) => (
+                      <a
+                        key={ev.id}
+                        href={`/app/events/${ev.id}`}
+                        className="ef-cal-day-drawer-item"
+                      >
+                        <div className="ef-cal-day-drawer-main">
+                          <span className="ef-cal-day-drawer-name">{ev.name}</span>
+                          <span className="ef-cal-day-drawer-meta">
+                            {ev.startTimeFormatted ? `${ev.startTimeFormatted} · ` : ""}
+                            {ev.customerName}
+                            {ev.eventLocation ? ` · ${ev.eventLocation}` : ""}
+                          </span>
+                        </div>
+                        <EventStatusBadge status={ev.status} />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
 
-            {/* Mobile 390px Agenda List */}
+            {/* Mobile 390px Tight Agenda List */}
             <div className="ef-cal-mobile" role="region" aria-label={`${calendar.monthLabel} agenda`}>
               {events.length > 0 ? (
-                <s-stack direction="block" gap="small-200">
+                <div className="ef-cal-agenda-list">
                   {events.map((ev) => (
                     <a
                       key={ev.id}
                       href={`/app/events/${ev.id}`}
                       className="ef-cal-agenda-link"
                     >
-                      <div className="ef-list-card ef-card--events">
-                        <s-stack
-                          direction="inline"
-                          justifyContent="space-between"
-                          alignItems="center"
-                          gap="small-200"
-                        >
-                          <s-stack direction="inline" alignItems="center" gap="small-200">
+                      <div className="ef-list-card ef-card--events ef-cal-agenda-card">
+                        <div className="ef-cal-agenda-row">
+                          <div className="ef-cal-agenda-left">
                             <DateBlockBadge
                               value={ev.eventDateIso}
                               ianaTimezone={shop.ianaTimezone}
                             />
-                            <s-stack direction="block" gap="small-100">
-                              <s-heading>{ev.name}</s-heading>
-                              <s-text color="subdued">
+                            <div className="ef-cal-agenda-info">
+                              <span className="ef-cal-agenda-title">{ev.name}</span>
+                              <span className="ef-cal-agenda-meta">
+                                {ev.startTimeFormatted ? `${ev.startTimeFormatted} · ` : ""}
                                 {ev.customerName}
-                                {ev.startTimeFormatted ? ` · ${ev.startTimeFormatted}` : ""}
-                              </s-text>
-                              <s-text color="subdued">{ev.eventLocation}</s-text>
-                            </s-stack>
-                          </s-stack>
-                          <EventStatusBadge status={ev.status} />
-                        </s-stack>
+                                {ev.eventLocation ? ` · ${ev.eventLocation}` : ""}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="ef-cal-agenda-status">
+                            <EventStatusBadge status={ev.status} />
+                          </div>
+                        </div>
                       </div>
                     </a>
                   ))}
-                </s-stack>
+                </div>
               ) : null}
             </div>
-          </s-stack>
+          </div>
         </section>
       </s-stack>
     </s-page>
