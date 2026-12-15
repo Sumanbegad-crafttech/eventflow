@@ -64,12 +64,12 @@ import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
 import {
-  MoreActionsMenu,
+  InitialsAvatar,
   PageHeaderBand,
   ProgressBar,
   SectionHeader,
 } from "../components/DesignPrimitives";
-import type { CategoryDatum } from "../components/MiniCharts";
+import { CategoryBreakdownChart, type CategoryDatum } from "../components/MiniCharts";
 
 const EXPENSE_TONE_MAP: Record<string, CategoryDatum["tone"]> = {
   DECORATION: "accent",
@@ -633,8 +633,8 @@ export default function EventDetailPage() {
   const [eventStatus, setEventStatus] = useState(event.status);
   const [eventNotesInput, setEventNotesInput] = useState(event.notes ?? "");
   const [activeTab, setActiveTab] = useState<
-    "overview" | "vendors" | "tasks" | "expensesPayments" | "notes"
-  >("overview");
+    "all" | "overview" | "financials" | "payments" | "vendors" | "tasks" | "expenses"
+  >("all");
 
   // Vendor assignment state
   const firstSelectableVendor =
@@ -738,11 +738,12 @@ export default function EventDetailPage() {
   const profitSoFarNum = profitFinancials ? Number(profitFinancials.profitSoFar) : 0;
   const projectedProfitNum = profitFinancials ? Number(profitFinancials.projectedProfit) : 0;
 
-  const showOverview = activeTab === "overview";
-  const showVendors = activeTab === "vendors";
-  const showTasks = activeTab === "tasks";
-  const showExpensesPayments = activeTab === "expensesPayments";
-  const showNotes = activeTab === "notes";
+  const showOverview = activeTab === "all" || activeTab === "overview";
+  const showFinancials = activeTab === "all" || activeTab === "financials";
+  const showPayments = activeTab === "all" || activeTab === "payments";
+  const showVendors = activeTab === "all" || activeTab === "vendors";
+  const showTasks = activeTab === "all" || activeTab === "tasks";
+  const showExpenses = activeTab === "all" || activeTab === "expenses";
 
   const submitForm = (entries: Record<string, string>) => {
     const fd = new FormData();
@@ -756,12 +757,19 @@ export default function EventDetailPage() {
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
-      {/* Header Band: Name, Date/Time, Venue, One Status Badge, One Primary Action, More Menu */}
+      {/* Hero Header Band */}
       <s-stack direction="block" gap="base">
         <PageHeaderBand
           eyebrow={event.eventType}
           title={event.name}
-          badges={<EventStatusBadge status={event.status} />}
+          badges={
+            <>
+              <EventStatusBadge status={event.status} />
+              {event.daysUntilLabel ? (
+                <span className="ef-header-band-pill">{event.daysUntilLabel}</span>
+              ) : null}
+            </>
+          }
           meta={
             <>
               <span className="ef-header-band-meta-item">
@@ -779,177 +787,126 @@ export default function EventDetailPage() {
               </span>
             </>
           }
+          secondaryActions={[
+            { label: "Back to Events", href: "/app/events", icon: "arrow-left" },
+            { label: "Print summary", href: `/app/events/${event.id}/print`, icon: "print" },
+          ]}
           primaryAction={{
             label: "Edit Event",
             href: `/app/events/${event.id}/edit`,
             icon: "edit",
           }}
-          extraActions={
-            <MoreActionsMenu
-              label="More"
-              items={[
-                { label: "Print summary", href: `/app/events/${event.id}/print` },
-                { label: "Back to Events", href: "/app/events" },
-                {
-                  label: "Delete Event",
-                  commandForModalId: "delete-event-modal",
-                  tone: "danger",
-                },
-              ]}
-            />
-          }
         />
 
-        {/* Navigation Tabs */}
-        <div className="ef-card" style={{ padding: "8px 20px 0" }}>
-          <div className="ef-status-tabs" role="tablist" aria-label="Event sections">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "overview"}
-              className={`ef-tab-btn ${activeTab === "overview" ? "ef-tab-btn--active" : ""}`}
-              onClick={() => setActiveTab("overview")}
-            >
-              Overview
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "vendors"}
-              className={`ef-tab-btn ${activeTab === "vendors" ? "ef-tab-btn--active" : ""}`}
-              onClick={() => setActiveTab("vendors")}
-            >
-              Vendors ({event.assignedVendors.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "tasks"}
-              className={`ef-tab-btn ${activeTab === "tasks" ? "ef-tab-btn--active" : ""}`}
-              onClick={() => setActiveTab("tasks")}
-            >
-              Tasks ({completedTasksCount}/{event.tasks.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "expensesPayments"}
-              className={`ef-tab-btn ${activeTab === "expensesPayments" ? "ef-tab-btn--active" : ""}`}
-              onClick={() => setActiveTab("expensesPayments")}
-            >
-              Expenses &amp; Payments ({event.expenses.length + event.payments.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "notes"}
-              className={`ef-tab-btn ${activeTab === "notes" ? "ef-tab-btn--active" : ""}`}
-              onClick={() => setActiveTab("notes")}
-            >
-              Notes
-            </button>
-          </div>
+        <div className="ef-card" style={{ padding: "14px 20px" }}>
+          <s-stack direction="block" gap="small-200">
+            <s-stack direction="inline" justifyContent="space-between" alignItems="end" gap="base">
+              <s-stack direction="inline" gap="small-200" alignItems="end">
+                <s-select
+                  label="Update Status"
+                  value={eventStatus}
+                  onChange={(e) => setEventStatus(e.currentTarget.value as EventStatus)}
+                >
+                  {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
+                    <s-option key={val} value={val}>
+                      {label}
+                    </s-option>
+                  ))}
+                </s-select>
+                <s-button
+                  variant="secondary"
+                  onClick={() => submitForm({ intent: "updateEventStatus", status: eventStatus })}
+                  {...(isSubmitting ? { loading: true } : {})}
+                >
+                  Save Status
+                </s-button>
+              </s-stack>
+              <s-button
+                variant="tertiary"
+                tone="critical"
+                commandFor="delete-event-modal"
+                command="--show"
+              >
+                Delete Event
+              </s-button>
+            </s-stack>
+
+            {/* Section Tabs */}
+            <div className="ef-status-tabs" role="tablist" aria-label="Event sections">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "all"}
+                className={`ef-tab-btn ${activeTab === "all" ? "ef-tab-btn--active" : ""}`}
+                onClick={() => setActiveTab("all")}
+              >
+                All Sections
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "overview"}
+                className={`ef-tab-btn ${activeTab === "overview" ? "ef-tab-btn--active" : ""}`}
+                onClick={() => setActiveTab("overview")}
+              >
+                Overview
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "financials"}
+                className={`ef-tab-btn ${activeTab === "financials" ? "ef-tab-btn--active" : ""}`}
+                onClick={() => setActiveTab("financials")}
+              >
+                Financial Summary
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "payments"}
+                className={`ef-tab-btn ${activeTab === "payments" ? "ef-tab-btn--active" : ""}`}
+                onClick={() => setActiveTab("payments")}
+              >
+                Payments ({event.payments.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "vendors"}
+                className={`ef-tab-btn ${activeTab === "vendors" ? "ef-tab-btn--active" : ""}`}
+                onClick={() => setActiveTab("vendors")}
+              >
+                Vendors ({event.assignedVendors.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "tasks"}
+                className={`ef-tab-btn ${activeTab === "tasks" ? "ef-tab-btn--active" : ""}`}
+                onClick={() => setActiveTab("tasks")}
+              >
+                Tasks ({completedTasksCount}/{event.tasks.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "expenses"}
+                className={`ef-tab-btn ${activeTab === "expenses" ? "ef-tab-btn--active" : ""}`}
+                onClick={() => setActiveTab("expenses")}
+              >
+                Expenses ({event.expenses.length})
+              </button>
+            </div>
+          </s-stack>
         </div>
 
-      {showOverview ? (
-        <s-stack direction="block" gap="base">
-          {/* Customer Contact + Quick Status Row */}
-          <div className="ef-card">
-            <s-stack direction="block" gap="base">
-              <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
-                <s-stack direction="block" gap="small-100">
-                  <span className="ef-kpi-label">Customer</span>
-                  <s-stack direction="inline" alignItems="center" gap="small-200">
-                    <s-heading>{event.customer.fullName}</s-heading>
-                    {event.customer.email ? (
-                      <s-text color="subdued">· {event.customer.email}</s-text>
-                    ) : null}
-                    {event.customer.phone ? (
-                      <s-text color="subdued">· {event.customer.phone}</s-text>
-                    ) : null}
-                  </s-stack>
-                </s-stack>
-                <s-stack direction="inline" alignItems="center" gap="small-100">
-                  {event.customer.email ? (
-                    <s-button variant="secondary" icon="email" href={`mailto:${event.customer.email}`}>
-                      Email
-                    </s-button>
-                  ) : null}
-                  {event.customer.phone ? (
-                    <s-button variant="secondary" icon="phone" href={`tel:${event.customer.phone}`}>
-                      Call
-                    </s-button>
-                  ) : null}
-                  {(() => {
-                    const waUrl = buildWhatsAppUrl({
-                      phone: event.customer.phone,
-                      customerName: event.customer.fullName,
-                      eventName: event.name,
-                      eventDateFormatted: formatDate(event.eventDate, shop.ianaTimezone),
-                    });
-                    return waUrl ? (
-                      <s-button variant="secondary" icon="chat" href={waUrl} target="_blank">
-                        WhatsApp
-                      </s-button>
-                    ) : null;
-                  })()}
-                </s-stack>
-              </s-stack>
-
-              <s-divider />
-
-              <s-stack direction="inline" justifyContent="space-between" alignItems="end" gap="base">
-                <s-stack direction="inline" alignItems="center" gap="base">
-                  <span className="ef-kpi-sub">
-                    Package: <strong>{event.packageTitle || "Custom / Manual"}</strong>
-                  </span>
-                  {event.bookingId ? (
-                    <s-link href={`/app/bookings/${event.bookingId}`}>Source booking</s-link>
-                  ) : null}
-                </s-stack>
-                <s-stack direction="inline" gap="small-200" alignItems="end">
-                  <s-select
-                    label="Status"
-                    value={eventStatus}
-                    onChange={(e) => setEventStatus(e.currentTarget.value as EventStatus)}
-                  >
-                    {Object.entries(EVENT_STATUS_LABELS).map(([val, label]) => (
-                      <s-option key={val} value={val}>
-                        {label}
-                      </s-option>
-                    ))}
-                  </s-select>
-                  <s-button
-                    variant="secondary"
-                    onClick={() => submitForm({ intent: "updateEventStatus", status: eventStatus })}
-                    {...(isSubmitting ? { loading: true } : {})}
-                  >
-                    Save
-                  </s-button>
-                </s-stack>
-              </s-stack>
-            </s-stack>
-          </div>
-
-          {/* ONE Compact Financial Summary Block */}
+      {showFinancials ? (
           <div className="ef-card">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title="Financial Summary"
-                subtitle={financials.budgetSourceLabel}
-                rightSlot={
-                  profitFinancials ? (
-                    <s-link href={`/app/events/${event.id}`}>Hide profit</s-link>
-                  ) : (
-                    <s-button
-                      variant="primary"
-                      icon="money"
-                      href={`/app/events/${event.id}?profit=1`}
-                    >
-                      Calculate profit
-                    </s-button>
-                  )
-                }
+                subtitle="Plan, Actual, and Forecast breakdown for this event"
+                icon="money"
               />
 
               {event.shopifyOrderNotice ? (
@@ -972,7 +929,11 @@ export default function EventDetailPage() {
 
               {profitFinancials &&
               (profitFinancials.isNegativeProfit || profitFinancials.isNegativeProjectedProfit) ? (
-                <div className="ef-list-card ef-list-card--overdue" role="alert" style={{ padding: "10px 14px" }}>
+                <div
+                  className="ef-list-card ef-list-card--overdue"
+                  role="alert"
+                  style={{ padding: "12px 14px" }}
+                >
                   <s-stack direction="inline" alignItems="center" gap="small-200">
                     <s-icon type="alert-triangle" tone="critical" />
                     <span className="ef-money-negative">
@@ -986,102 +947,563 @@ export default function EventDetailPage() {
                 </div>
               ) : null}
 
-              <div className="ef-compact-stat-grid">
-                <div className="ef-compact-stat">
-                  <span className="ef-kpi-label">
-                    {financials.hasTax ? "Selling (incl. tax)" : "Selling"}
-                  </span>
-                  <span className="ef-compact-stat-value">
-                    {formatMoney(financials.sellingAmount, event.currencyCode)}
-                  </span>
+              <s-stack direction="block" gap="small-200">
+                <s-text color="subdued">Plan</s-text>
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                   {financials.hasTax ? (
-                    <span className="ef-kpi-sub">
-                      Tax {formatMoney(financials.taxAmount, event.currencyCode)} · Net{" "}
-                      {formatMoney(financials.revenue, event.currencyCode)}
-                    </span>
-                  ) : null}
-                </div>
+                    <>
+                      <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                        <div className="ef-kpi-header">
+                          <span className="ef-kpi-label">Selling amount (incl. tax)</span>
+                          <s-badge tone="neutral" icon="money">Gross</s-badge>
+                        </div>
+                        <div className="ef-kpi-value">
+                          <MoneyDisplay
+                            amount={financials.sellingAmount}
+                            currencyCode={event.currencyCode}
+                            emphasis="strong"
+                          />
+                        </div>
+                        <span className="ef-kpi-sub">Agreed client price</span>
+                      </div>
 
-                <div className="ef-compact-stat">
-                  <span className="ef-kpi-label">Effective budget</span>
-                  <span className="ef-compact-stat-value">
-                    {formatMoney(financials.effectiveBudget, event.currencyCode)}
-                  </span>
-                </div>
+                      <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                        <div className="ef-kpi-header">
+                          <span className="ef-kpi-label">Tax</span>
+                          <s-badge tone="neutral" icon="info">GST</s-badge>
+                        </div>
+                        <div className="ef-kpi-value">
+                          <MoneyDisplay
+                            amount={financials.taxAmount}
+                            currencyCode={event.currencyCode}
+                            emphasis="strong"
+                          />
+                        </div>
+                        <span className="ef-kpi-sub">Tax included in selling price</span>
+                      </div>
 
-                <div className="ef-compact-stat">
-                  <span className="ef-kpi-label">Paid so far</span>
-                  <span className="ef-compact-stat-value">
-                    {formatMoney(financials.paidSoFar, event.currencyCode)}
-                  </span>
-                </div>
-
-                <div className="ef-compact-stat">
-                  <span className="ef-kpi-label">Pending vendor</span>
-                  <span className="ef-compact-stat-value">
-                    {formatMoney(financials.pendingVendorPayments, event.currencyCode)}
-                  </span>
-                </div>
-
-                <div className="ef-compact-stat">
-                  <span className="ef-kpi-label">Received / Balance due</span>
-                  <span className="ef-compact-stat-value">
-                    {formatMoney(event.paymentSummary.receivedAmount, event.currencyCode)} /{" "}
-                    {formatMoney(event.paymentSummary.balanceDue, event.currencyCode)}
-                  </span>
-                </div>
-
-                {profitFinancials ? (
-                  <>
-                    <div className="ef-compact-stat">
-                      <span className="ef-kpi-label">{profitFinancials.profitLabel}</span>
-                      <span
-                        className={`ef-compact-stat-value ${
-                          profitSoFarNum >= 0 ? "ef-money-positive" : "ef-money-negative"
-                        }`}
-                      >
-                        {formatMoney(profitFinancials.profitSoFar, event.currencyCode)}
-                      </span>
-                      {profitFinancials.profitMarginPct !== null ? (
-                        <span className="ef-kpi-sub">{profitFinancials.profitMarginPct}% margin</span>
-                      ) : null}
+                      <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                        <div className="ef-kpi-header">
+                          <span className="ef-kpi-label">Net revenue</span>
+                          <s-badge tone="neutral" icon="money">Revenue</s-badge>
+                        </div>
+                        <div className="ef-kpi-value">
+                          <MoneyDisplay
+                            amount={financials.revenue}
+                            currencyCode={event.currencyCode}
+                            emphasis="strong"
+                          />
+                        </div>
+                        <span className="ef-kpi-sub">Selling amount − Tax</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">Revenue</span>
+                        <s-badge tone="neutral" icon="money">Revenue</s-badge>
+                      </div>
+                      <div className="ef-kpi-value">
+                        <MoneyDisplay
+                          amount={financials.revenue}
+                          currencyCode={event.currencyCode}
+                          emphasis="strong"
+                        />
+                      </div>
+                      <span className="ef-kpi-sub">Agreed client price</span>
                     </div>
+                  )}
 
-                    <div className="ef-compact-stat">
-                      <span className="ef-kpi-label">
-                        {profitFinancials.projectedProfitLabel}
-                      </span>
-                      <span
-                        className={`ef-compact-stat-value ${
-                          projectedProfitNum >= 0 ? "ef-money-positive" : "ef-money-negative"
-                        }`}
+                  <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Effective budget</span>
+                      <s-badge tone="neutral" icon="info">
+                        {financials.budgetSourceLabel}
+                      </s-badge>
+                    </div>
+                    <div className="ef-kpi-value">
+                      <MoneyDisplay
+                        amount={financials.effectiveBudget}
+                        currencyCode={event.currencyCode}
+                        emphasis="strong"
+                      />
+                    </div>
+                    <span className="ef-kpi-sub">{financials.budgetSourceLabel}</span>
+                  </div>
+
+                  <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Committed vendor cost</span>
+                      <s-badge tone="neutral" icon="team">Vendors</s-badge>
+                    </div>
+                    <div className="ef-kpi-value">
+                      <MoneyDisplay
+                        amount={financials.committedVendorCost}
+                        currencyCode={event.currencyCode}
+                        emphasis="strong"
+                      />
+                    </div>
+                    <span className="ef-kpi-sub">Sum of assigned vendor charges</span>
+                  </div>
+                </s-grid>
+              </s-stack>
+
+              <s-stack direction="block" gap="small-200">
+                <s-text color="subdued">Actual</s-text>
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                  <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Paid so far</span>
+                      <s-badge tone="neutral" icon="receipt-rupee">Actual</s-badge>
+                    </div>
+                    <div className="ef-kpi-value">
+                      <MoneyDisplay
+                        amount={financials.paidSoFar}
+                        currencyCode={event.currencyCode}
+                        emphasis="strong"
+                      />
+                    </div>
+                    <span className="ef-kpi-sub">Sum of recorded expenses</span>
+                  </div>
+
+                  <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Pending vendor payments</span>
+                      <s-badge tone={Number(financials.pendingVendorPayments) > 0 ? "warning" : "success"} icon="clock">
+                        {Number(financials.pendingVendorPayments) > 0 ? "Unpaid" : "Settled"}
+                      </s-badge>
+                    </div>
+                    <div className="ef-kpi-value">
+                      <MoneyDisplay
+                        amount={financials.pendingVendorPayments}
+                        currencyCode={event.currencyCode}
+                        emphasis="strong"
+                      />
+                    </div>
+                    <span className="ef-kpi-sub">Agreed vendor cost − linked paid</span>
+                  </div>
+
+                  <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Received</span>
+                      <s-badge tone="success" icon="check-circle">Customer</s-badge>
+                    </div>
+                    <div className="ef-kpi-value">
+                      <MoneyDisplay
+                        amount={event.paymentSummary.receivedAmount}
+                        currencyCode={event.currencyCode}
+                        emphasis="strong"
+                      />
+                    </div>
+                    <span className="ef-kpi-sub">Customer payments received</span>
+                  </div>
+
+                  <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Balance due</span>
+                      <s-badge
+                        tone={Number(event.paymentSummary.balanceDue) > 0 ? "warning" : "success"}
+                        icon={Number(event.paymentSummary.balanceDue) > 0 ? "clock" : "check-circle"}
                       >
-                        {formatMoney(profitFinancials.projectedProfit, event.currencyCode)}
-                      </span>
-                      {profitFinancials.projectedMarginPct !== null ? (
+                        {Number(event.paymentSummary.balanceDue) > 0 ? "Due" : "Settled"}
+                      </s-badge>
+                    </div>
+                    <div className="ef-kpi-value">
+                      <MoneyDisplay
+                        amount={event.paymentSummary.balanceDue}
+                        currencyCode={event.currencyCode}
+                        emphasis="strong"
+                      />
+                    </div>
+                    <span className="ef-kpi-sub">Gross selling amount − Received</span>
+                  </div>
+
+                  {profitFinancials ? (
+                    <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">{profitFinancials.profitLabel}</span>
+                        <s-badge
+                          tone={profitSoFarNum >= 0 ? "success" : "critical"}
+                          icon={profitSoFarNum >= 0 ? "money" : "alert-triangle"}
+                        >
+                          {profitFinancials.profitMarginPct !== null
+                            ? `${profitFinancials.profitMarginPct}% margin`
+                            : "Actual"}
+                        </s-badge>
+                      </div>
+                      <div className="ef-kpi-value">
+                        <MoneyDisplay
+                          amount={profitFinancials.profitSoFar}
+                          currencyCode={event.currencyCode}
+                          emphasis={profitSoFarNum >= 0 ? "positive" : "negative"}
+                        />
+                      </div>
+                      <span className="ef-kpi-sub">Revenue − Paid so far</span>
+                    </div>
+                  ) : (
+                    <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">Actual profit &amp; margin</span>
+                        <s-badge tone="neutral" icon="money">Hidden</s-badge>
+                      </div>
+                      <s-stack direction="block" gap="small-200">
                         <span className="ef-kpi-sub">
-                          {profitFinancials.projectedMarginPct}% margin
+                          Calculated on request only.
                         </span>
-                      ) : null}
+                        <s-button
+                          variant="primary"
+                          icon="money"
+                          href={`/app/events/${event.id}?profit=1`}
+                        >
+                          Calculate profit
+                        </s-button>
+                      </s-stack>
                     </div>
-                  </>
-                ) : null}
-              </div>
+                  )}
+                </s-grid>
+              </s-stack>
+
+              <s-stack direction="block" gap="small-200">
+                <s-text color="subdued">Forecast</s-text>
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                  {profitFinancials ? (
+                    <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">{profitFinancials.projectedProfitLabel}</span>
+                        <s-badge
+                          tone={projectedProfitNum >= 0 ? "success" : "critical"}
+                          icon={projectedProfitNum >= 0 ? "info" : "alert-triangle"}
+                        >
+                          {profitFinancials.projectedMarginPct !== null
+                            ? `${profitFinancials.projectedMarginPct}% margin`
+                            : "Forecast"}
+                        </s-badge>
+                      </div>
+                      <div className="ef-kpi-value">
+                        <MoneyDisplay
+                          amount={profitFinancials.projectedProfit}
+                          currencyCode={event.currencyCode}
+                          emphasis={projectedProfitNum >= 0 ? "positive" : "negative"}
+                        />
+                      </div>
+                      <span className="ef-kpi-sub">
+                        Revenue − max(Effective budget, Paid + Pending)
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">Projected profit</span>
+                        <s-badge tone="neutral" icon="info">Hidden</s-badge>
+                      </div>
+                      <span className="ef-kpi-sub">
+                        Click &ldquo;Calculate profit&rdquo; above to compute Forecast profit and margin %.
+                      </span>
+                    </div>
+                  )}
+                </s-grid>
+              </s-stack>
 
               <ProgressBar
                 value={paidSoFarNum}
                 max={effectiveBudgetNum > 0 ? effectiveBudgetNum : paidSoFarNum || 1}
-                label="Budget Used"
+                label="Budget Used (Paid so far vs Effective budget)"
                 valueLabel={
                   effectiveBudgetNum > 0
                     ? `${formatMoney(financials.paidSoFar, event.currencyCode)} of ${formatMoney(financials.effectiveBudget, event.currencyCode)} (${Math.round((paidSoFarNum / effectiveBudgetNum) * 100)}%)`
-                    : `${formatMoney(financials.paidSoFar, event.currencyCode)} recorded`
+                    : `${formatMoney(financials.paidSoFar, event.currencyCode)} recorded (no budget set)`
                 }
                 tone={budgetTone}
               />
             </s-stack>
           </div>
-        </s-stack>
+      ) : null}
+
+      {showOverview ? (
+          <div className="ef-two-col">
+            <div className="ef-card">
+              <s-stack direction="block" gap="base">
+                <SectionHeader
+                  title="Overview"
+                  subtitle="Event details, package, and planning notes"
+                  icon="calendar"
+                />
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(175px, 1fr))" gap="base">
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Event Type</s-text>
+                    <s-badge tone="neutral" icon="calendar">{event.eventType}</s-badge>
+                  </s-stack>
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Event Date</s-text>
+                    <DateDisplay value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
+                    {event.startTimeFormatted ? (
+                      <s-text color="subdued">Start time: {event.startTimeFormatted}</s-text>
+                    ) : null}
+                  </s-stack>
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Location</s-text>
+                    <s-stack direction="inline" alignItems="center" gap="small-100">
+                      <s-icon type="location" size="small" />
+                      <s-text>{event.eventLocation}</s-text>
+                    </s-stack>
+                  </s-stack>
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Guest Count</s-text>
+                    <s-stack direction="inline" alignItems="center" gap="small-100">
+                      <s-icon type="person" size="small" />
+                      <s-text>{event.guestCount} guests</s-text>
+                    </s-stack>
+                  </s-stack>
+                  <s-stack direction="block" gap="small-100">
+                    <s-text color="subdued">Package</s-text>
+                    <s-text>{event.packageTitle || "Custom / Manual"}</s-text>
+                  </s-stack>
+                  {event.bookingId ? (
+                    <s-stack direction="block" gap="small-100">
+                      <s-text color="subdued">Source Booking</s-text>
+                      <s-link href={`/app/bookings/${event.bookingId}`}>View Booking</s-link>
+                    </s-stack>
+                  ) : null}
+                </s-grid>
+
+                <s-stack direction="block" gap="small-200">
+                  <s-text-area
+                    label="Event Notes"
+                    autocomplete="off"
+                    value={eventNotesInput}
+                    rows={4}
+                    maxLength={2000}
+                    details="Add planning details, timing notes, or venue instructions (max 2,000 characters)."
+                    error={
+                      fetcher.data && !fetcher.data.ok && fetcher.data.intent === "updateNotes"
+                        ? fieldErrors?.notes
+                        : undefined
+                    }
+                    onInput={(e) => setEventNotesInput(e.currentTarget.value ?? "")}
+                  />
+                  <div>
+                    <s-button
+                      variant="secondary"
+                      icon="check-circle"
+                      onClick={() =>
+                        submitForm({ intent: "updateNotes", notes: eventNotesInput })
+                      }
+                      {...(isSubmitting && fetcher.formData?.get("intent") === "updateNotes"
+                        ? { loading: true }
+                        : {})}
+                    >
+                      Save Notes
+                    </s-button>
+                  </div>
+                </s-stack>
+              </s-stack>
+            </div>
+
+            <div className="ef-card">
+              <s-stack direction="block" gap="base">
+                <SectionHeader
+                  title="Customer Information"
+                  subtitle="Event contact"
+                  icon="person"
+                />
+                <s-stack direction="inline" alignItems="center" gap="base">
+                  <InitialsAvatar name={event.customer.fullName} />
+                  <s-stack direction="block" gap="small-100">
+                    <s-heading>{event.customer.fullName}</s-heading>
+                    <s-text color="subdued">{event.customer.email || "No email"}</s-text>
+                    <s-text color="subdued">{event.customer.phone || "No phone"}</s-text>
+                  </s-stack>
+                </s-stack>
+                {event.customer.email || event.customer.phone ? (
+                  <s-stack direction="inline" gap="small-200">
+                    {event.customer.email ? (
+                      <s-button
+                        variant="secondary"
+                        icon="email"
+                        href={`mailto:${event.customer.email}`}
+                      >
+                        Email
+                      </s-button>
+                    ) : null}
+                    {event.customer.phone ? (
+                      <s-button
+                        variant="secondary"
+                        icon="phone"
+                        href={`tel:${event.customer.phone}`}
+                      >
+                        Call
+                      </s-button>
+                    ) : null}
+                    {(() => {
+                      const waUrl = buildWhatsAppUrl({
+                        phone: event.customer.phone,
+                        customerName: event.customer.fullName,
+                        eventName: event.name,
+                        eventDateFormatted: formatDate(event.eventDate, shop.ianaTimezone),
+                      });
+                      return waUrl ? (
+                        <s-button
+                          variant="secondary"
+                          icon="chat"
+                          href={waUrl}
+                          target="_blank"
+                        >
+                          WhatsApp
+                        </s-button>
+                      ) : null;
+                    })()}
+                  </s-stack>
+                ) : null}
+              </s-stack>
+            </div>
+          </div>
+      ) : null}
+
+      {showPayments ? (
+        <div className="ef-card">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title={`Payments Received (${event.payments.length})`}
+              subtitle="Track advance and balance payments received from the customer"
+              icon="money"
+            />
+            <s-stack direction="inline" gap="base">
+              <s-button
+                variant="secondary"
+                icon="plus"
+                onClick={() => {
+                  setPaymentAmount(
+                    Number(event.paymentSummary.balanceDue) > 0
+                      ? event.paymentSummary.balanceDue
+                      : "",
+                  );
+                  setPaymentDate(todayYmd);
+                  setPaymentNote("");
+                  setShowPaymentForm(true);
+                }}
+              >
+                Add Payment
+              </s-button>
+            </s-stack>
+
+            {showPaymentForm ? (
+              <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
+                <s-stack direction="block" gap="base">
+                  <s-heading>Record Customer Payment</s-heading>
+                  <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                    <s-money-field
+                      label="Amount"
+                      autocomplete="off"
+                      currencyCode={event.currencyCode as never}
+                      value={paymentAmount}
+                      onInput={(e) => setPaymentAmount(e.currentTarget.value ?? "")}
+                      error={fieldErrors?.amount}
+                      required
+                    />
+                    <s-date-field
+                      label="Received Date"
+                      value={paymentDate}
+                      onChange={(e) => setPaymentDate(e.currentTarget.value ?? "")}
+                      error={fieldErrors?.receivedDate}
+                      required
+                    />
+                    <s-text-field
+                      label="Note (optional)"
+                      autocomplete="off"
+                      value={paymentNote}
+                      onInput={(e) => setPaymentNote(e.currentTarget.value ?? "")}
+                      error={fieldErrors?.note}
+                    />
+                  </s-grid>
+                  <s-stack direction="inline" gap="base">
+                    <s-button
+                      variant="primary"
+                      icon="check-circle"
+                      onClick={() =>
+                        submitForm({
+                          intent: "createPayment",
+                          amount: paymentAmount,
+                          receivedDate: paymentDate,
+                          note: paymentNote,
+                        })
+                      }
+                      {...(isSubmitting ? { loading: true } : {})}
+                    >
+                      Save Payment
+                    </s-button>
+                    <s-button variant="tertiary" onClick={() => setShowPaymentForm(false)}>
+                      Cancel
+                    </s-button>
+                  </s-stack>
+                </s-stack>
+              </s-box>
+            ) : null}
+
+            {event.payments.length === 0 ? (
+              <EmptyStateCard
+                heading="No customer payments recorded"
+                subheading="Record advance or balance payments received for this event. Profit formulas do not depend on payments received."
+                actionLabel="Add Payment"
+                tone="info"
+                onAction={() => {
+                  setPaymentAmount(
+                    Number(event.paymentSummary.balanceDue) > 0
+                      ? event.paymentSummary.balanceDue
+                      : "",
+                  );
+                  setPaymentDate(todayYmd);
+                  setPaymentNote("");
+                  setShowPaymentForm(true);
+                }}
+              />
+            ) : (
+              <div className="ef-table-wrap">
+                <s-table variant="auto">
+                  <s-table-header-row>
+                    <s-table-header>#</s-table-header>
+                    <s-table-header>Received Date</s-table-header>
+                    <s-table-header>Note</s-table-header>
+                    <s-table-header format="numeric">Amount</s-table-header>
+                    <s-table-header>Actions</s-table-header>
+                  </s-table-header-row>
+                  <s-table-body>
+                    {event.payments.map((p, idx) => (
+                      <s-table-row key={p.id}>
+                        <s-table-cell>{idx + 1}</s-table-cell>
+                        <s-table-cell>
+                          <DateDisplay value={p.receivedDate} ianaTimezone={shop.ianaTimezone} />
+                        </s-table-cell>
+                        <s-table-cell>
+                          {p.note || <s-text color="subdued">—</s-text>}
+                        </s-table-cell>
+                        <s-table-cell>
+                          <MoneyDisplay
+                            amount={p.amount}
+                            currencyCode={event.currencyCode}
+                            emphasis="strong"
+                          />
+                        </s-table-cell>
+                        <s-table-cell>
+                          <s-button
+                            variant="tertiary"
+                            tone="critical"
+                            commandFor="delete-event-payment-modal"
+                            command="--show"
+                            onClick={() =>
+                              setDeletePaymentTarget({ id: p.id, amount: p.amount })
+                            }
+                          >
+                            Delete
+                          </s-button>
+                        </s-table-cell>
+                      </s-table-row>
+                    ))}
+                  </s-table-body>
+                </s-table>
+              </div>
+            )}
+          </s-stack>
+        </div>
       ) : null}
 
       {showVendors ? (
@@ -1089,27 +1511,29 @@ export default function EventDetailPage() {
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={`Assigned Vendors (${event.assignedVendors.length})`}
-                rightSlot={
-                  shopVendors.length > 0 ? (
-                    <s-button
-                      variant="secondary"
-                      icon="plus"
-                      onClick={() => {
-                        setEditingEvId(null);
-                        setVendorId(firstSelectableVendor?.id ?? "");
-                        setAgreedCharge(firstSelectableVendor?.charges ?? "");
-                        setVendorNotes("");
-                        setShowAssignVendor(true);
-                      }}
-                    >
-                      Assign Vendor
-                    </s-button>
-                  ) : null
-                }
+                subtitle="Vendors booked for this event with contact links and agreed charges"
+                icon="team"
               />
+              {shopVendors.length > 0 ? (
+                <s-stack direction="inline" gap="base">
+                  <s-button
+                    variant="secondary"
+                    icon="plus"
+                    onClick={() => {
+                      setEditingEvId(null);
+                      setVendorId(firstSelectableVendor?.id ?? "");
+                      setAgreedCharge(firstSelectableVendor?.charges ?? "");
+                      setVendorNotes("");
+                      setShowAssignVendor(true);
+                    }}
+                  >
+                    Assign Vendor
+                  </s-button>
+                </s-stack>
+              ) : null}
 
           {showAssignVendor ? (
-            <div style={{ borderTop: "1px solid var(--ef-border)", paddingTop: "14px" }}>
+            <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
               <s-stack direction="block" gap="base">
                 <s-heading>{editingEvId ? "Edit Vendor Assignment" : "Assign Vendor"}</s-heading>
                 {!editingEvId ? (
@@ -1202,7 +1626,7 @@ export default function EventDetailPage() {
                   </s-button>
                 </s-stack>
               </s-stack>
-            </div>
+            </s-box>
           ) : null}
 
           {event.assignedVendors.length === 0 ? (
@@ -1210,8 +1634,8 @@ export default function EventDetailPage() {
               heading="No vendors assigned"
               subheading={
                 shopVendors.length === 0
-                  ? "Add vendors in the Vendors directory first."
-                  : "Assign vendors from your directory."
+                  ? "Add vendors in the Vendors directory first, then assign them here."
+                  : "Assign vendors from your directory to track responsibilities and agreed charges."
               }
               actionLabel={shopVendors.length === 0 ? "Go to Vendors" : "Assign Vendor"}
               actionHref={shopVendors.length === 0 ? "/app/vendors" : undefined}
@@ -1229,83 +1653,121 @@ export default function EventDetailPage() {
               }
             />
           ) : (
-            <div className="ef-compact-list">
+            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(270px, 1fr))" gap="base">
               {event.assignedVendors.map((v) => (
                 <div key={v.id} className="ef-list-card">
                   <s-stack direction="block" gap="small-200">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+                    <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="small-200">
                       <s-stack direction="inline" alignItems="center" gap="small-200">
-                        <s-heading>{v.vendorName}</s-heading>
-                        <s-text color="subdued">· {v.businessName}</s-text>
-                        <VendorCategoryBadge category={v.serviceCategory} />
+                        <InitialsAvatar name={v.vendorName} />
+                        <s-stack direction="block" gap="small-100">
+                          <s-heading>{v.vendorName}</s-heading>
+                          <s-text color="subdued">{v.businessName}</s-text>
+                        </s-stack>
                       </s-stack>
-                      <MoneyDisplay
-                        amount={v.agreedCharge}
-                        currencyCode={v.currencyCode}
-                        emphasis="strong"
-                      />
+                      <VendorCategoryBadge category={v.serviceCategory} />
                     </s-stack>
 
-                    {v.notes ? <s-text color="subdued">{v.notes}</s-text> : null}
-
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-100">
-                      <s-button variant="secondary" icon="phone" href={`tel:${v.contactNumber}`}>
+                    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+                      <s-button
+                        variant="secondary"
+                        icon="phone"
+                        href={`tel:${v.contactNumber}`}
+                      >
                         {v.contactNumber}
                       </s-button>
-                      <s-stack direction="inline" gap="small-100">
-                        <s-button
-                          variant="secondary"
-                          icon="receipt-rupee"
-                          onClick={() => {
-                            setEditingExpenseId(null);
-                            setExpenseVendorId(v.id);
-                            setExpenseTitle(
-                              `${v.vendorName} - ${VENDOR_CATEGORY_LABELS[v.serviceCategory] ?? v.serviceCategory}`,
-                            );
-                            setExpenseCategory(mapVendorCategoryToExpenseCategory(v.serviceCategory));
-                            setExpenseAmount(Number(v.pendingAmount) > 0 ? v.pendingAmount : "");
-                            setExpenseDate(todayYmd);
-                            setExpenseDescription("");
-                            setShowExpenseForm(true);
-                            setActiveTab("expensesPayments");
-                          }}
-                        >
-                          Add expense
-                        </s-button>
-                        <s-button
-                          variant="secondary"
-                          icon="edit"
-                          onClick={() => {
-                            setEditingEvId(v.id);
-                            setAgreedCharge(v.agreedCharge);
-                            setVendorNotes(v.notes);
-                            setShowAssignVendor(true);
-                          }}
-                        >
-                          Edit
-                        </s-button>
-                        <s-button
-                          variant="tertiary"
-                          tone="critical"
-                          commandFor="remove-vendor-modal"
-                          command="--show"
-                          onClick={() =>
-                            setRemoveVendorTarget({
-                              id: v.id,
-                              name: v.vendorName,
-                              linkedExpensesCount: v.linkedExpensesCount,
-                              paidSoFar: v.paidSoFar,
-                            })
-                          }
-                        >
-                          Remove
-                        </s-button>
+                      {v.isFullyPaid ? (
+                        <s-badge tone="success" icon="check-circle">
+                          Fully paid
+                        </s-badge>
+                      ) : null}
+                    </s-stack>
+
+                    <s-grid gridTemplateColumns="repeat(3, minmax(0, 1fr))" gap="small-200">
+                      <s-stack direction="block" gap="small-100">
+                        <s-text color="subdued">Agreed charge</s-text>
+                        <MoneyDisplay
+                          amount={v.agreedCharge}
+                          currencyCode={v.currencyCode}
+                          emphasis="strong"
+                        />
                       </s-stack>
+                      <s-stack direction="block" gap="small-100">
+                        <s-text color="subdued">Paid so far</s-text>
+                        <MoneyDisplay
+                          amount={v.paidSoFar}
+                          currencyCode={v.currencyCode}
+                        />
+                      </s-stack>
+                      <s-stack direction="block" gap="small-100">
+                        <s-text color="subdued">Pending</s-text>
+                        <MoneyDisplay
+                          amount={v.pendingAmount}
+                          currencyCode={v.currencyCode}
+                          emphasis={v.isFullyPaid ? "positive" : "strong"}
+                        />
+                      </s-stack>
+                    </s-grid>
+
+                    {v.notes ? (
+                      <s-text color="subdued">{v.notes}</s-text>
+                    ) : null}
+
+                    <s-divider />
+
+                    <s-stack direction="inline" justifyContent="end" gap="small-100">
+                      <s-button
+                        variant="secondary"
+                        icon="receipt-rupee"
+                        onClick={() => {
+                          setEditingExpenseId(null);
+                          setExpenseVendorId(v.id);
+                          setExpenseTitle(
+                            `${v.vendorName} - ${VENDOR_CATEGORY_LABELS[v.serviceCategory] ?? v.serviceCategory}`,
+                          );
+                          setExpenseCategory(mapVendorCategoryToExpenseCategory(v.serviceCategory));
+                          setExpenseAmount(Number(v.pendingAmount) > 0 ? v.pendingAmount : "");
+                          setExpenseDate(todayYmd);
+                          setExpenseDescription("");
+                          setShowExpenseForm(true);
+                          setActiveTab("all");
+                        }}
+                      >
+                        Add expense
+                      </s-button>
+                      <s-button
+                        variant="secondary"
+                        icon="edit"
+                        onClick={() => {
+                          setEditingEvId(v.id);
+                          setAgreedCharge(v.agreedCharge);
+                          setVendorNotes(v.notes);
+                          setShowAssignVendor(true);
+                        }}
+                      >
+                        Edit
+                      </s-button>
+                      <s-button
+                        variant="tertiary"
+                        tone="critical"
+                        commandFor="remove-vendor-modal"
+                        command="--show"
+                        onClick={() =>
+                          setRemoveVendorTarget({
+                            id: v.id,
+                            name: v.vendorName,
+                            linkedExpensesCount: v.linkedExpensesCount,
+                            paidSoFar: v.paidSoFar,
+                          })
+                        }
+                      >
+                        Remove
+                      </s-button>
                     </s-stack>
                   </s-stack>
                 </div>
               ))}
-            </div>
+            </s-grid>
           )}
             </s-stack>
           </div>
@@ -1316,23 +1778,8 @@ export default function EventDetailPage() {
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={`Event Tasks (${event.tasks.length})`}
-                rightSlot={
-                  <s-button
-                    variant="secondary"
-                    icon="plus"
-                    onClick={() => {
-                      setEditingTaskId(null);
-                      setTaskTitle("");
-                      setTaskDescription("");
-                      setTaskDueDate(event.eventDate.slice(0, 10));
-                      setTaskPriority("MEDIUM");
-                      setTaskStatus("TODO");
-                      setShowTaskForm(true);
-                    }}
-                  >
-                    Add Task
-                  </s-button>
-                }
+                subtitle="Track milestones, priorities, and overdue tasks"
+                icon="clipboard-checklist"
               />
               {event.tasks.length > 0 ? (
                 <ProgressBar
@@ -1343,9 +1790,26 @@ export default function EventDetailPage() {
                   tone={completedTasksCount === event.tasks.length ? "success" : "accent"}
                 />
               ) : null}
+              <s-stack direction="inline" gap="base">
+                <s-button
+                  variant="secondary"
+                  icon="plus"
+                  onClick={() => {
+                    setEditingTaskId(null);
+                    setTaskTitle("");
+                    setTaskDescription("");
+                    setTaskDueDate(event.eventDate.slice(0, 10));
+                    setTaskPriority("MEDIUM");
+                    setTaskStatus("TODO");
+                    setShowTaskForm(true);
+                  }}
+                >
+                  Add Task
+                </s-button>
+              </s-stack>
 
           {showTaskForm ? (
-            <div style={{ borderTop: "1px solid var(--ef-border)", paddingTop: "14px" }}>
+            <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
               <s-stack direction="block" gap="base">
                 <s-heading>{editingTaskId ? "Edit Task" : "Add Task"}</s-heading>
                 <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
@@ -1417,7 +1881,7 @@ export default function EventDetailPage() {
                   </s-button>
                 </s-stack>
               </s-stack>
-            </div>
+            </s-box>
           ) : null}
 
           {event.tasks.length === 0 ? (
@@ -1513,34 +1977,42 @@ export default function EventDetailPage() {
           </div>
       ) : null}
 
-      {showExpensesPayments ? (
-        <s-stack direction="block" gap="base">
+      {showExpenses ? (
           <div className="ef-card">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={`Event Expenses (${event.expenses.length})`}
-                rightSlot={
-                  <s-button
-                    variant="secondary"
-                    icon="plus"
-                    onClick={() => {
-                      setEditingExpenseId(null);
-                      setExpenseVendorId("");
-                      setExpenseTitle("");
-                      setExpenseCategory("DECORATION");
-                      setExpenseAmount("");
-                      setExpenseDate(todayYmd);
-                      setExpenseDescription("");
-                      setShowExpenseForm(true);
-                    }}
-                  >
-                    Add Expense
-                  </s-button>
-                }
+                subtitle="Recorded costs and category breakdown"
+                icon="receipt-rupee"
               />
+              {event.expenseBreakdown.length > 0 ? (
+                <CategoryBreakdownChart
+                  title="Expense Breakdown by Category"
+                  data={event.expenseBreakdown}
+                  currencyCode={event.currencyCode}
+                />
+              ) : null}
+              <s-stack direction="inline" gap="base">
+                <s-button
+                  variant="secondary"
+                  icon="plus"
+                  onClick={() => {
+                    setEditingExpenseId(null);
+                    setExpenseVendorId("");
+                    setExpenseTitle("");
+                    setExpenseCategory("DECORATION");
+                    setExpenseAmount("");
+                    setExpenseDate(todayYmd);
+                    setExpenseDescription("");
+                    setShowExpenseForm(true);
+                  }}
+                >
+                  Add Expense
+                </s-button>
+              </s-stack>
 
           {showExpenseForm ? (
-            <div style={{ borderTop: "1px solid var(--ef-border)", paddingTop: "14px" }}>
+            <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
               <s-stack direction="block" gap="base">
                 <s-heading>{editingExpenseId ? "Edit Expense" : "Add Expense"}</s-heading>
                 <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
@@ -1624,7 +2096,7 @@ export default function EventDetailPage() {
                   </s-button>
                 </s-stack>
               </s-stack>
-            </div>
+            </s-box>
           ) : null}
 
           {event.expenses.length === 0 ? (
@@ -1712,183 +2184,6 @@ export default function EventDetailPage() {
           )}
             </s-stack>
           </div>
-          <div className="ef-card">
-            <s-stack direction="block" gap="base">
-              <SectionHeader
-                title={`Payments Received (${event.payments.length})`}
-                rightSlot={
-                  <s-button
-                    variant="secondary"
-                    icon="plus"
-                    onClick={() => {
-                      setPaymentAmount(
-                        Number(event.paymentSummary.balanceDue) > 0
-                          ? event.paymentSummary.balanceDue
-                          : "",
-                      );
-                      setPaymentDate(todayYmd);
-                      setPaymentNote("");
-                      setShowPaymentForm(true);
-                    }}
-                  >
-                    Add Payment
-                  </s-button>
-                }
-              />
-              {showPaymentForm ? (
-                <div style={{ borderTop: "1px solid var(--ef-border)", paddingTop: "14px" }}>
-                  <s-stack direction="block" gap="base">
-                    <s-heading>Record Customer Payment</s-heading>
-                    <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
-                      <s-money-field
-                        label="Amount"
-                        autocomplete="off"
-                        currencyCode={event.currencyCode as never}
-                        value={paymentAmount}
-                        onInput={(e) => setPaymentAmount(e.currentTarget.value ?? "")}
-                        error={fieldErrors?.amount}
-                        required
-                      />
-                      <s-date-field
-                        label="Received Date"
-                        value={paymentDate}
-                        onChange={(e) => setPaymentDate(e.currentTarget.value ?? "")}
-                        error={fieldErrors?.receivedDate}
-                        required
-                      />
-                      <s-text-field
-                        label="Note (optional)"
-                        autocomplete="off"
-                        value={paymentNote}
-                        onInput={(e) => setPaymentNote(e.currentTarget.value ?? "")}
-                        error={fieldErrors?.note}
-                      />
-                    </s-grid>
-                    <s-stack direction="inline" gap="base">
-                      <s-button
-                        variant="primary"
-                        icon="check-circle"
-                        onClick={() =>
-                          submitForm({
-                            intent: "createPayment",
-                            amount: paymentAmount,
-                            receivedDate: paymentDate,
-                            note: paymentNote,
-                          })
-                        }
-                        {...(isSubmitting ? { loading: true } : {})}
-                      >
-                        Save Payment
-                      </s-button>
-                      <s-button variant="tertiary" onClick={() => setShowPaymentForm(false)}>
-                        Cancel
-                      </s-button>
-                    </s-stack>
-                  </s-stack>
-                </div>
-              ) : null}
-
-              {event.payments.length === 0 ? (
-                <EmptyStateCard
-                  heading="No customer payments recorded"
-                  subheading="Record advance or balance payments received for this event."
-                  actionLabel="Add Payment"
-                  tone="info"
-                  onAction={() => {
-                    setPaymentAmount(
-                      Number(event.paymentSummary.balanceDue) > 0
-                        ? event.paymentSummary.balanceDue
-                        : "",
-                    );
-                    setPaymentDate(todayYmd);
-                    setPaymentNote("");
-                    setShowPaymentForm(true);
-                  }}
-                />
-              ) : (
-                <div className="ef-table-wrap">
-                  <s-table variant="auto">
-                    <s-table-header-row>
-                      <s-table-header>#</s-table-header>
-                      <s-table-header>Received Date</s-table-header>
-                      <s-table-header>Note</s-table-header>
-                      <s-table-header format="numeric">Amount</s-table-header>
-                      <s-table-header>Actions</s-table-header>
-                    </s-table-header-row>
-                    <s-table-body>
-                      {event.payments.map((p, idx) => (
-                        <s-table-row key={p.id}>
-                          <s-table-cell>{idx + 1}</s-table-cell>
-                          <s-table-cell>
-                            <DateDisplay value={p.receivedDate} ianaTimezone={shop.ianaTimezone} />
-                          </s-table-cell>
-                          <s-table-cell>
-                            {p.note || <s-text color="subdued">—</s-text>}
-                          </s-table-cell>
-                          <s-table-cell>
-                            <MoneyDisplay
-                              amount={p.amount}
-                              currencyCode={event.currencyCode}
-                              emphasis="strong"
-                            />
-                          </s-table-cell>
-                          <s-table-cell>
-                            <s-button
-                              variant="tertiary"
-                              tone="critical"
-                              commandFor="delete-event-payment-modal"
-                              command="--show"
-                              onClick={() =>
-                                setDeletePaymentTarget({ id: p.id, amount: p.amount })
-                              }
-                            >
-                              Delete
-                            </s-button>
-                          </s-table-cell>
-                        </s-table-row>
-                      ))}
-                    </s-table-body>
-                  </s-table>
-                </div>
-              )}
-            </s-stack>
-          </div>
-        </s-stack>
-      ) : null}
-
-      {showNotes ? (
-        <div className="ef-card">
-          <s-stack direction="block" gap="base">
-            <SectionHeader title="Event Notes" subtitle="Internal planning notes (max 2,000 characters)" />
-            <s-text-area
-              label="Event Notes"
-              autocomplete="off"
-              value={eventNotesInput}
-              rows={5}
-              maxLength={2000}
-              error={
-                fetcher.data && !fetcher.data.ok && fetcher.data.intent === "updateNotes"
-                  ? fieldErrors?.notes
-                  : undefined
-              }
-              onInput={(e) => setEventNotesInput(e.currentTarget.value ?? "")}
-            />
-            <div>
-              <s-button
-                variant="secondary"
-                icon="check-circle"
-                onClick={() =>
-                  submitForm({ intent: "updateNotes", notes: eventNotesInput })
-                }
-                {...(isSubmitting && fetcher.formData?.get("intent") === "updateNotes"
-                  ? { loading: true }
-                  : {})}
-              >
-                Save Notes
-              </s-button>
-            </div>
-          </s-stack>
-        </div>
       ) : null}
       </s-stack>
 
