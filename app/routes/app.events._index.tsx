@@ -31,7 +31,7 @@ import { EventStatusBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
-import { DateBlockBadge, InitialsAvatar, SectionHeader } from "../components/DesignPrimitives";
+import { DateBlockBadge, InitialsAvatar, PageHeaderBand } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 const EVENT_TABS: StatusTabItem[] = [
@@ -284,18 +284,20 @@ export default function EventsListPage() {
 
   return (
     <s-page heading="Events" inlineSize="large">
-      <s-button slot="primary-action" variant="primary" href="/app/events/new">
-        Create Event
-      </s-button>
-
       <s-stack direction="block" gap="base">
-        <div className="ef-hero">
-          <SectionHeader
-            title="Events Workspace"
-            subtitle="Track confirmed weddings, corporate functions, budgets, and execution progress"
-            icon="calendar"
-          />
-        </div>
+        <PageHeaderBand
+          eyebrow="Events"
+          title="Events Workspace"
+          subtitle="Track confirmed weddings, corporate functions, budgets, and execution progress"
+          secondaryActions={[
+            { label: "Calendar View", href: "/app/calendar", icon: "calendar" },
+          ]}
+          primaryAction={{
+            label: "Create Event",
+            href: "/app/events/new",
+            icon: "plus",
+          }}
+        />
 
         <ListFiltersBar
           action="/app/events"

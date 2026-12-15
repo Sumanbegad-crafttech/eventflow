@@ -8,7 +8,7 @@ import { buildCalendarMonthMeta } from "../lib/calendar";
 import { EVENT_STATUS_LABELS, formatDate, formatStartTime } from "../lib/format";
 import { EventStatusBadge } from "../components/StatusBadge";
 import { EmptyStateCard } from "../components/EmptyStateCard";
-import { DateBlockBadge, SectionHeader } from "../components/DesignPrimitives";
+import { DateBlockBadge, PageHeaderBand } from "../components/DesignPrimitives";
 
 const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -101,36 +101,25 @@ export default function CalendarPage() {
 
   return (
     <s-page heading="Calendar" inlineSize="large">
-      <s-button slot="primary-action" variant="primary" href="/app/events/new">
-        Create Event
-      </s-button>
-      <s-button slot="secondary-actions" href="/app/events">
-        Events List
-      </s-button>
-
-      <s-stack direction="block" gap="small-200">
-        <div className="ef-hero ef-cal-hero">
-          <s-stack
-            direction="inline"
-            justifyContent="space-between"
-            alignItems="center"
-            gap="small-200"
-          >
-            <SectionHeader
-              title="Events Calendar"
-              subtitle={`Schedule in ${shop.ianaTimezone || "store timezone"} · Non-cancelled events shown by default`}
-              icon="calendar"
-            />
-            <s-stack direction="inline" alignItems="center" gap="small-200">
-              <s-button
-                variant="secondary"
-                href={buildMonthHref(calendar.monthKey, !includeCancelled)}
-              >
-                {includeCancelled ? "Hide cancelled" : "Show cancelled"}
-              </s-button>
-            </s-stack>
-          </s-stack>
-        </div>
+      <s-stack direction="block" gap="base">
+        <PageHeaderBand
+          eyebrow="Schedule"
+          title="Events Calendar"
+          subtitle={`Schedule in ${shop.ianaTimezone || "store timezone"} · Non-cancelled events shown by default`}
+          secondaryActions={[
+            {
+              label: includeCancelled ? "Hide cancelled" : "Show cancelled",
+              href: buildMonthHref(calendar.monthKey, !includeCancelled),
+              icon: "filter",
+            },
+            { label: "Events List", href: "/app/events", icon: "list-bulleted" },
+          ]}
+          primaryAction={{
+            label: "Create Event",
+            href: "/app/events/new",
+            icon: "plus",
+          }}
+        />
 
         <section className="ef-card ef-cal-card">
           <div className="ef-cal-shell">

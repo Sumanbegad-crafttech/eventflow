@@ -64,8 +64,8 @@ import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
 import {
-  DateBlockBadge,
   InitialsAvatar,
+  PageHeaderBand,
   ProgressBar,
   SectionHeader,
 } from "../components/DesignPrimitives";
@@ -753,62 +753,54 @@ export default function EventDetailPage() {
 
   return (
     <s-page heading={event.name} inlineSize="large">
-      <s-button slot="primary-action" variant="primary" href={`/app/events/${event.id}/edit`}>
-        Edit Event
-      </s-button>
-      <s-button slot="secondary-actions" icon="print" href={`/app/events/${event.id}/print`}>
-        Print summary
-      </s-button>
-      <s-button slot="secondary-actions" href="/app/events">
-        Back to Events
-      </s-button>
-
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
 
-      {/* Hero Header */}
+      {/* Hero Header Band */}
       <s-stack direction="block" gap="base">
-        <div className="ef-hero">
-          <s-stack direction="block" gap="base">
-            <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="base">
-              <s-stack direction="inline" alignItems="center" gap="base">
-                <DateBlockBadge value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
-                <s-stack direction="block" gap="small-100">
-                  <s-stack direction="inline" alignItems="center" gap="small-200">
-                    <s-badge tone="neutral" icon="calendar">
-                      {event.eventType}
-                    </s-badge>
-                    <EventStatusBadge status={event.status} />
-                    {event.daysUntilLabel ? (
-                      <s-badge
-                        tone={event.daysUntilLabel === "Today" ? "warning" : "neutral"}
-                        icon="clock"
-                      >
-                        {event.daysUntilLabel}
-                      </s-badge>
-                    ) : null}
-                  </s-stack>
-                  <s-stack direction="inline" alignItems="center" gap="base">
-                    <s-stack direction="inline" alignItems="center" gap="small-100">
-                      <s-icon type="calendar" size="small" />
-                      <DateDisplay value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
-                      {event.startTimeFormatted ? (
-                        <s-text color="subdued">· {event.startTimeFormatted}</s-text>
-                      ) : null}
-                    </s-stack>
-                    <s-stack direction="inline" alignItems="center" gap="small-100">
-                      <s-icon type="location" size="small" />
-                      <s-text>{event.eventLocation}</s-text>
-                    </s-stack>
-                    <s-stack direction="inline" alignItems="center" gap="small-100">
-                      <s-icon type="person" size="small" />
-                      <s-text>{event.guestCount} guests</s-text>
-                    </s-stack>
-                  </s-stack>
-                </s-stack>
-              </s-stack>
+        <PageHeaderBand
+          eyebrow={event.eventType}
+          title={event.name}
+          badges={
+            <>
+              <EventStatusBadge status={event.status} />
+              {event.daysUntilLabel ? (
+                <span className="ef-header-band-pill">{event.daysUntilLabel}</span>
+              ) : null}
+            </>
+          }
+          meta={
+            <>
+              <span className="ef-header-band-meta-item">
+                <s-icon type="calendar" size="small" />
+                <DateDisplay value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
+                {event.startTimeFormatted ? ` · ${event.startTimeFormatted}` : ""}
+              </span>
+              <span className="ef-header-band-meta-item">
+                <s-icon type="location" size="small" />
+                <span>{event.eventLocation}</span>
+              </span>
+              <span className="ef-header-band-meta-item">
+                <s-icon type="person" size="small" />
+                <span>{event.guestCount} guests</span>
+              </span>
+            </>
+          }
+          secondaryActions={[
+            { label: "Back to Events", href: "/app/events", icon: "arrow-left" },
+            { label: "Print summary", href: `/app/events/${event.id}/print`, icon: "print" },
+          ]}
+          primaryAction={{
+            label: "Edit Event",
+            href: `/app/events/${event.id}/edit`,
+            icon: "edit",
+          }}
+        />
 
+        <div className="ef-card" style={{ padding: "14px 20px" }}>
+          <s-stack direction="block" gap="small-200">
+            <s-stack direction="inline" justifyContent="space-between" alignItems="end" gap="base">
               <s-stack direction="inline" gap="small-200" alignItems="end">
                 <s-select
                   label="Update Status"
@@ -828,22 +820,15 @@ export default function EventDetailPage() {
                 >
                   Save Status
                 </s-button>
-                <s-button
-                  variant="secondary"
-                  icon="edit"
-                  href={`/app/events/${event.id}/edit`}
-                >
-                  Edit
-                </s-button>
-                <s-button
-                  variant="tertiary"
-                  tone="critical"
-                  commandFor="delete-event-modal"
-                  command="--show"
-                >
-                  Delete
-                </s-button>
               </s-stack>
+              <s-button
+                variant="tertiary"
+                tone="critical"
+                commandFor="delete-event-modal"
+                command="--show"
+              >
+                Delete Event
+              </s-button>
             </s-stack>
 
             {/* Section Tabs */}

@@ -13,7 +13,7 @@ import {
 import { EVENT_STATUS_LABELS, formatDate } from "../lib/format";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
-import { SectionHeader } from "../components/DesignPrimitives";
+import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 
 interface ActionResponse {
   ok: false;
@@ -182,10 +182,6 @@ export default function EditEventPage() {
 
   return (
     <s-page heading={`Edit Event: ${event.name}`} inlineSize="large">
-      <s-button slot="secondary-actions" href={`/app/events/${event.id}`}>
-        Back to Event
-      </s-button>
-
       {clientBudgetError ? (
         <FormErrorBanner message={clientBudgetError} />
       ) : fetcher.data && !fetcher.data.ok ? (
@@ -193,13 +189,20 @@ export default function EditEventPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero">
-          <SectionHeader
-            title={`Edit: ${event.name}`}
-            subtitle="Update schedule, pricing, budget, or planning notes"
-            icon="calendar"
-          />
-        </div>
+        <PageHeaderBand
+          eyebrow="Edit Event"
+          title={`Edit: ${event.name}`}
+          subtitle="Update schedule, pricing, budget, or planning notes"
+          secondaryActions={[
+            { label: "Back to Event", href: `/app/events/${event.id}`, icon: "arrow-left" },
+          ]}
+          primaryAction={{
+            label: "Save Changes",
+            icon: "check-circle",
+            loading: isSubmitting,
+            onClick: handleSave,
+          }}
+        />
 
         {/* Section 1: Event Details */}
         <div className="ef-card">

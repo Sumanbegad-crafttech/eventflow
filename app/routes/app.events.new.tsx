@@ -12,7 +12,7 @@ import {
 } from "../lib/event-form-validation";
 import { EVENT_STATUS_LABELS } from "../lib/format";
 import { FormErrorBanner } from "../components/FormErrorBanner";
-import { SectionHeader } from "../components/DesignPrimitives";
+import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 
 interface ActionResponse {
   ok: false;
@@ -114,10 +114,6 @@ export default function NewEventPage() {
 
   return (
     <s-page heading="Create Event" inlineSize="large">
-      <s-button slot="secondary-actions" href="/app/events">
-        Back to Events
-      </s-button>
-
       {clientBudgetError ? (
         <FormErrorBanner message={clientBudgetError} />
       ) : fetcher.data && !fetcher.data.ok ? (
@@ -125,13 +121,20 @@ export default function NewEventPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
-        <div className="ef-hero">
-          <SectionHeader
-            title="Create Event"
-            subtitle="Set up a new manual event with schedule, customer contact, and pricing"
-            icon="calendar"
-          />
-        </div>
+        <PageHeaderBand
+          eyebrow="New Event"
+          title="Create Event"
+          subtitle="Set up a new manual event with schedule, customer contact, and pricing"
+          secondaryActions={[
+            { label: "Back to Events", href: "/app/events", icon: "arrow-left" },
+          ]}
+          primaryAction={{
+            label: "Create Event",
+            icon: "check-circle",
+            loading: isSubmitting,
+            onClick: handleSubmit,
+          }}
+        />
 
         {/* Section 1: Event Details */}
         <div className="ef-card">
