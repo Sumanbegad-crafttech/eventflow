@@ -5,8 +5,18 @@ import { buildWhatsAppUrl, normalizePhoneForWhatsApp } from "../app/lib/whatsapp
 import { eventNotesSchema, createEventSchema, parseFormWithSchema } from "../app/lib/validation.server";
 import { convertBookingToEvent } from "../app/models/booking.server";
 import { getDashboardData } from "../app/models/dashboard.server";
+import {
+  computeDefaultTaskDueDate,
+  createDefaultTasksForEventTx,
+  DEFAULT_TASK_TEMPLATES,
+  resolveEventTaskCategoryKey,
+} from "../app/models/default-tasks.server";
 import { createEvent, updateEvent, updateEventNotes } from "../app/models/event.server";
-import { updateShopSetupChecklist } from "../app/models/shop-setup.server";
+import {
+  updateShopSettings,
+  updateShopSetupChecklist,
+} from "../app/models/shop-setup.server";
+import { deleteTask, updateTask } from "../app/models/task.server";
 import { normalizeWebhookOrderPayload, processNormalizedOrder } from "../app/services/orders.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
 
@@ -313,5 +323,229 @@ describe("Phase 9 Batch 1: Start Time, Event Notes & WhatsApp Helper", () => {
     expect(
       (await getDashboardData(shopA.id, shopA.ianaTimezone, prisma)).setupChecklist.dismissed,
     ).toBe(false);
+  });
+
+  it("Batch 3: resolves default task templates for all 6 event types and computes non-past / missing due dates", () => {
+    expect(resolveEventTaskCategoryKey("Wedding")).toBe("wedding");
+    expect(resolveEventTaskCategoryKey("Birthday")).toBe("birthday");
+    expect(resolveEventTaskCategoryKey("Corporate")).toBe("corporate");
+    expect(resolveEventTaskCategoryKey("Anniversary")).toBe("anniversary");
+    expect(resolveEventTaskCategoryKey("Baby shower")).toBe("baby_shower");
+    expect(resolveEventTaskCategoryKey("Custom Festival")).toBe("other");
+
+    for (const key of Object.keys(DEFAULT_TASK_TEMPLATES) as Array<
+      keyof typeof DEFAULT_TASK_TEMPLATES
+    >) {
+      expect(DEFAULT_TASK_TEMPLATES[key].length).toBeGreaterThanOrEqual(8);
+      expect(DEFAULT_TASK_TEMPLATES[key].length).toBeLessThanOrEqual(10);
+    }
+
+    const now = new Date("2027-06-10T10:00:00.000Z"); // 2027-06-10 IST
+    const eventDate = new Date("2027-06-15T00:00:00.000Z"); // 5 days ahead
+
+    // Missing eventDate -> null
+    expect(
+      computeDefaultTaskDueDate({
+        eventDate: null,
+        daysBeforeEvent: 3,
+        ianaTimezone: "Asia/Kolkata",
+        now,
+      }),
+    ).toBeNull();
+
+    // Already passed relative due date (14 days before June 15 = June 1 < June 10) -> null
+    expect(
+      computeDefaultTaskDueDate({
+        eventDate,
+        daysBeforeEvent: 14,
+        ianaTimezone: "Asia/Kolkata",
+        now,
+      }),
+    ).toBeNull();
+
+    // Future / today relative due date (3 days before June 15 = June 12) -> June 12
+    const futureDue = computeDefaultTaskDueDate({
+      eventDate,
+      daysBeforeEvent: 3,
+      ianaTimezone: "Asia/Kolkata",
+      now,
+    });
+    expect(futureDue?.toISOString().slice(0, 10)).toBe("2027-06-12");
+  });
+
+  it("Batch 3: auto-creates editable/deletable default tasks on create & convert, blocks duplicates, respects per-shop toggle, and keeps shop isolation", async () => {
+    const [shopA, shopB] = await Promise.all([
+      prisma.shop.create({
+        data: {
+          shopDomain: "p9-b3-a.myshopify.com",
+          name: "Tasks Store A",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+      prisma.shop.create({
+        data: {
+          shopDomain: "p9-b3-b.myshopify.com",
+          name: "Tasks Store B",
+          currencyCode: "USD",
+          ianaTimezone: "America/New_York",
+        },
+      }),
+    ]);
+
+    // Default toggle is ON
+    expect(shopA.autoCreateDefaultTasks).toBe(true);
+
+    // 1) Manual createEvent for Birthday -> 8 default tasks, all future relative dates >= today
+    const bdayEvent = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Karan",
+        customerEmail: "karan@example.com",
+        customerPhone: null,
+        name: "Karan Birthday",
+        eventType: "Birthday",
+        eventDate: new Date("2028-04-20T00:00:00.000Z"),
+        startTime: "18:00",
+        eventLocation: "Pune",
+        guestCount: 40,
+        packageTitle: null,
+        sellingAmount: "20000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+    const bdayTasks = await prisma.task.findMany({
+      where: { shopId: shopA.id, eventId: bdayEvent.id },
+    });
+    expect(bdayTasks).toHaveLength(DEFAULT_TASK_TEMPLATES.birthday.length);
+
+    // Retry guard never duplicates tasks
+    const dupCount = await prisma.$transaction((tx) =>
+      createDefaultTasksForEventTx(tx, {
+        shopId: shopA.id,
+        eventId: bdayEvent.id,
+        eventType: "Birthday",
+        eventDate: bdayEvent.eventDate,
+        ianaTimezone: shopA.ianaTimezone,
+      }),
+    );
+    expect(dupCount).toBe(0);
+
+    // Tasks are normal editable and deletable tasks
+    const edited = await updateTask(
+      shopA.id,
+      bdayTasks[0].id,
+      {
+        eventId: bdayEvent.id,
+        title: "Edited Birthday Task",
+        description: null,
+        dueDate: null,
+        priority: "LOW",
+        status: "IN_PROGRESS",
+      },
+      prisma,
+    );
+    expect(edited?.title).toBe("Edited Birthday Task");
+    expect(edited?.dueDate).toBeNull();
+    expect(await deleteTask(shopB.id, bdayTasks[1].id, prisma)).toBe(false);
+    expect(await deleteTask(shopA.id, bdayTasks[1].id, prisma)).toBe(true);
+
+    // 2) Booking conversion creates default tasks & second conversion never duplicates
+    const cust = await prisma.customer.create({
+      data: { shopId: shopA.id, fullName: "Sonal", email: "sonal@example.com" },
+    });
+    const booking = await prisma.booking.create({
+      data: {
+        shopId: shopA.id,
+        customerId: cust.id,
+        shopifyLineItemId: "gid://shopify/LineItem/9301",
+        customerName: "Sonal",
+        customerEmail: "sonal@example.com",
+        customerPhone: "9811122233",
+        eventType: "Corporate",
+        eventDate: new Date("2028-05-15T00:00:00.000Z"),
+        eventLocation: "Mumbai",
+        packageTitle: "Summit",
+        bookingAmount: "45000.00",
+        currencyCode: "INR",
+        status: "CONFIRMED",
+      },
+    });
+    const conv1 = await convertBookingToEvent(shopA.id, booking.id, undefined, prisma);
+    expect(conv1.ok).toBe(true);
+    if (!conv1.ok) throw new Error("Expected convert ok");
+    const convTasks = await prisma.task.findMany({
+      where: { shopId: shopA.id, eventId: conv1.eventId },
+    });
+    expect(convTasks).toHaveLength(DEFAULT_TASK_TEMPLATES.corporate.length);
+
+    const conv2 = await convertBookingToEvent(shopA.id, booking.id, undefined, prisma);
+    expect(conv2.ok).toBe(false);
+    expect(
+      await prisma.task.count({ where: { shopId: shopA.id, eventId: conv1.eventId } }),
+    ).toBe(DEFAULT_TASK_TEMPLATES.corporate.length);
+
+    // 3) Per-shop toggle OFF stops new auto-tasks on Shop A only (existing events untouched, Shop B stays ON)
+    await updateShopSettings(shopA.id, { autoCreateDefaultTasks: false }, prisma);
+    const noTasksEvent = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: cust.id,
+        customerName: "Sonal",
+        customerEmail: "sonal@example.com",
+        customerPhone: null,
+        name: "Sonal Baby Shower",
+        eventType: "Baby shower",
+        eventDate: new Date("2028-06-01T00:00:00.000Z"),
+        eventLocation: "Mumbai",
+        guestCount: 60,
+        packageTitle: null,
+        sellingAmount: "15000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "NEW",
+        notes: null,
+      },
+      prisma,
+    );
+    expect(await prisma.task.count({ where: { eventId: noTasksEvent.id } })).toBe(0);
+    // Existing converted event tasks untouched
+    expect(await prisma.task.count({ where: { eventId: conv1.eventId } })).toBe(
+      DEFAULT_TASK_TEMPLATES.corporate.length,
+    );
+
+    // Shop B remains ON by default
+    const shopBEvent = await createEvent(
+      shopB.id,
+      "USD",
+      {
+        customerId: null,
+        customerName: "Alex",
+        customerEmail: "alex@example.com",
+        customerPhone: null,
+        name: "Alex Anniversary",
+        eventType: "Anniversary",
+        eventDate: new Date("2028-07-01T00:00:00.000Z"),
+        eventLocation: "NYC",
+        guestCount: 30,
+        packageTitle: null,
+        sellingAmount: "5000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "1000.00",
+        status: "NEW",
+        notes: null,
+      },
+      prisma,
+    );
+    expect(await prisma.task.count({ where: { shopId: shopB.id, eventId: shopBEvent.id } })).toBe(
+      DEFAULT_TASK_TEMPLATES.anniversary.length,
+    );
   });
 });

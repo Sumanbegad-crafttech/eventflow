@@ -124,7 +124,7 @@ describe("Batch 5: Tasks Fixed Ordering (Pending First by Due Date, Completed La
     const ordered = sortTasksPendingFirst(dbTasks).map((t) => ({
       title: t.title,
       status: t.status,
-      isOverdue: t.status !== "COMPLETED" && t.dueDate < todayStart,
+      isOverdue: t.status !== "COMPLETED" && t.dueDate !== null && t.dueDate < todayStart,
     }));
 
     expect(ordered).toEqual([

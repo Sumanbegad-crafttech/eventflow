@@ -351,10 +351,10 @@ export async function getDashboardData(
       title: t.title,
       eventId: t.event.id,
       eventName: t.event.name,
-      dueDate: t.dueDate.toISOString(),
+      dueDate: t.dueDate?.toISOString() ?? null,
       priority: t.priority,
       status: t.status,
-      isOverdue: t.dueDate < todayStart,
+      isOverdue: Boolean(t.dueDate && t.dueDate < todayStart),
     })),
     recentExpenses: recentExpenses.map((ex) => ({
       id: ex.id,

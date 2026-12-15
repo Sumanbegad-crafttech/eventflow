@@ -129,7 +129,7 @@ export function buildTasksWhere(params: {
   return where;
 }
 
-export function sortTasksPendingFirst<T extends { status: string; dueDate: Date }>(
+export function sortTasksPendingFirst<T extends { status: string; dueDate: Date | null }>(
   tasks: T[],
 ): T[] {
   return [...tasks].sort((a, b) => {
@@ -138,6 +138,9 @@ export function sortTasksPendingFirst<T extends { status: string; dueDate: Date 
     if (aCompleted !== bCompleted) {
       return aCompleted - bCompleted;
     }
+    if (!a.dueDate && !b.dueDate) return 0;
+    if (!a.dueDate) return 1;
+    if (!b.dueDate) return -1;
     return a.dueDate.getTime() - b.dueDate.getTime();
   });
 }

@@ -136,3 +136,15 @@ export async function updateShopSetupChecklist(
   });
   return res.count > 0;
 }
+
+export async function updateShopSettings(
+  shopId: string,
+  input: { autoCreateDefaultTasks: boolean },
+  db = prisma,
+): Promise<boolean> {
+  const res = await db.shop.updateMany({
+    where: { id: shopId },
+    data: { autoCreateDefaultTasks: input.autoCreateDefaultTasks },
+  });
+  return res.count > 0;
+}

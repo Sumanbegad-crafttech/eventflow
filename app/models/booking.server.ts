@@ -1,5 +1,6 @@
 import { BookingStatus, Prisma } from "@prisma/client";
 import prisma from "../db.server";
+import { createDefaultTasksForEventTx } from "./default-tasks.server";
 
 const ALLOWED_BOOKING_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
@@ -71,6 +72,7 @@ export async function convertBookingToEvent(
       include: {
         event: { select: { id: true } },
         shopifyOrder: { select: { orderName: true, financialStatus: true } },
+        shop: { select: { autoCreateDefaultTasks: true, ianaTimezone: true } },
       },
     });
 
@@ -144,6 +146,16 @@ export async function convertBookingToEvent(
           },
         });
       }
+    }
+
+    if (booking.shop.autoCreateDefaultTasks) {
+      await createDefaultTasksForEventTx(tx, {
+        shopId,
+        eventId: event.id,
+        eventType: booking.eventType,
+        eventDate: booking.eventDate,
+        ianaTimezone: booking.shop.ianaTimezone,
+      });
     }
 
     return { ok: true, eventId: event.id };

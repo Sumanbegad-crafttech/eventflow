@@ -3,6 +3,7 @@ import type { Event } from "@prisma/client";
 import type { z } from "zod";
 import prisma from "../db.server";
 import { getUtcDayBounds } from "../lib/format";
+import { createDefaultTasksForEventTx } from "./default-tasks.server";
 import type {
   assignVendorSchema,
   createEventSchema,
@@ -76,7 +77,7 @@ export async function createEvent(
       resolvedCustomerId = created.id;
     }
 
-    return tx.event.create({
+    const createdEvent = await tx.event.create({
       data: {
         shopId,
         customerId: resolvedCustomerId,
@@ -95,6 +96,22 @@ export async function createEvent(
         notes: input.notes,
       },
     });
+
+    const shopConfig = await tx.shop.findUnique({
+      where: { id: shopId },
+      select: { autoCreateDefaultTasks: true, ianaTimezone: true },
+    });
+    if (shopConfig?.autoCreateDefaultTasks !== false) {
+      await createDefaultTasksForEventTx(tx, {
+        shopId,
+        eventId: createdEvent.id,
+        eventType: createdEvent.eventType,
+        eventDate: createdEvent.eventDate,
+        ianaTimezone: shopConfig?.ianaTimezone,
+      });
+    }
+
+    return createdEvent;
   });
 }
 

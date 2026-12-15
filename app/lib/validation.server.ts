@@ -115,6 +115,28 @@ function isoDateField(label: string) {
     });
 }
 
+function optionalIsoDateField(label: string) {
+  return z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : null))
+    .refine((val) => val === null || ISO_DATE_PATTERN.test(val), {
+      message: `${label} must be a valid date (YYYY-MM-DD)`,
+    })
+    .transform((val) => {
+      if (val === null) return null;
+      const date = new Date(`${val}T00:00:00.000Z`);
+      if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== val) {
+        return "INVALID" as const;
+      }
+      return date;
+    })
+    .refine((val): val is Date | null => val !== "INVALID", {
+      message: `${label} is not a valid calendar date`,
+    });
+}
+
 export const vendorCategoryEnum = z.enum([
   "PHOTOGRAPHER",
   "DECORATOR",
@@ -277,7 +299,7 @@ export const taskFormSchema = z.object({
   eventId: requiredTrimmedString("Related Event", 64),
   title: requiredTrimmedString("Task Title", 160),
   description: optionalTrimmedString(1500),
-  dueDate: isoDateField("Due Date"),
+  dueDate: optionalIsoDateField("Due Date"),
   priority: taskPriorityEnum,
   status: taskStatusEnum,
 });
@@ -306,6 +328,10 @@ export const setupChecklistDismissSchema = z.object({
 export const setupChecklistStepSchema = z.object({
   step: z.enum(["themeBlock", "productTagged", "testOrder"]),
   done: z.enum(["true", "false"]).transform((v) => v === "true"),
+});
+
+export const shopSettingsSchema = z.object({
+  autoCreateDefaultTasks: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
 
 export type ValidationResult<T> =

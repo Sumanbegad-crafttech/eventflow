@@ -305,11 +305,11 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         id: t.id,
         title: t.title,
         description: t.description ?? "",
-        dueDate: t.dueDate.toISOString(),
-        dueDateYmd: t.dueDate.toISOString().slice(0, 10),
+        dueDate: t.dueDate?.toISOString() ?? null,
+        dueDateYmd: t.dueDate ? t.dueDate.toISOString().slice(0, 10) : "",
         priority: t.priority,
         status: t.status,
-        isOverdue: t.status !== "COMPLETED" && t.dueDate < todayStart,
+        isOverdue: t.status !== "COMPLETED" && t.dueDate !== null && t.dueDate < todayStart,
         relativeDueLabel: getRelativeDueLabel(t.dueDate, t.status, shop.ianaTimezone),
       })),
       expenses: event.expenses.map((ex) => ({
@@ -1827,7 +1827,7 @@ export default function EventDetailPage() {
                     value={taskDueDate}
                     onChange={(e) => setTaskDueDate(e.currentTarget.value ?? "")}
                     error={fieldErrors?.dueDate}
-                    required
+                    details="Leave blank for no due date"
                   />
                   <s-select
                     label="Priority"

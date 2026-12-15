@@ -115,12 +115,12 @@ export function getDaysUntilLabel(
 }
 
 export function getRelativeDueLabel(
-  dueDate: string | Date,
+  dueDate: string | Date | null | undefined,
   status: string,
   ianaTimezone: string | null | undefined,
   now = new Date(),
 ): string | null {
-  if (status === "COMPLETED") return null;
+  if (status === "COMPLETED" || !dueDate) return null;
   const todayStart = getShopTodayStartUtc(ianaTimezone, now);
   const dueStart = getDateCalendarStartUtc(dueDate, ianaTimezone);
   if (!dueStart) return null;

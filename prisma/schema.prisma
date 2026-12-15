@@ -90,6 +90,7 @@ model Shop {
   setupThemeBlockDone    Boolean   @default(false)
   setupProductTaggedDone Boolean   @default(false)
   setupTestOrderDone     Boolean   @default(false)
+  autoCreateDefaultTasks Boolean   @default(true)
   createdAt              DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -272,7 +273,7 @@ model Task {
   eventId     String
   title       String
   description String?
-  dueDate     DateTime
+  dueDate     DateTime?
   priority    TaskPriority @default(MEDIUM)
   status      TaskStatus   @default(TODO)
   completedAt DateTime?
