@@ -55,6 +55,7 @@ vi.mock("../app/models/shop.server", () => ({
 }));
 
 import { loader as eventDetailLoader } from "../app/routes/app.events.$id._index";
+import { loader as eventsListLoader } from "../app/routes/app.events._index";
 
 const testDbUrl = resolveTestDatabaseUrl();
 
@@ -673,5 +674,246 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
     });
     expect(keptExpenses).toHaveLength(2);
     expect(keptExpenses.every((ex) => ex.eventVendorId === null)).toBe(true);
+  });
+
+  it("Events list loader omits profitSummary without ?profit=1 and reveals Profit so far / Final with ?profit=1", async () => {
+    const shopA = await prisma.shop.create({
+      data: {
+        shopDomain: "p8-events-list.myshopify.com",
+        name: "Events List Store",
+        currencyCode: "INR",
+        ianaTimezone: "Asia/Kolkata",
+      },
+    });
+    mockState.shop = shopA;
+
+    const upcomingEvent = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Ananya Verma",
+        customerEmail: "ananya@example.com",
+        customerPhone: null,
+        name: "Ananya Sangeet",
+        eventType: "Wedding",
+        eventDate: new Date("2027-07-01T00:00:00.000Z"),
+        eventLocation: "Jaipur",
+        guestCount: 250,
+        packageTitle: null,
+        sellingAmount: "100000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "50000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: upcomingEvent.id,
+        eventVendorId: null,
+        title: "Stage lighting",
+        category: "DECORATION",
+        amount: "20000.00",
+        expenseDate: new Date("2027-06-20T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+
+    const completedLossEvent = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Dev Kapoor",
+        customerEmail: "dev@example.com",
+        customerPhone: null,
+        name: "Dev Corporate",
+        eventType: "Corporate",
+        eventDate: new Date("2027-07-10T00:00:00.000Z"),
+        eventLocation: "Mumbai",
+        guestCount: 80,
+        packageTitle: null,
+        sellingAmount: "10000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "COMPLETED",
+        notes: null,
+      },
+      prisma,
+    );
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: completedLossEvent.id,
+        eventVendorId: null,
+        title: "Overrun catering",
+        category: "CATERING",
+        amount: "15000.00",
+        expenseDate: new Date("2027-07-09T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+
+    const defaultData = await eventsListLoader({
+      request: new Request("https://app.example/app/events"),
+      params: {},
+      context: {},
+    } as never);
+    expect(defaultData.includeProfit).toBe(false);
+    expect(defaultData.events).toHaveLength(2);
+    for (const row of defaultData.events) {
+      expect("profitSummary" in row).toBe(false);
+    }
+    const serializedHidden = JSON.stringify(defaultData);
+    expect(serializedHidden).not.toContain("profitSummary");
+    expect(serializedHidden).not.toContain("80000.00");
+    expect(serializedHidden).not.toContain("-5000.00");
+
+    const revealedData = await eventsListLoader({
+      request: new Request("https://app.example/app/events?profit=1"),
+      params: {},
+      context: {},
+    } as never);
+    expect(revealedData.includeProfit).toBe(true);
+    const sangeetRow = revealedData.events.find((r) => r.id === upcomingEvent.id) as {
+      profitSummary?: { amount: string; label: string; isNegative: boolean };
+    };
+    const corpRow = revealedData.events.find((r) => r.id === completedLossEvent.id) as {
+      profitSummary?: { amount: string; label: string; isNegative: boolean };
+    };
+    expect(sangeetRow.profitSummary).toEqual({
+      amount: "80000.00",
+      label: "Profit so far",
+      isNegative: false,
+    });
+    expect(corpRow.profitSummary).toEqual({
+      amount: "-5000.00",
+      label: "Final",
+      isNegative: true,
+    });
+  });
+
+  it("Event detail loader exposes over-budget, completed-with-unpaid-vendors, and refunded Shopify order notices without changing amounts", async () => {
+    const shopA = await prisma.shop.create({
+      data: {
+        shopDomain: "p8-event-notices.myshopify.com",
+        name: "Notice Store",
+        currencyCode: "INR",
+        ianaTimezone: "Asia/Kolkata",
+      },
+    });
+    mockState.shop = shopA;
+
+    const cust = await prisma.customer.create({
+      data: {
+        shopId: shopA.id,
+        fullName: "Meera Nair",
+        email: "meera@example.com",
+      },
+    });
+    const order = await prisma.shopifyOrder.create({
+      data: {
+        shopId: shopA.id,
+        shopifyOrderId: "gid://shopify/Order/88001",
+        orderName: "#8801",
+        totalPrice: "50000.00",
+        currencyCode: "INR",
+        financialStatus: "REFUNDED",
+        fulfillmentStatus: "UNFULFILLED",
+        cancelledAt: new Date("2027-07-02T00:00:00.000Z"),
+      },
+    });
+    const booking = await prisma.booking.create({
+      data: {
+        shopId: shopA.id,
+        customerId: cust.id,
+        shopifyOrderDbId: order.id,
+        shopifyLineItemId: "gid://shopify/LineItem/880011",
+        customerName: "Meera Nair",
+        customerEmail: "meera@example.com",
+        customerPhone: "9811122233",
+        eventType: "Wedding",
+        eventDate: new Date("2027-08-01T00:00:00.000Z"),
+        eventLocation: "Kochi",
+        packageTitle: "Wedding Gold",
+        bookingAmount: "50000.00",
+        currencyCode: "INR",
+        status: "CONFIRMED",
+      },
+    });
+    const eventA = await prisma.event.create({
+      data: {
+        shopId: shopA.id,
+        bookingId: booking.id,
+        customerId: cust.id,
+        name: "Meera Reception",
+        eventType: "Wedding",
+        eventDate: new Date("2027-08-01T00:00:00.000Z"),
+        eventLocation: "Kochi",
+        guestCount: 150,
+        sellingAmount: "50000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "20000.00",
+        currencyCode: "INR",
+        status: "COMPLETED",
+      },
+    });
+    const vendor = await createVendor(
+      shopA.id,
+      "INR",
+      {
+        vendorName: "Royal Caterers",
+        businessName: "",
+        contactNumber: "9811122233",
+        email: null,
+        serviceCategory: "CATERER",
+        charges: "18000.00",
+        notes: null,
+      },
+      prisma,
+    );
+    await assignVendorToEvent(
+      shopA.id,
+      "INR",
+      eventA.id,
+      { vendorId: vendor.id, agreedCharge: "18000.00", notes: null },
+      prisma,
+    );
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: eventA.id,
+        eventVendorId: null,
+        title: "Venue hall extra",
+        category: "VENUE",
+        amount: "25000.00",
+        expenseDate: new Date("2027-07-25T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+
+    const detail = await eventDetailLoader({
+      request: new Request(`https://app.example/app/events/${eventA.id}`),
+      params: { id: eventA.id },
+      context: {},
+    } as never);
+
+    expect(detail.event.financials.sellingAmount).toBe("50000.00");
+    expect(detail.event.financials.paidSoFar).toBe("25000.00");
+    expect(detail.event.financials.effectiveBudget).toBe("20000.00");
+    expect(detail.event.financials.isOverBudget).toBe(true);
+    expect(detail.event.financials.pendingVendorPayments).toBe("18000.00");
+    expect(detail.event.shopifyOrderNotice).toContain("#8801");
+    expect(detail.event.shopifyOrderNotice).toContain("refunded/cancelled");
+    expect(detail.event.profitFinancials).toBeNull();
   });
 });

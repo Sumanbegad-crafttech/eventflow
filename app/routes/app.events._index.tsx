@@ -5,7 +5,12 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { buildEventsListQuery } from "../models/list-queries.server";
-import { sumDecimals } from "../lib/finance.server";
+import {
+  calculateEventMetrics,
+  calculateEventProfitMetrics,
+  shouldRevealProfit,
+  sumDecimals,
+} from "../lib/finance.server";
 import { EVENT_STATUS_LABELS } from "../lib/format";
 import {
   FilterDateField,
@@ -45,6 +50,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const from = url.searchParams.get("from")?.trim() ?? "";
   const to = url.searchParams.get("to")?.trim() ?? "";
   const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
+  const includeProfit = shouldRevealProfit(request);
 
   const { where, orderBy, upcoming } = buildEventsListQuery({
     shopId: shop.id,
@@ -66,13 +72,25 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       take: PAGE_SIZE,
       include: {
         customer: { select: { fullName: true } },
-        expenses: { select: { amount: true } },
+        expenses: { select: { amount: true, eventVendorId: true } },
+        ...(includeProfit
+          ? {
+              eventVendors: {
+                select: {
+                  id: true,
+                  agreedCharge: true,
+                  vendor: { select: { charges: true } },
+                },
+              },
+            }
+          : {}),
       },
     }),
   ]);
 
   return {
     shop,
+    includeProfit,
     pageSize: PAGE_SIZE,
     filters: {
       q,
@@ -86,26 +104,70 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     totalCount,
     hasNextPage: page * PAGE_SIZE < totalCount,
     hasPreviousPage: page > 1,
-    events: events.map((ev) => ({
-      id: ev.id,
-      name: ev.name,
-      customerName: ev.customer.fullName,
-      eventType: ev.eventType,
-      eventDate: ev.eventDate.toISOString(),
-      eventLocation: ev.eventLocation,
-      guestCount: ev.guestCount,
-      sellingAmount: ev.sellingAmount.toFixed(2),
-      estimatedBudget: ev.estimatedBudget.toFixed(2),
-      actualExpenses: sumDecimals(ev.expenses.map((x) => x.amount)).toFixed(2),
-      currencyCode: ev.currencyCode,
-      status: ev.status,
-    })),
+    events: events.map((ev) => {
+      const actualExpenses = sumDecimals(ev.expenses.map((x) => x.amount)).toFixed(2);
+      const base = {
+        id: ev.id,
+        name: ev.name,
+        customerName: ev.customer.fullName,
+        eventType: ev.eventType,
+        eventDate: ev.eventDate.toISOString(),
+        eventLocation: ev.eventLocation,
+        guestCount: ev.guestCount,
+        sellingAmount: ev.sellingAmount.toFixed(2),
+        estimatedBudget: ev.estimatedBudget.toFixed(2),
+        actualExpenses,
+        currencyCode: ev.currencyCode,
+        status: ev.status,
+      };
+      if (!includeProfit) {
+        return base;
+      }
+      const evWithVendors = ev as unknown as {
+        eventVendors?: Array<{
+          id: string;
+          agreedCharge: { toString(): string } | null;
+          vendor: { charges: { toString(): string } };
+        }>;
+      };
+      const pub = calculateEventMetrics({
+        sellingAmount: ev.sellingAmount,
+        taxAmount: ev.taxAmount,
+        estimatedBudget: ev.estimatedBudget,
+        assignments: (evWithVendors.eventVendors ?? []).map((a) => ({
+          id: a.id,
+          agreedCharge: a.agreedCharge ? a.agreedCharge.toString() : null,
+          vendorCharges: a.vendor.charges.toString(),
+        })),
+        expenses: ev.expenses.map((ex) => ({
+          amount: ex.amount,
+          eventVendorId: ex.eventVendorId,
+        })),
+      });
+      const prof = calculateEventProfitMetrics(pub, ev.status);
+      return {
+        ...base,
+        profitSummary: {
+          amount: prof.profitSoFar,
+          label: prof.isCompleted ? "Final" : "Profit so far",
+          isNegative: prof.isNegativeProfit,
+        },
+      };
+    }),
   };
 };
 
 export default function EventsListPage() {
-  const { shop, pageSize, filters, totalCount, hasNextPage, hasPreviousPage, events } =
-    useLoaderData<typeof loader>();
+  const {
+    shop,
+    includeProfit,
+    pageSize,
+    filters,
+    totalCount,
+    hasNextPage,
+    hasPreviousPage,
+    events,
+  } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
 
   const [typeFilter, setTypeFilter] = useState(filters.eventType);
@@ -119,7 +181,7 @@ export default function EventsListPage() {
     setToFilter(filters.to);
   }, [filters.eventType, filters.from, filters.to]);
 
-  const goToPage = (targetPage: number) => {
+  const buildEventsUrl = (opts?: { page?: number; forceProfit?: boolean }) => {
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);
     if (filters.status) params.set("status", filters.status);
@@ -127,9 +189,16 @@ export default function EventsListPage() {
     if (filters.eventType) params.set("eventType", filters.eventType);
     if (filters.from) params.set("from", filters.from);
     if (filters.to) params.set("to", filters.to);
-    params.set("page", String(targetPage));
-    navigate(`/app/events?${params.toString()}`);
+    if ((opts?.page ?? filters.page) > 1) params.set("page", String(opts?.page ?? filters.page));
+    if (opts?.forceProfit || includeProfit) params.set("profit", "1");
+    const qs = params.toString();
+    return qs ? `/app/events?${qs}` : "/app/events";
   };
+
+  const goToPage = (targetPage: number) => {
+    navigate(buildEventsUrl({ page: targetPage }));
+  };
+  const calculateProfitHref = buildEventsUrl({ forceProfit: true });
 
   const hasActiveFilters = Boolean(
     filters.q ||
@@ -206,7 +275,11 @@ export default function EventsListPage() {
           hasActiveFilters={hasActiveFilters}
           tabs={EVENT_TABS}
           activeTabId={activeTabId}
-          hiddenParams={{ status: filters.status, upcoming: filters.upcoming }}
+          hiddenParams={{
+            status: filters.status,
+            upcoming: filters.upcoming,
+            ...(includeProfit ? { profit: "1" } : {}),
+          }}
           extraFilterCount={extraFilterCount}
           chips={chips}
           topic="events"
@@ -253,6 +326,11 @@ export default function EventsListPage() {
                 })}
               </s-text>
               <s-stack direction="inline" gap="small-100">
+                {!includeProfit ? (
+                  <s-button variant="primary" icon="money" href={calculateProfitHref}>
+                    Calculate profit
+                  </s-button>
+                ) : null}
                 <s-button
                   variant={viewMode === "table" ? "primary" : "secondary"}
                   icon="list-bulleted"
@@ -335,6 +413,21 @@ export default function EventsListPage() {
                             currencyCode={ev.currencyCode}
                           />
                         </s-stack>
+                        {"profitSummary" in ev && ev.profitSummary ? (
+                          <s-stack direction="block" gap="small-100">
+                            <s-text color="subdued">{ev.profitSummary.label}</s-text>
+                            <s-badge
+                              tone={ev.profitSummary.isNegative ? "critical" : "success"}
+                              icon={ev.profitSummary.isNegative ? "alert-triangle" : "check-circle"}
+                            >
+                              <MoneyDisplay
+                                amount={ev.profitSummary.amount}
+                                currencyCode={ev.currencyCode}
+                                emphasis={ev.profitSummary.isNegative ? "negative" : "positive"}
+                              />
+                            </s-badge>
+                          </s-stack>
+                        ) : null}
                       </s-stack>
                     </s-stack>
                   </div>
@@ -374,6 +467,7 @@ export default function EventsListPage() {
                   <s-table-header>Date</s-table-header>
                   <s-table-header format="numeric">Selling Amount</s-table-header>
                   <s-table-header format="numeric">Actual Expenses</s-table-header>
+                  {includeProfit ? <s-table-header format="numeric">Profit</s-table-header> : null}
                   <s-table-header>Status</s-table-header>
                 </s-table-header-row>
                 <s-table-body>
@@ -422,6 +516,23 @@ export default function EventsListPage() {
                       <s-table-cell>
                         <MoneyDisplay amount={ev.actualExpenses} currencyCode={ev.currencyCode} />
                       </s-table-cell>
+                      {includeProfit && "profitSummary" in ev && ev.profitSummary ? (
+                        <s-table-cell>
+                          <s-stack direction="block" gap="small-100">
+                            <s-badge
+                              tone={ev.profitSummary.isNegative ? "critical" : "success"}
+                              icon={ev.profitSummary.isNegative ? "alert-triangle" : "check-circle"}
+                            >
+                              {ev.profitSummary.label}
+                            </s-badge>
+                            <MoneyDisplay
+                              amount={ev.profitSummary.amount}
+                              currencyCode={ev.currencyCode}
+                              emphasis={ev.profitSummary.isNegative ? "negative" : "positive"}
+                            />
+                          </s-stack>
+                        </s-table-cell>
+                      ) : null}
                       <s-table-cell>
                         <EventStatusBadge status={ev.status} />
                       </s-table-cell>
