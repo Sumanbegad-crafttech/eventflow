@@ -18,23 +18,6 @@ export type SummaryCardTone =
   | "critical"
   | "neutral";
 
-const TONE_TO_TOPIC_CLASS: Record<SummaryCardTone, string> = {
-  bookings: "ef-topic--bookings",
-  events: "ef-topic--events",
-  vendors: "ef-topic--vendors",
-  tasks: "ef-topic--tasks",
-  expenses: "ef-topic--expenses",
-  profit: "ef-topic--profit",
-  customer: "ef-topic--customer",
-  accent: "ef-topic--bookings",
-  warm: "ef-topic--expenses",
-  success: "ef-topic--profit",
-  warning: "ef-topic--tasks",
-  info: "ef-topic--customer",
-  critical: "ef-topic--critical",
-  neutral: "ef-topic--neutral",
-};
-
 interface SummaryCardProps {
   label: string;
   value: string | number;
@@ -49,36 +32,33 @@ export function SummaryCard({
   value,
   subtitle,
   href,
-  icon,
   tone = "accent",
 }: SummaryCardProps) {
-  const topicClass = TONE_TO_TOPIC_CLASS[tone] ?? "ef-topic--bookings";
+  const valueClass =
+    tone === "critical"
+      ? "ef-kpi-value ef-kpi-value--negative"
+      : tone === "profit" || tone === "success"
+        ? "ef-kpi-value ef-kpi-value--positive"
+        : tone === "warning"
+          ? "ef-kpi-value ef-kpi-value--warning"
+          : "ef-kpi-value";
 
   const body = (
     <s-stack direction="block" gap="small-200">
-      <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-100">
+      <div className="ef-kpi-header">
         <span className="ef-kpi-label">{label}</span>
-        <s-stack direction="inline" alignItems="center" gap="small-100">
-          {icon ? (
-            <span className={`ef-kpi-icon ef-tone-${tone}`} aria-hidden="true">
-              <s-icon type={icon} />
-            </span>
-          ) : null}
-        </s-stack>
-      </s-stack>
-      <div className="ef-kpi-value">{String(value)}</div>
+        {href ? <s-icon type="arrow-right" tone="neutral" /> : null}
+      </div>
+      <div className={valueClass}>{String(value)}</div>
       {subtitle || href ? (
-        <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-100">
-          <span className="ef-kpi-sub">{subtitle ?? "View details"}</span>
-          {href ? <s-icon type="arrow-right" tone="neutral" /> : null}
-        </s-stack>
+        <span className="ef-kpi-sub">{subtitle ?? "View details"}</span>
       ) : null}
     </s-stack>
   );
 
   if (href) {
     return (
-      <div className={`ef-kpi-card ef-kpi-card--interactive ${topicClass}`}>
+      <div className="ef-kpi-card ef-kpi-card--interactive">
         <s-clickable
           href={href}
           accessibilityLabel={`${label}: ${value}`}
@@ -93,7 +73,7 @@ export function SummaryCard({
   }
 
   return (
-    <div className={`ef-kpi-card ${topicClass}`}>
+    <div className="ef-kpi-card">
       <s-box padding="base" borderRadius="base">
         {body}
       </s-box>

@@ -205,7 +205,6 @@ export function ListFiltersBar({
   chips = [],
   onClearChip,
   showApplyInPanel = false,
-  topic,
   children,
 }: ListFiltersBarProps) {
   const panelId = useId();
@@ -367,7 +366,7 @@ export function ListFiltersBar({
 
   return (
     <ListFiltersContext.Provider value={contextValue}>
-      <div className={topic ? `ef-filter-card ef-card--${topic}` : "ef-filter-card"}>
+      <div className="ef-filter-card">
         <Form
           ref={formRef}
           method="get"

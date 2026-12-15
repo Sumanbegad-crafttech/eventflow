@@ -34,13 +34,13 @@ export function MonthlyBarChart({
   const total = data.reduce((acc, d) => acc + d.count, 0);
 
   return (
-    <div className="ef-chart-card ef-card--bookings">
+    <div className="ef-chart-card">
       <s-stack direction="block" gap="small-200">
         <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
-          <s-heading>{title}</s-heading>
+          <h3 className="ef-section-title">{title}</h3>
           <span className="ef-kpi-sub ef-tabular">{total} total</span>
         </s-stack>
-        {subtitle ? <s-text color="subdued">{subtitle}</s-text> : null}
+        {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
 
         {total === 0 ? (
           <EmptyStateCard
@@ -110,7 +110,6 @@ export function CategoryBreakdownChart({
   subtitle,
   data,
   currencyCode,
-  topic = "expenses",
 }: {
   title: string;
   subtitle?: string;
@@ -121,36 +120,26 @@ export function CategoryBreakdownChart({
   const total = data.reduce((sum, item) => sum + item.amount, 0);
 
   return (
-    <div className={`ef-chart-card ef-card--${topic}`}>
+    <div className="ef-chart-card">
       <s-stack direction="block" gap="small-200">
         <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
-          <s-heading>{title}</s-heading>
+          <h3 className="ef-section-title">{title}</h3>
           <span className="ef-kpi-sub ef-tabular">{formatMoney(total, currencyCode)}</span>
         </s-stack>
-        {subtitle ? <s-text color="subdued">{subtitle}</s-text> : null}
+        {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
 
         {total <= 0 || data.length === 0 ? (
           <EmptyStateCard
             heading="No expenses recorded"
             subheading="Recorded event expenses will break down by category here."
-            tone="warning"
+            tone="accent"
           />
         ) : (
           <div className="ef-chart-bars">
             {data.map((item) => {
               const pct = Math.max(4, Math.round((item.amount / total) * 100));
               const fillColor =
-                item.tone === "warm"
-                  ? "var(--ef-warm)"
-                  : item.tone === "success"
-                    ? "var(--ef-success)"
-                    : item.tone === "info"
-                      ? "var(--ef-info)"
-                      : item.tone === "warning"
-                        ? "var(--ef-warning)"
-                        : item.tone === "neutral"
-                          ? "var(--ef-neutral)"
-                          : "var(--ef-accent)";
+                item.tone === "neutral" ? "var(--ef-neutral)" : "var(--ef-accent)";
               return (
                 <div key={item.key}>
                   <div className="ef-progress-header">
@@ -187,13 +176,13 @@ export function StatusBreakdownChart({
   const total = data.reduce((sum, item) => sum + item.count, 0);
 
   return (
-    <div className="ef-chart-card ef-card--events">
+    <div className="ef-chart-card">
       <s-stack direction="block" gap="small-200">
         <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
-          <s-heading>{title}</s-heading>
+          <h3 className="ef-section-title">{title}</h3>
           <span className="ef-kpi-sub ef-tabular">{total} event(s)</span>
         </s-stack>
-        {subtitle ? <s-text color="subdued">{subtitle}</s-text> : null}
+        {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
 
         {total === 0 ? (
           <EmptyStateCard

@@ -22,7 +22,7 @@ type PolarisIconName = JSX.IntrinsicElements["s-icon"]["type"];
 const BOOKING_TONES: Record<string, BadgeTone> = {
   PENDING: "warning",
   CONFIRMED: "success",
-  CANCELLED: "critical",
+  CANCELLED: "neutral",
 };
 
 const BOOKING_ICONS: Record<string, PolarisIconName> = {
@@ -32,11 +32,11 @@ const BOOKING_ICONS: Record<string, PolarisIconName> = {
 };
 
 const EVENT_TONES: Record<string, BadgeTone> = {
-  NEW: "info",
+  NEW: "neutral",
   CONFIRMED: "success",
   IN_PROGRESS: "info",
   COMPLETED: "success",
-  CANCELLED: "critical",
+  CANCELLED: "neutral",
 };
 
 const EVENT_ICONS: Record<string, PolarisIconName> = {
@@ -72,11 +72,11 @@ const TASK_PRIORITY_ICONS: Record<string, PolarisIconName> = {
 };
 
 const EXPENSE_TONES: Record<string, BadgeTone> = {
-  DECORATION: "info",
-  CATERING: "warning",
-  PHOTOGRAPHY: "auto",
-  TRANSPORTATION: "caution",
-  VENUE: "success",
+  DECORATION: "neutral",
+  CATERING: "neutral",
+  PHOTOGRAPHY: "neutral",
+  TRANSPORTATION: "neutral",
+  VENUE: "neutral",
   OTHER: "neutral",
 };
 
@@ -185,7 +185,7 @@ export function AvailabilityBadge({ isBooked }: { isBooked: boolean }) {
 
 export function VendorCategoryBadge({ category }: { category: string }) {
   return (
-    <s-badge tone="info" icon="team">
+    <s-badge tone="neutral" icon="team">
       {VENDOR_CATEGORY_LABELS[category] ?? category}
     </s-badge>
   );

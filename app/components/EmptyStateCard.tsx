@@ -9,12 +9,12 @@ interface EmptyStateCardProps {
   tone?: EmptyStateTone;
 }
 
-const TONE_VARS: Record<EmptyStateTone, { topic: string; main: string; soft: string }> = {
-  accent: { topic: "ef-topic--bookings", main: "var(--ef-accent)", soft: "var(--ef-accent-soft)" },
-  info: { topic: "ef-topic--customer", main: "var(--ef-info)", soft: "var(--ef-info-soft)" },
-  success: { topic: "ef-topic--profit", main: "var(--ef-success)", soft: "var(--ef-success-soft)" },
-  warning: { topic: "ef-topic--tasks", main: "var(--ef-warning)", soft: "var(--ef-warning-soft)" },
-  critical: { topic: "ef-topic--critical", main: "var(--ef-critical)", soft: "var(--ef-critical-soft)" },
+const TONE_VARS: Record<EmptyStateTone, { main: string; soft: string }> = {
+  accent: { main: "var(--ef-accent)", soft: "var(--ef-accent-soft)" },
+  info: { main: "var(--ef-accent)", soft: "var(--ef-accent-soft)" },
+  success: { main: "var(--ef-success)", soft: "var(--ef-success-soft)" },
+  warning: { main: "var(--ef-warning)", soft: "var(--ef-warning-soft)" },
+  critical: { main: "var(--ef-critical)", soft: "var(--ef-critical-soft)" },
 };
 
 export function EmptyStateCard({
@@ -28,11 +28,11 @@ export function EmptyStateCard({
   const palette = TONE_VARS[tone] ?? TONE_VARS.accent;
 
   return (
-    <div className={`ef-empty-card ${palette.topic}`}>
+    <div className="ef-empty-card">
       <s-stack direction="block" gap="small-200" alignItems="center">
         <svg
-          width="64"
-          height="64"
+          width="56"
+          height="56"
           viewBox="0 0 64 64"
           fill="none"
           aria-hidden="true"
@@ -54,16 +54,9 @@ export function EmptyStateCard({
             strokeWidth="2"
             strokeLinecap="round"
           />
-          <circle cx="46" cy="44" r="9" fill="var(--ef-warm-soft)" />
-          <path
-            d="M46 39v10M41 44h10"
-            stroke="var(--ef-warm)"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
         </svg>
-        <s-heading>{heading}</s-heading>
-        <s-text color="subdued">{subheading}</s-text>
+        <h3 className="ef-section-title">{heading}</h3>
+        <p className="ef-section-subtitle">{subheading}</p>
         {actionLabel && actionHref ? (
           <s-button variant="primary" href={actionHref}>
             {actionLabel}
