@@ -1,11 +1,11 @@
 # EventFlow — Project Progress
 
 > **Current State and Next Step**
-> - **Current State:** **Phase 10 (Vercel + Neon + Production Shopify Config Deployment Preparation) is COMPLETE (2026-12-15)** inside `D:\EventFlow\event-flow` (not yet deployed, as requested). The app now supports Vercel (`@vercel/react-router` conditional `vercelPreset()`, `vercel.json` pinned to `iad1`), Neon pooled/direct PostgreSQL (`DATABASE_URL` + `DIRECT_URL` + serverless `PrismaClient` singleton reuse), `GET /healthz`, bounded webhook/sync timeouts, separate `shopify.app.production.toml`, complete `.env.example`, and repo-hosted `docs/` including `DEPLOYMENT_NOTES.md`.
-> - **Next Step:** Review the copied docs under `D:\EventFlow\event-flow\docs\` and confirm deletion of the old root copies (`D:\EventFlow\*.md`), run `git push origin main` when ready, then follow `docs/DEPLOYMENT_NOTES.md` Section 5 (link production Shopify app, add Vercel env vars, deploy to Vercel, and run `shopify app deploy --config production`).
+> - **Current State:** **Phase 8 (Money Logic Improvements + `?profit=1` Profit Visibility Gate) Batches 1–6 are COMPLETE (2026-12-15)** on local `main` (not yet pushed to GitHub; tested only against local `eventflow` and `eventflow_test` databases). Includes budget edit rule + `Event.taxAmount`, linked vendor expenses (`Expense.eventVendorId`), Plan/Actual/Forecast blocks + warnings + `?profit=1` profit gate across Event Detail / Events list / Dashboard (`Revenue`, `Total Expenses`, `Pending Vendor Payments`, `Balance due`, `?status=PENDING_PAYMENTS`, `Events at Risk`), Expenses vendor filter & per-vendor totals, and `EventPayment` customer payments received with idempotent paid-order auto-recording.
+> - **Next Step:** Run through the Phase 8 manual verification checklist in Shopify Admin (`eventflow-dev-store`), then `git push origin main` when satisfied (Vercel runs `prisma migrate deploy` on deploy). After pushing, follow `docs/DEPLOYMENT_NOTES.md` Section 5 for production Neon + Vercel + Shopify app deployment.
 
 **Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
-**Overall Status:** Phase 7 & Phase 7B Complete (2026-12-15 — EventFlow MVP + Compact Filter Layout + Colour Theme & Visual Consistency Polish complete across all Admin modules, Storefront Booking Form, 12 Vitest test files / 42 tests, `typecheck`, `lint`, `build`, and documentation).
+**Overall Status:** Phase 8 Complete on Local `main` (2026-12-15 — `14` Vitest files / `59` tests, `typecheck`, `lint`, and `react-router build` passing; awaiting owner's manual review and `git push`).
 
 ---
 
@@ -118,9 +118,16 @@
 11. `9bb472d` — `design(phase-7b): storefront booking form colour polish` (`extensions/eventflow-booking/assets/eventflow-booking.css`)
 
 - **Phase 10 — Vercel Deployment Preparation (2026-12-15):** Configured `@vercel/react-router` (`react-router.config.ts` with `VERCEL`/`REACT_ROUTER_VERCEL` guard preserving local `react-router-serve` and `Dockerfile`), `vercel.json` (`iad1` region + `npx prisma generate && npx prisma migrate deploy && npm run build`), Neon pooled + direct Prisma datasource (`directUrl = env("DIRECT_URL")` + serverless `PrismaClient` global cache in `app/db.server.ts`), `GET /healthz`, webhook/sync timeout guards (`2500ms` / `20000ms`), complete `.env.example`, `shopify.app.production.toml`, `docs/` centralization, and [DEPLOYMENT_NOTES.md](file:///D:/EventFlow/event-flow/docs/DEPLOYMENT_NOTES.md). Verified via `typecheck`, `lint`, `build`, production boot check (`npm run start` + `/healthz`), `REACT_ROUTER_VERCEL=1 npm run build`, `npm test`, and Git secret scan (no live `vercel deploy` or `shopify app deploy` executed).
+- **Phase 8 — Money Logic Improvements & Profit Visibility Gate (2026-12-15):** Completed across 6 atomic batch commits (`444180e`, `93ccecd`, `15af3d3`, `080b993`, `44588ae`, `d4a015a`) after save point `cbbc076`:
+  - **Batch 1 (`444180e`):** Additive migration `20261215065857_phase8_batch1_tax_amount` (`Booking.taxAmount`, `Event.taxAmount`), Shopify tax extraction (line-item `tax_lines` / proportional order tax fallback), Create/Edit tax field, unchanged-budget edit rule (`parseUpdateEventWithSavedBudget`), shared `Decimal` finance metrics, and `?profit=1` server gate (`shouldRevealProfit`).
+  - **Batch 2 (`93ccecd`):** Additive migration `20261215070809_phase8_batch2_expense_vendor` (`Expense.eventVendorId` with `onDelete: SetNull`), Event Detail per-vendor agreed/paid/pending breakdown, `"Add expense"` prefill + `"Fully paid"` badge, and linked-expense preservation on vendor removal.
+  - **Batch 3 (`15af3d3`):** Event Detail Plan/Actual/Forecast Financial Summary blocks, display warnings (over budget, negative profit under `?profit=1`, Completed with unpaid vendors, refunded/cancelled Shopify order notice), and Events list `?profit=1` `"Calculate profit"` button & Profit column.
+  - **Batch 4 (`080b993`):** Dashboard `Revenue`, `Total Expenses`, `Pending Vendor Payments` (clickable to `/app/vendors?status=PENDING_PAYMENTS`), and `?profit=1`-gated `Actual Profit`, `Projected Profit`, and `Events at Risk` table, plus Vendors `Pending Payments` tab & badge.
+  - **Batch 5 (`44588ae`):** Expenses `?vendorId=` filter and `Total Paid per Vendor` summary cards.
+  - **Batch 6 (`d4a015a`):** Additive migration `20261215083538_phase8_batch6_event_payments` (`EventPayment` model), Event Detail `Payments Received` CRUD + `Received` & `Balance due` summary cards, Dashboard `Balance due` card (excluding cancelled events, visible without `?profit=1`), and idempotent auto-payment on paid Shopify order conversion.
 
 ---
 
 ## Current Status
 
-**Phase 10 Complete (Prepared for Deployment, 2026-12-15):** EventFlow is ready for Vercel + Neon deployment and production Shopify app linking. See `docs/DEPLOYMENT_NOTES.md` for the step-by-step runbook and `docs/BACKLOG.md` for Phase 8 (Money Logic), Phase 9 (Pre-Deploy Essentials), live Phase 10 Deployment execution, and Phase 11 (Launch Tasks).
+**Phase 8 Complete on Local `main` (2026-12-15):** All 6 batches verified (`14` test files / `59` tests, `typecheck`, `lint`, `react-router build`). Local commits are ahead of `origin/main` pending manual review in Shopify Admin and `git push`.

@@ -187,3 +187,20 @@ Every KPI card, section header (`SectionHeader topic=...`), `.ef-hero`, `.ef-fil
 3. **Never Colour Alone:** Statuses (`Pending` amber, `Confirmed` green, `Cancelled` red/grey, `In Progress` blue, `Completed` teal/green, `Overdue` red, `Free` green, `Booked` amber) and Priorities (`High` red, `Medium` amber, `Low` grey) always render both an icon and visible text label.
 4. **Accessibility & Motion:** Maintain WCAG AA contrast across light and dark modes, visible `2px` `--ef-accent` `:focus-visible` outlines, `>= 40px` mobile tap targets at `390px`, and zero animations when `prefers-reduced-motion: reduce` is set.
 5. **Storefront Theme Isolation:** `extensions/eventflow-booking/assets/eventflow-booking.css` computes `--ef-sf-tint` (`4.5%`), `--ef-sf-tint-strong` (`9%`), and `--ef-sf-tint-border` (`26%`) dynamically via `color-mix(in srgb, var(--ef-sf-accent) ..., transparent)` driven by merchant `accent_color` (`--ef-accent-custom`), inheriting theme typography and foreground text colour so it adapts cleanly to any light or dark Shopify storefront theme.
+
+---
+
+## Finance Definitions & Profit Visibility Architecture (`app/lib/finance.server.ts`)
+
+All financial math uses `decimal.js` (`Decimal`) and excludes `CANCELLED` events from store totals:
+
+- **Revenue (Net):** `event.sellingAmount − event.taxAmount` (`taxAmount` defaults to `0.00`). Extracted from Shopify order `tax_lines` (or proportional order tax fallback) on booking creation and carried into converted events.
+- **Committed Vendor Cost:** Sum of `agreedCharge ?? vendor.charges` across assigned `EventVendor` rows.
+- **Paid So Far:** Sum of recorded `Expense.amount` values for the event.
+- **Pending Vendor Payments:** Sum of `max(0, agreedCharge - sum(linkedExpenses))` per assigned vendor (`Expense.eventVendorId`, set `null` on vendor removal while preserving expenses).
+- **Effective Budget:** `event.estimatedBudget` when `> 0` (`"Budget: manual"`), otherwise `committedVendorCost` (`"Budget: from vendors"`).
+- **Profit So Far / Final Profit (`?profit=1` only):** `Revenue − Paid so far` (labelled `"Final profit"` when `status === "COMPLETED"`, otherwise `"Profit so far (provisional)"`).
+- **Projected Profit (`?profit=1` only):** `Revenue − max(Effective budget, Paid so far + Pending vendor payments)`.
+- **Margin % (`?profit=1` only):** `(profit / Revenue) × 100` when `Revenue > 0`. Events with negative profit, `< 10%` margin, or `Paid so far > Effective budget` appear under **Events at Risk** when `?profit=1` is active.
+- **Customer Payments & Balance Due (Public — always visible):** `Received = sum(EventPayment.amount)`, `Balance due = event.sellingAmount (gross) − Received`. Profit formulas do not depend on `EventPayment`. Converting a confirmed booking with a `PAID` `ShopifyOrder` auto-creates one `EventPayment` equal to `bookingAmount` inside the conversion transaction (with duplicate guard).
+- **Profit Visibility Gate (`shouldRevealProfit`):** Dashboard (`app._index.tsx`), Events list (`app.events._index.tsx`), and Event Detail (`app.events.$id._index.tsx`) loaders omit all profit, margin, and `Events at Risk` fields unless `?profit=1` is present in the request URL; UI renders `"Calculate profit"` links (`?profit=1`) when omitted.
