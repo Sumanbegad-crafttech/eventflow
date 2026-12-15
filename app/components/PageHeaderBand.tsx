@@ -61,6 +61,74 @@ function BandActionButton({ action }: { action: HeaderBandAction }) {
   );
 }
 
+export interface MoreMenuItem {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+  commandForModalId?: string;
+  tone?: "default" | "danger";
+  disabled?: boolean;
+}
+
+export function MoreActionsMenu({
+  label = "More",
+  items,
+  insideBand = true,
+}: {
+  label?: string;
+  items: MoreMenuItem[];
+  insideBand?: boolean;
+}) {
+  if (items.length === 0) return null;
+  const triggerClass = insideBand ? "ef-band-btn ef-band-btn--secondary" : "ef-filter-toggle-btn";
+  return (
+    <details className="ef-more-details">
+      <summary className={triggerClass} aria-haspopup="menu">
+        <span>{label}</span>
+        <s-icon type="chevron-down" size="small" />
+      </summary>
+      <div className="ef-more-popover" role="menu">
+        {items.map((item) => {
+          const itemClass =
+            item.tone === "danger" ? "ef-more-item ef-more-item--danger" : "ef-more-item";
+          if (item.commandForModalId) {
+            return (
+              <s-button
+                key={item.label}
+                variant="tertiary"
+                tone={item.tone === "danger" ? "critical" : "auto"}
+                commandFor={item.commandForModalId}
+                command="--show"
+              >
+                {item.label}
+              </s-button>
+            );
+          }
+          if (item.href && !item.disabled) {
+            return (
+              <a key={item.label} href={item.href} className={itemClass} role="menuitem">
+                {item.label}
+              </a>
+            );
+          }
+          return (
+            <button
+              key={item.label}
+              type="button"
+              className={itemClass}
+              role="menuitem"
+              disabled={item.disabled}
+              onClick={item.onClick}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
 export function PageHeaderBand({
   title,
   subtitle,
