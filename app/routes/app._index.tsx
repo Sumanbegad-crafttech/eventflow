@@ -108,7 +108,7 @@ export default function DashboardPage() {
     profitStats,
     recentBookings,
     recentEvents,
-    upcomingEvents,
+    upcomingCalendarEvents,
     pendingTasks,
     recentExpenses,
   } = useLoaderData<typeof loader>();
@@ -576,61 +576,44 @@ export default function DashboardPage() {
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Upcoming Events"
-            subtitle="Non-cancelled, non-completed events dated today or later"
+            subtitle="Next 14 days · Non-cancelled events (tap to open)"
             icon="calendar-check"
             topic="events"
-            actionHref="/app/events?upcoming=1"
-            actionLabel="View all"
+            actionHref="/app/calendar"
+            actionLabel="View full calendar"
           />
-          {upcomingEvents.length === 0 ? (
+          {upcomingCalendarEvents.length === 0 ? (
             <EmptyStateCard
-              heading="No upcoming events"
-              subheading="Convert a confirmed booking or create an event manually to track vendors, tasks, and expenses."
-              actionLabel="Create Event"
-              actionHref="/app/events/new"
+              heading="No events in the next 14 days"
+              subheading="Your schedule for the next two weeks is clear. Open the calendar or create an event."
+              actionLabel="View full calendar"
+              actionHref="/app/calendar"
               tone="accent"
             />
           ) : (
-            <s-stack direction="block" gap="small-200">
-              {upcomingEvents.map((ev, idx) => (
-                <div key={ev.id} className="ef-list-card ef-card--events">
-                  <s-stack
-                    direction="inline"
-                    justifyContent="space-between"
-                    alignItems="center"
-                    gap="base"
-                  >
-                    <s-stack direction="inline" alignItems="center" gap="base">
-                      <span className="ef-tabular" style={{ minWidth: "20px", fontWeight: 600 }}>
-                        {idx + 1}.
+            <div className="ef-cal-strip">
+              {upcomingCalendarEvents.map((ev) => (
+                <a
+                  key={ev.id}
+                  href={`/app/events/${ev.id}`}
+                  className="ef-cal-strip-row"
+                >
+                  <div className="ef-cal-strip-main">
+                    <DateBlockBadge value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                    <div className="ef-cal-strip-info">
+                      <span className="ef-cal-strip-title">{ev.name}</span>
+                      <span className="ef-cal-strip-meta">
+                        {ev.dateFormatted}
+                        {ev.startTimeFormatted ? ` · ${ev.startTimeFormatted}` : ""}
                       </span>
-                      <DateBlockBadge value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                      <s-stack direction="block" gap="small-100">
-                        <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                        <s-stack direction="inline" alignItems="center" gap="small-200">
-                          <s-stack direction="inline" alignItems="center" gap="small-100">
-                            <s-icon type="person" tone="neutral" />
-                            <s-text color="subdued">{ev.customerName}</s-text>
-                          </s-stack>
-                          <s-stack direction="inline" alignItems="center" gap="small-100">
-                            <s-icon type="location" tone="neutral" />
-                            <s-text color="subdued">{ev.eventLocation}</s-text>
-                          </s-stack>
-                        </s-stack>
-                      </s-stack>
-                    </s-stack>
-                    <s-stack direction="inline" alignItems="center" gap="small-200">
-                      {ev.daysUntilLabel ? (
-                        <s-badge tone="info" icon="clock">
-                          {ev.daysUntilLabel}
-                        </s-badge>
-                      ) : null}
-                      <EventStatusBadge status={ev.status} />
-                    </s-stack>
-                  </s-stack>
-                </div>
+                    </div>
+                  </div>
+                  <div className="ef-cal-strip-status">
+                    <EventStatusBadge status={ev.status} />
+                  </div>
+                </a>
               ))}
-            </s-stack>
+            </div>
           )}
         </s-stack>
       </section>

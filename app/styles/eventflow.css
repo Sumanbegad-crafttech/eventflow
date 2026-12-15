@@ -1339,6 +1339,68 @@
   color: inherit;
 }
 
+/* Dashboard Compact Upcoming Calendar Strip */
+.ef-cal-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.ef-cal-strip-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--ef-topic-events-border);
+  border-left: 3px solid var(--ef-topic-events-accent);
+  border-radius: var(--ef-radius-md);
+  background: var(--ef-surface);
+  color: var(--ef-text);
+  text-decoration: none;
+  min-height: 44px;
+  transition: transform var(--ef-transition), box-shadow var(--ef-transition),
+    border-color var(--ef-transition);
+}
+
+.ef-cal-strip-row:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--ef-shadow-sm);
+  border-color: var(--ef-accent);
+}
+
+.ef-cal-strip-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ef-cal-strip-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ef-cal-strip-title {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--ef-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ef-cal-strip-meta {
+  font-size: 0.75rem;
+  color: var(--ef-text-subdued);
+}
+
+.ef-cal-strip-status {
+  flex-shrink: 0;
+}
+
 @media (max-width: 768px) {
   .ef-cal-desktop {
     display: none;

@@ -9,6 +9,8 @@ import {
 import {
   EVENT_STATUS_LABELS,
   EXPENSE_CATEGORY_LABELS,
+  formatDate,
+  formatStartTime,
   getShopTodayStartUtc,
 } from "../lib/format";
 import type { CategoryDatum, MonthlyDatum, StatusDatum } from "../components/MiniCharts";
@@ -73,6 +75,7 @@ export async function getDashboardData(
   const includeProfit = options.includeProfit === true;
   const todayStart = getShopTodayStartUtc(ianaTimezone, now);
   const next7DaysEnd = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const next14DaysEnd = new Date(todayStart.getTime() + 14 * 24 * 60 * 60 * 1000);
   const monthBuckets = buildLastSixMonthBuckets(todayStart);
   const sixMonthsStart = new Date(`${monthBuckets[0].key}-01T00:00:00.000Z`);
 
@@ -92,6 +95,7 @@ export async function getDashboardData(
     recentBookings,
     recentEvents,
     upcomingEvents,
+    upcomingCalendarEvents,
     pendingTasks,
     recentExpenses,
     bookingsLast6Months,
@@ -183,6 +187,22 @@ export async function getDashboardData(
       orderBy: { eventDate: "asc" },
       take: 10,
       include: { customer: { select: { fullName: true } } },
+    }),
+    db.event.findMany({
+      where: {
+        shopId,
+        eventDate: { gte: todayStart, lt: next14DaysEnd },
+        status: { not: "CANCELLED" },
+      },
+      orderBy: [{ eventDate: "asc" }, { createdAt: "asc" }],
+      take: 6,
+      select: {
+        id: true,
+        name: true,
+        eventDate: true,
+        startTime: true,
+        status: true,
+      },
     }),
     db.task.findMany({
       where: { shopId, status: { not: "COMPLETED" } },
@@ -345,6 +365,14 @@ export async function getDashboardData(
       eventLocation: e.eventLocation,
       status: e.status,
       daysUntilLabel: getDaysUntilLabel(e.eventDate, e.status, ianaTimezone, now),
+    })),
+    upcomingCalendarEvents: upcomingCalendarEvents.map((e) => ({
+      id: e.id,
+      name: e.name,
+      eventDate: e.eventDate.toISOString(),
+      dateFormatted: formatDate(e.eventDate, ianaTimezone),
+      startTimeFormatted: formatStartTime(e.startTime, ianaTimezone),
+      status: e.status,
     })),
     pendingTasks: pendingTasks.map((t) => ({
       id: t.id,

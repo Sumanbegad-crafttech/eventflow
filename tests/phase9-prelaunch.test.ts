@@ -993,4 +993,163 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
       else process.env.LEGAL_ENTITY_NAME = prevEntity;
     }
   });
+
+  it("Dashboard add-on: upcomingCalendarEvents enforces 14-day window, max 6 rows, cancelled exclusion, shop isolation, and omits money/profit", async () => {
+    const [shopA, shopB] = await Promise.all([
+      prisma.shop.create({
+        data: {
+          shopDomain: "p9-strip-a.myshopify.com",
+          name: "Strip Store A",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+      prisma.shop.create({
+        data: {
+          shopDomain: "p9-strip-b.myshopify.com",
+          name: "Strip Store B",
+          currencyCode: "USD",
+          ianaTimezone: "America/New_York",
+        },
+      }),
+    ]);
+
+    const now = new Date("2028-06-10T10:00:00.000Z"); // today = 2028-06-10 IST
+    // Out of window: yesterday, +15 days
+    await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Past",
+        customerEmail: "p@example.com",
+        customerPhone: null,
+        name: "Past Event",
+        eventType: "Other",
+        eventDate: new Date("2028-06-09T00:00:00.000Z"),
+        startTime: null,
+        eventLocation: "Delhi",
+        guestCount: 20,
+        packageTitle: null,
+        sellingAmount: "10000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+    await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Too Far",
+        customerEmail: "far@example.com",
+        customerPhone: null,
+        name: "Day 15 Event",
+        eventType: "Other",
+        eventDate: new Date("2028-06-25T00:00:00.000Z"),
+        startTime: null,
+        eventLocation: "Delhi",
+        guestCount: 20,
+        packageTitle: null,
+        sellingAmount: "10000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+    // Cancelled in-window event -> excluded
+    await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Cancelled",
+        customerEmail: "c@example.com",
+        customerPhone: null,
+        name: "Cancelled In Window",
+        eventType: "Wedding",
+        eventDate: new Date("2028-06-12T00:00:00.000Z"),
+        startTime: null,
+        eventLocation: "Goa",
+        guestCount: 50,
+        packageTitle: null,
+        sellingAmount: "50000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "10000.00",
+        status: "CANCELLED",
+        notes: null,
+      },
+      prisma,
+    );
+    // Shop B in-window event -> excluded
+    await createEvent(
+      shopB.id,
+      "USD",
+      {
+        customerId: null,
+        customerName: "Shop B",
+        customerEmail: "b@example.com",
+        customerPhone: null,
+        name: "Shop B In Window",
+        eventType: "Party",
+        eventDate: new Date("2028-06-11T00:00:00.000Z"),
+        startTime: null,
+        eventLocation: "NYC",
+        guestCount: 30,
+        packageTitle: null,
+        sellingAmount: "12000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "4000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+
+    // 7 valid non-cancelled events inside 14-day window -> must return max 6 sorted ascending
+    for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+      await createEvent(
+        shopA.id,
+        "INR",
+        {
+          customerId: null,
+          customerName: `Guest ${dayOffset}`,
+          customerEmail: `g${dayOffset}@example.com`,
+          customerPhone: null,
+          name: `Window Event ${dayOffset + 1}`,
+          eventType: "Wedding",
+          eventDate: new Date(Date.UTC(2028, 5, 10 + dayOffset)),
+          startTime: dayOffset === 0 ? "19:00" : null,
+          eventLocation: "Jaipur",
+          guestCount: 100,
+          packageTitle: null,
+          sellingAmount: "75000.00",
+          taxAmount: "0.00",
+          estimatedBudget: "20000.00",
+          status: dayOffset === 1 ? "COMPLETED" : "CONFIRMED",
+          notes: null,
+        },
+        prisma,
+      );
+    }
+
+    const dash = await getDashboardData(shopA.id, shopA.ianaTimezone, prisma, now);
+    expect(dash.upcomingCalendarEvents).toHaveLength(6);
+    expect(dash.upcomingCalendarEvents[0].name).toBe("Window Event 1");
+    expect(dash.upcomingCalendarEvents[0].startTimeFormatted).toBe("7:00 PM");
+    expect(dash.upcomingCalendarEvents[5].name).toBe("Window Event 6");
+
+    const serializedStrip = JSON.stringify(dash.upcomingCalendarEvents);
+    expect(serializedStrip).not.toContain("75000.00");
+    expect(serializedStrip).not.toContain("sellingAmount");
+    expect(serializedStrip).not.toContain("profit");
+    expect(serializedStrip).not.toContain("margin");
+    expect(serializedStrip).not.toContain("Cancelled In Window");
+    expect(serializedStrip).not.toContain("Shop B In Window");
+  });
 });
