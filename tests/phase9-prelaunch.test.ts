@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildCalendarMonthMeta } from "../app/lib/calendar";
 import { CSV_EXPORT_ROW_LIMIT, sanitizeCsvCell, serializeCsv } from "../app/lib/csv";
 import { formatStartTime, normalizeStartTime } from "../app/lib/format";
 import { buildWhatsAppUrl, normalizePhoneForWhatsApp } from "../app/lib/whatsapp";
@@ -49,6 +50,7 @@ vi.mock("../app/models/shop.server", () => ({
   }),
 }));
 
+import { loader as calendarLoader } from "../app/routes/app.calendar";
 import { loader as eventsExportLoader } from "../app/routes/app.events.export";
 import { loader as expensesExportLoader } from "../app/routes/app.expenses.export";
 import { loader as printSummaryLoader } from "../app/routes/app.events.$id.print";
@@ -808,5 +810,151 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
         context: {},
       } as never),
     ).rejects.toThrow();
+  });
+
+  it("Batch 5: Calendar computes shop-timezone month grids, excludes cancelled events by default, isolates shops, and omits all profit/margin fields", async () => {
+    // 2026-12-15 19:00 UTC is already 2026-12-16 in Asia/Kolkata (+05:30)
+    const rolloverInstant = new Date("2026-12-15T19:00:00.000Z");
+    const istMeta = buildCalendarMonthMeta(null, "Asia/Kolkata", rolloverInstant);
+    expect(istMeta.todayYmd).toBe("2026-12-16");
+    expect(istMeta.monthKey).toBe("2026-12");
+    expect(istMeta.prevMonthKey).toBe("2026-11");
+    expect(istMeta.nextMonthKey).toBe("2027-01");
+    expect(istMeta.weeks.flat().length % 7).toBe(0);
+
+    const [shopA, shopB] = await Promise.all([
+      prisma.shop.create({
+        data: {
+          shopDomain: "p9-b5-a.myshopify.com",
+          name: "Calendar Store A",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+      prisma.shop.create({
+        data: {
+          shopDomain: "p9-b5-b.myshopify.com",
+          name: "Calendar Store B",
+          currencyCode: "USD",
+          ianaTimezone: "America/New_York",
+        },
+      }),
+    ]);
+    mockState.shop = shopA;
+
+    const activeFeb = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Anjali",
+        customerEmail: "anjali@example.com",
+        customerPhone: null,
+        name: "Anjali Wedding",
+        eventType: "Wedding",
+        eventDate: new Date("2028-02-14T00:00:00.000Z"),
+        startTime: "19:00",
+        eventLocation: "Jaipur",
+        guestCount: 200,
+        packageTitle: null,
+        sellingAmount: "90000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "30000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+    await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Cancelled Host",
+        customerEmail: "cancel@example.com",
+        customerPhone: null,
+        name: "Cancelled Feb Party",
+        eventType: "Birthday",
+        eventDate: new Date("2028-02-20T00:00:00.000Z"),
+        startTime: null,
+        eventLocation: "Pune",
+        guestCount: 30,
+        packageTitle: null,
+        sellingAmount: "10000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CANCELLED",
+        notes: null,
+      },
+      prisma,
+    );
+    await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "March Client",
+        customerEmail: "march@example.com",
+        customerPhone: null,
+        name: "March Expo",
+        eventType: "Corporate",
+        eventDate: new Date("2028-03-05T00:00:00.000Z"),
+        startTime: null,
+        eventLocation: "Delhi",
+        guestCount: 150,
+        packageTitle: null,
+        sellingAmount: "50000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "20000.00",
+        status: "NEW",
+        notes: null,
+      },
+      prisma,
+    );
+    await createEvent(
+      shopB.id,
+      "USD",
+      {
+        customerId: null,
+        customerName: "Shop B Client",
+        customerEmail: "b@example.com",
+        customerPhone: null,
+        name: "Shop B Feb Event",
+        eventType: "Party",
+        eventDate: new Date("2028-02-14T00:00:00.000Z"),
+        startTime: null,
+        eventLocation: "NYC",
+        guestCount: 50,
+        packageTitle: null,
+        sellingAmount: "15000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+
+    const febDefault = await calendarLoader({
+      request: new Request("https://app.example/app/calendar?month=2028-02"),
+      params: {},
+      context: {},
+    } as never);
+    expect(febDefault.events).toHaveLength(1);
+    expect(febDefault.events[0].id).toBe(activeFeb.id);
+    expect(febDefault.events[0].startTimeFormatted).toBe("7:00 PM");
+
+    const serializedCal = JSON.stringify(febDefault);
+    expect(serializedCal).not.toContain("90000.00");
+    expect(serializedCal).not.toContain("sellingAmount");
+    expect(serializedCal).not.toContain("profit");
+    expect(serializedCal).not.toContain("margin");
+
+    const febWithCancelled = await calendarLoader({
+      request: new Request("https://app.example/app/calendar?month=2028-02&includeCancelled=1"),
+      params: {},
+      context: {},
+    } as never);
+    expect(febWithCancelled.events).toHaveLength(2);
   });
 });

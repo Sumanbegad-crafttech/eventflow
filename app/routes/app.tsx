@@ -32,6 +32,7 @@ export default function App() {
         <s-link href="/app">Dashboard</s-link>
         <s-link href="/app/bookings">Bookings</s-link>
         <s-link href="/app/events">Events</s-link>
+        <s-link href="/app/calendar">Calendar</s-link>
         <s-link href="/app/vendors">Vendors</s-link>
         <s-link href="/app/tasks">Tasks</s-link>
         <s-link href="/app/expenses">Expenses</s-link>

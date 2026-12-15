@@ -1183,6 +1183,172 @@
   }
 }
 
+/* Calendar View */
+.ef-cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.ef-cal-month-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ef-text);
+}
+
+.ef-cal-desktop {
+  display: block;
+}
+
+.ef-cal-mobile {
+  display: none;
+}
+
+.ef-cal-grid-header {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.ef-cal-weekday {
+  padding: 6px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ef-text-subdued);
+  background: var(--ef-topic-events-header);
+  border-radius: var(--ef-radius-sm);
+  text-align: center;
+}
+
+.ef-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ef-cal-cell {
+  min-height: 112px;
+  padding: 8px;
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-sm);
+  background: var(--ef-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ef-cal-cell--outside {
+  background: var(--ef-surface-subdued);
+  opacity: 0.68;
+}
+
+.ef-cal-cell--today {
+  border: 2px solid var(--ef-accent);
+  background: var(--ef-surface);
+}
+
+.ef-cal-day-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+
+.ef-cal-day-num {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ef-text);
+}
+
+.ef-cal-today-tag {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--ef-radius-pill);
+  background: var(--ef-accent-soft);
+  color: var(--ef-accent);
+}
+
+.ef-cal-day-events {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ef-cal-event-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: var(--ef-radius-sm);
+  border-left: 3px solid var(--ef-topic-events-accent);
+  background: var(--ef-topic-events-tint);
+  color: var(--ef-text);
+  text-decoration: none;
+  font-size: 0.75rem;
+  transition: background-color var(--ef-transition);
+}
+
+.ef-cal-event-pill:hover {
+  background: var(--ef-topic-events-header);
+}
+
+.ef-cal-event-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ef-cal-event-meta {
+  font-size: 0.6875rem;
+  color: var(--ef-text-subdued);
+}
+
+.ef-cal-event--new {
+  border-left-color: var(--ef-accent);
+  background: var(--ef-accent-soft);
+}
+
+.ef-cal-event--confirmed,
+.ef-cal-event--completed {
+  border-left-color: var(--ef-success);
+  background: var(--ef-success-soft);
+}
+
+.ef-cal-event--progress {
+  border-left-color: var(--ef-info);
+  background: var(--ef-info-soft);
+}
+
+.ef-cal-event--cancelled {
+  border-left-color: var(--ef-critical);
+  background: var(--ef-critical-soft);
+  text-decoration: line-through;
+}
+
+.ef-cal-agenda-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+@media (max-width: 768px) {
+  .ef-cal-desktop {
+    display: none;
+  }
+
+  .ef-cal-mobile {
+    display: block;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ef-kpi-card,
   .ef-chip-link-wrap,
