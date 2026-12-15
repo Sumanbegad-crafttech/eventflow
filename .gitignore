@@ -37,3 +37,6 @@ npm-debug.log*
 
 # Local DB setup helper script
 scripts/setup-db.ps1
+
+# Vercel build output
+.vercel

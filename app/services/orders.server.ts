@@ -360,28 +360,40 @@ export async function fetchProductTagsForWebhookPayload(
 
   if (productIdsToLookup.length === 0) return {};
 
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
     const { unauthenticated } = await import("../shopify.server");
-    const { admin } = await unauthenticated.admin(shopDomain);
-    const response = await admin.graphql(PRODUCT_TAGS_QUERY, {
-      variables: { ids: productIdsToLookup },
-    });
-    const json = (await response.json()) as {
-      data?: { nodes?: Array<{ id?: string; tags?: string[] } | null> };
-    };
-    const tagsMap: Record<string, string[]> = {};
-    for (const node of json.data?.nodes ?? []) {
-      if (node?.id && Array.isArray(node.tags)) {
-        tagsMap[node.id] = node.tags;
+    const lookupPromise = (async () => {
+      const { admin } = await unauthenticated.admin(shopDomain);
+      const response = await admin.graphql(PRODUCT_TAGS_QUERY, {
+        variables: { ids: productIdsToLookup },
+      });
+      const json = (await response.json()) as {
+        data?: { nodes?: Array<{ id?: string; tags?: string[] } | null> };
+      };
+      const tagsMap: Record<string, string[]> = {};
+      for (const node of json.data?.nodes ?? []) {
+        if (node?.id && Array.isArray(node.tags)) {
+          tagsMap[node.id] = node.tags;
+        }
       }
-    }
-    return tagsMap;
+      return tagsMap;
+    })();
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(
+        () => reject(new Error("Product tag lookup timed out (>2500ms)")),
+        2500,
+      );
+    });
+    return await Promise.race([lookupPromise, timeoutPromise]);
   } catch (error) {
     console.warn(
       `[EventFlow] Could not look up product tags for ${shopDomain}; falling back to line item properties only.`,
       error,
     );
     return {};
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
   }
 }
 
@@ -681,9 +693,11 @@ export async function syncRecentShopifyOrders(params: {
     ) => Promise<{ json: () => Promise<unknown> }>;
   };
   maxPages?: number;
+  maxDurationMs?: number;
   db?: typeof prisma;
 }) {
   const maxPages = params.maxPages ?? 4;
+  const deadline = Date.now() + (params.maxDurationMs ?? 20_000);
   let after: string | null = null;
   let pages = 0;
   let scannedOrders = 0;
@@ -691,6 +705,12 @@ export async function syncRecentShopifyOrders(params: {
   let existingBookings = 0;
 
   while (pages < maxPages) {
+    if (pages > 0 && Date.now() >= deadline) {
+      console.warn(
+        `[EventFlow] Order sync stopped at ${pages} page(s) to stay within serverless timeout.`,
+      );
+      break;
+    }
     const response = await params.admin.graphql(SYNC_ORDERS_QUERY, {
       variables: { first: 25, after },
     });

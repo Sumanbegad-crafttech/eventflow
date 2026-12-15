@@ -1,0 +1,95 @@
+# EventFlow — Development Notes
+
+## 1. Beginner-Friendly Overview of How the Pieces Fit Together
+
+- **Shopify CLI:** Creates the `eventflow` app project, runs the local server with a secure HTTPS tunnel, and pushes app config/extensions to Shopify.
+- **React Router (Shopify App Framework):** Runs both backend routes (loaders/actions in Node.js) and frontend UI (React + Polaris) in one TypeScript project.
+- **Shopify Polaris & App Bridge:** Polaris gives native Shopify Admin UI; App Bridge embeds EventFlow inside Shopify Admin and provides navigation & toast notifications.
+- **PostgreSQL + Prisma:** PostgreSQL stores all data reliably; Prisma defines the schema, runs versioned migrations (`prisma migrate dev`), and provides type-safe queries.
+- **Theme App Extension:** Lets merchants place the EventFlow Booking Form onto product pages in the Theme Editor without editing theme files.
+- **Webhooks:** Signed HTTP notifications from Shopify when orders are placed/updated or compliance events occur.
+
+---
+
+## 2. Environment Variables (Names Only — Values Live in `.env`, Never Committed)
+
+*(Exact template-generated variable names will be recorded in Phase 1 & 2.)*
+- `SHOPIFY_API_KEY`
+- `SHOPIFY_API_SECRET`
+- `SCOPES`
+- `SHOPIFY_APP_URL`
+- `DATABASE_URL` (PostgreSQL connection string for `eventflow`)
+- `TEST_DATABASE_URL` (PostgreSQL connection string for `eventflow_test` used by Vitest)
+
+---
+
+## 3. Setup Commands & Workflow Notes
+
+*(To be verified and recorded step-by-step during Phase 1 & 2.)*
+- Windows Package Manager (`winget.exe`) was found on the machine, though sandboxed PowerShell blocks `WindowsApps` execution aliases (`winget.exe`); system-level installs will run outside the sandbox only after explicit owner approval.
+- Shopify CLI app folder will be created at `D:\EventFlow\eventflow`, keeping `PROJECT_PROGRESS.md`, `PROJECT_ARCHITECTURE.md`, `DEVELOPMENT_NOTES.md`, and `MASTER_PROMPT.md` at `D:\EventFlow\`.
+- Local Git repo will live at `D:\EventFlow` (or `D:\EventFlow\eventflow` — we will place `.gitignore` cleanly in `D:\EventFlow` so planning docs + `eventflow/` are versioned together while ignoring `node_modules`, `.env`, `build`, `.shopify`, and logs).
+
+---
+
+## 4. Key Technical Decisions & Deviations Log
+
+- **2026-12-08 (App Directory Name):** Running `shopify app init --name EventFlow` created the project folder as `D:\EventFlow\event-flow` (kebab-case slug of `EventFlow`). Keeping `D:\EventFlow\event-flow` as created by Shopify CLI rather than renaming to avoid breaking CLI/Git metadata.
+- **2026-12-08 (Polaris Flavour):** The official React Router template (`@shopify/shopify-app-react-router` v4.0.0) uses **Polaris Web Components** (`<s-app-nav>`, `<s-link>`, `<s-page>`, `<s-section>`, typed by `@shopify/polaris-types` v2.0.0) rather than `@shopify/polaris` React component library. Per `MASTER_PROMPT.md` Section 5, we will use Polaris Web Components exclusively without mixing in a second UI library.
+
+---
+
+## 5. Known Issues & Troubleshooting
+
+- **2026-12-08:** `Get-CimInstance Win32_OperatingSystem` and `winget --version` failed inside the restricted terminal sandbox (`ResourceUnavailable` / CIM access denied). Running `winget` commands requires `BypassSandbox: true` (after owner approval) or running directly in the owner's PowerShell terminal.
+- **2026-12-08 (PowerShell Execution Policy):** Running bare `npm` or `shopify` in PowerShell 5.1 failed because `npm.ps1` is blocked by default `Restricted` execution policy. Invoking `npm.cmd` and `shopify.cmd` works cleanly without modifying system execution policy.
+- **2026-12-08 (PostgreSQL Version & User PATH):** PostgreSQL `19.0` was installed at `C:\Program Files\PostgreSQL\19\bin` (instead of 17; confirmed acceptable by owner). Added `C:\Program Files\PostgreSQL\19\bin` to the Windows User `PATH` registry key.
+- **2026-12-08 (Git Config):** Git `2.56.1.windows.2` installed by owner; global config set (`user.name = Sumanbegad-crafttech`, `user.email = sumanbegad.crafttech@gmail.com`, `core.editor = notepad`, `init.defaultBranch = main`). Development store created: `eventflow-dev-store.myshopify.com`.
+- **2026-12-08 (Phase 3 Route Naming & Polaris Types):**
+  - Used `app.bookings._index.tsx` + `app.bookings.$id.tsx` and `app.events._index.tsx` + `app.events.new.tsx` + `app.events.$id.tsx` + `app.events.$id.edit.tsx` so React Router `flatRoutes()` keeps list and detail pages independent instead of nesting detail pages inside list layouts.
+  - Added `import type {} from "@shopify/app-bridge-react";` in `app/routes/app.tsx` so `@shopify/app-bridge-types` registers `<s-app-nav>` on `JSX.IntrinsicElements`.
+  - `<s-empty-state>` uses `<s-text slot="subheading">` for its subheading text in `@shopify/polaris-types` `2.0.0`.
+  - Cleaned template demo routes (`app.additional.tsx`, `webhooks.products.update.tsx`) and `shopify.app.toml` scopes (`read_orders,read_products` only).
+- **2026-12-08 (Shop Currency & Timezone Sync Fix):** Removed `@default("USD")` and `@default("UTC")` from `Shop` (`20261208092407_shop_metadata_sync`) and split `syncShopMetadata` into `app/models/shop-sync.server.ts` so `requireAuthenticatedShop` fetches `shop { name currencyCode ianaTimezone }` via Admin GraphQL and retries automatically if `metadataSyncedAt` is null. `formatMoney` never falls back silently to USD. Added `tests/format.test.ts`.
+- **2026-12-08 (Phase 4 Backend & UI Notes):**
+  - Controlled React state paired with `<input type="hidden">` in `ListFiltersBar` and filter bars ensures Polaris Web Components (`<s-search-field>`, `<s-select>`, `<s-date-field>`) always submit reliable `FormData` values.
+  - `s-date-field` `onChange` exposes `e.currentTarget.value` directly on `DateField`.
+  - Temporary dev-only helper (`createDevTestBooking` + "Create Dev Test Booking" button on `/app/bookings`) is strictly gated on `process.env.NODE_ENV === "development"` and throws `403` otherwise; it will be removed in Phase 5 once real Shopify order webhooks are active.
+  - Added explicit `autocomplete` attributes (`name`/`email` where appropriate, `off` on business names, notes, titles, locations, amounts, search) because Polaris Web Components default `autocomplete` to `on`. Note `<s-date-field>` only accepts date autocomplete tokens and `<s-text-field>` excludes `tel` in `@shopify/polaris-types` `2.0.0`, so phone text fields use `autocomplete="off"`.
+- **2026-12-08 (Phase 5 Webhooks & Theme Extension):**
+  - Added `ProcessedWebhook.notes` (`20261208104759_processed_webhook_notes`) to record `customers/data_request` compiled export summaries without adding an extra database model.
+  - `orders.server.ts` dynamically imports `../shopify.server` inside `fetchProductTagsForWebhookPayload` so Vitest tests can import `orders.server.ts` without evaluating `shopifyApp()` when `SHOPIFY_APP_URL` is unset.
+  - Once `extensions/eventflow-booking` (Theme App Extension) is present, `shopify app dev` requires the dev store's storefront password interactively (non-interactive background shell fails with `Failed to prompt: Enter your store password`), so the owner runs `shopify.cmd app dev` in their terminal.
+  - **Admin GraphQL Order Sync Scope Rule:** Querying `Order.customer` in GraphQL requires the `read_customers` scope. To preserve minimal scopes (`read_orders,read_products` only), `SYNC_ORDERS_QUERY` omits `Order.customer` and takes contact details from line item properties (`_ef_name`, `_ef_email`, `_ef_phone`) with fallback to `Order.email` / `Order.phone`.
+  - Removed temporary Phase 4 `createDevTestBooking` helper and button after verifying live storefront Bogus Gateway order `#1001`.
+- **2026-12-09 (Phase 6 Testing, Compliance & Documentation):**
+  - Replaced template `README.md` with EventFlow setup, PostgreSQL migrations, `read_orders,read_products`, PCD, Theme App Extension, webhook/compliance, and test verification guide (`EVENTFLOW_PACKAGE_TAG = "eventflow-package"`).
+  - Added `tests/phase6.test.ts` testing midnight IST vs UTC overdue task edge cases, real HMAC `401`/`400`/`200` verification against webhook route actions, `ShopifyOrder` preservation on booking cancel, and Dashboard 9-card aggregate parity + multi-shop isolation.
+  - Verified live `shopify app webhook trigger` delivery for `customers/data_request`, `customers/redact`, and `shop/redact` using a throwaway shop (`shop.myshopify.com`, customer `gid://shopify/Customer/1916538025` / `john@example.com`), confirming HTTP `200`, `ProcessedWebhook.notes` export write, PII anonymization with retained financial amount, cascade deletion on `shop/redact`, and zero impact on `eventflow-dev-store.myshopify.com`.
+  - Audited all 6 embedded modules at `390x844` mobile viewport in Shopify Admin and extracted `app/components/PaginatedTable.tsx` to attach Polaris `<s-table>` `nextpage` / `previouspage` listeners via `useEffect`, resolving React 18 custom-element `onNextPage` SSR hydration warnings on Bookings, Events, and Vendors.
+- **2026-12-09 (Post-Phase 6 Refinements — Batches 1–5):**
+  - Renamed `app.events.$id.tsx` to `app.events.$id._index.tsx` so React Router `flatRoutes()` does not swallow `/app/events/:id/edit`, and switched post-action redirects to Shopify's authenticated `redirect(...)` helper so embedded iframe params persist.
+  - Added `<s-clickable href={...}>` support to `SummaryCard` so all 9 Dashboard cards link directly to filtered views (`?upcoming=1`, `?status=PENDING`, `?status=COMPLETED`, `?status=OPEN`), plus `app/models/list-queries.server.ts` for fixed automatic ordering (`Events`/`Bookings` by event date ascending with nulls last, `Expenses` newest first, `Vendors` A–Z, `Tasks` non-completed first with `COMPLETED` last) and `ListFiltersBar` immediate dropdown & valid-date filter auto-submit.
+  - Enforced single-booking-per-vendor-per-calendar-day inside PostgreSQL transactions using `SELECT ... FOR UPDATE` on `Vendor` rows in `assignVendorToEvent`, `updateEvent`, and `updateEventStatus` (excluding `CANCELLED` events so cancelling frees the date, while `COMPLETED` events still hold their own date).
+- **2026-12-10 (Phase 7 Visual Design Polish):**
+  - **SSR Hydration inside `<s-option>`:** Splitting expressions inside `<s-option>` (e.g. `{c.fullName} {c.email ? ... : ""}`) triggers React 18 text-node hydration warnings in Polaris Web Components; always pass a single template string expression (`{c.email ? `${c.fullName} (${c.email})` : c.fullName}`).
+  - **Storefront Theme CSS Adaptation:** Applying an OS `@media (prefers-color-scheme: dark)` dark background directly on `.ef-booking-card` while inheriting theme foreground `color` breaks contrast when visitors use dark OS mode on a light storefront theme. Instead, `.ef-booking-card` uses a subtle translucent surface (`rgba(128, 128, 128, 0.025)`) and inherits theme `color` from the merchant's product section, paired with explicit legible `<option>` styles and merchant-configurable `accent_color` / `corner_radius` settings.
+  - **Timezone-Safe UI Labels:** Time-relative labels (`getGreeting`, `getDaysUntilLabel`, `getRelativeDueLabel`) are computed in route loaders using `shop.ianaTimezone` so server-rendered HTML and client hydration always match.
+  - **Browser Diagnostic Finding (`webview_browser` vs Real Chrome):** In automated headless `webview_browser` tests, client-side App Bridge `.data` navigation occasionally lacked an attached `Authorization` header (`boundary.error` bounce `ErrorResponseImpl`), whereas direct route loads and interactive Chrome sessions (`hasAuth=true`) authenticated normally.
+- **2026-12-11 / 2026-12-15 (Phase 7B Colour Theme & Visual Consistency Round):**
+  - **Opaque Card Tinting with Dual Background Layer:** Layering `background-color: var(--ef-surface)` + `background-image: linear-gradient(var(--ef-topic-tint), var(--ef-topic-tint))` renders clean `5–5.5%` light-mode / `12%` dark-mode topic pastels without washout or transparency bleed-through.
+  - **Polaris `<s-table-row>` JSX Props:** `@shopify/polaris-types` `2.0.0` does not expose `className` on `<s-table-row>`; tinted summary footers inside `.ef-table-wrap` use `<div className="ef-table-summary-row">` immediately after `</s-table>`, which also preserves clean mobile card stacking.
+  - **Storefront Accent-Driven Tints:** `extensions/eventflow-booking/assets/eventflow-booking.css` computes `--ef-sf-tint` (`4.5%`), `--ef-sf-tint-strong` (`9%`), and `--ef-sf-tint-border` (`26%`) via `color-mix(in srgb, var(--ef-sf-accent) ..., transparent)` over subtle neutral fallbacks so `.ef-booking-card`, `.ef-booking-package-bar`, `.ef-step-legend`, and focus rings adapt to light and dark storefront themes without hardcoded clashing colours.
+  - **Current Automated Test Coverage:** `12` Vitest files / `42` tests passing (`database`, `format`, `phase4`, `phase5`, `phase6`, `batch1`–`batch5`, `display-helpers`, `filter-controls`).
+- **2026-12-15 (Phase 10 Vercel & Neon Deployment Preparation):**
+  - **Conditional `@vercel/react-router` Preset (`react-router.config.ts`):** `vercelPreset()` transforms React Router output for Vercel Functions instead of producing `./build/server/index.js` needed by `react-router-serve` (`npm run start` and `Dockerfile` `docker-start`). Guarding `presets: useVercelPreset ? [vercelPreset()] : []` via `VERCEL`/`VERCEL_ENV`/`REACT_ROUTER_VERCEL=1` keeps local production `start`, Docker builds, and `shopify app dev` working alongside native Vercel builds.
+  - **Prisma `directUrl` & `DIRECT_URL` Requirement:** Prisma `6.16.3` throws `Environment variable not found: DIRECT_URL` if `directUrl = env("DIRECT_URL")` is present in `prisma/schema.prisma` without `DIRECT_URL` defined in `.env`. Both `.env` (local DB), `.env.example`, `.env.production` (Neon unpooled URL), and `tests/globalSetup.ts` now provide `DIRECT_URL`, while production `DATABASE_URL` uses Neon's `-pooler` endpoint with `?sslmode=require&pgbouncer=true&connection_limit=5`.
+  - **Production Shopify App Isolation (`shopify.app.production.toml`):** Must be linked via `shopify app config link --config production` to a **separate** Production Partner App (`client_id`) rather than reusing the Dev app's `client_id`, preventing `shopify app dev` from overwriting production `application_url` with temporary tunnels.
+  - **Docs Source of Truth:** Copied all planning markdown docs into `D:\EventFlow\event-flow\docs\` plus `docs/DEPLOYMENT_NOTES.md` so documentation travels inside Git (root copies in `D:\EventFlow\` kept pending owner confirmation to remove).
+- **2026-12-08 (Prisma Version):** Keeping Prisma at `6.16.3` (matching `@shopify/shopify-app-session-storage-prisma` `11.0.0`); do not upgrade Prisma major version.
+- **2026-12-08 (.env Placeholder):** Created `D:\EventFlow\event-flow\.env` with a `REPLACE_WITH_EVENTFLOW_DB_PASSWORD` placeholder in `DATABASE_URL` so the owner enters their local DB password directly in `.env` without sharing it in chat.
+- **2026-12-08 (Phase 2 PostgreSQL & Prisma Notes):**
+  - `prisma/schema.prisma` migrated to PostgreSQL (`20261208090046_init`); note `onDelete: Restrict` on `EventVendor.vendor` raises PostgreSQL error `23001` (`PrismaClientUnknownRequestError`) rather than Prisma `P2003`, so backend delete handlers will both pre-check assignment counts and catch `23001`/`P2003`.
+  - `Booking.eventDate` is nullable (`DateTime?`) and `Booking.hasMissingDetails` (`Boolean @default(false)`) flags storefront/tagged orders arriving with malformed/missing fields so orders are never silently dropped.
+  - Vitest `tests/globalSetup.ts` enforces that `TEST_DATABASE_URL` ends with `_test` before running `prisma migrate deploy` and clearing tables.
+  - Run tests: `npm.cmd test` inside `D:\EventFlow\event-flow`. Run dev server: `shopify.cmd app dev --path D:\EventFlow\event-flow --store eventflow-dev-store.myshopify.com`.

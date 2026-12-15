@@ -1,0 +1,126 @@
+# EventFlow — Project Progress
+
+> **Current State and Next Step**
+> - **Current State:** **Phase 10 (Vercel + Neon + Production Shopify Config Deployment Preparation) is COMPLETE (2026-12-15)** inside `D:\EventFlow\event-flow` (not yet deployed, as requested). The app now supports Vercel (`@vercel/react-router` conditional `vercelPreset()`, `vercel.json` pinned to `iad1`), Neon pooled/direct PostgreSQL (`DATABASE_URL` + `DIRECT_URL` + serverless `PrismaClient` singleton reuse), `GET /healthz`, bounded webhook/sync timeouts, separate `shopify.app.production.toml`, complete `.env.example`, and repo-hosted `docs/` including `DEPLOYMENT_NOTES.md`.
+> - **Next Step:** Review the copied docs under `D:\EventFlow\event-flow\docs\` and confirm deletion of the old root copies (`D:\EventFlow\*.md`), run `git push origin main` when ready, then follow `docs/DEPLOYMENT_NOTES.md` Section 5 (link production Shopify app, add Vercel env vars, deploy to Vercel, and run `shopify app deploy --config production`).
+
+**Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
+**Overall Status:** Phase 7 & Phase 7B Complete (2026-12-15 — EventFlow MVP + Compact Filter Layout + Colour Theme & Visual Consistency Polish complete across all Admin modules, Storefront Booking Form, 12 Vitest test files / 42 tests, `typecheck`, `lint`, `build`, and documentation).
+
+---
+
+## Development Roadmap
+
+- [x] **Phase 1: Environment and Shopify App Setup** *(Completed 2026-12-08)*
+  - [x] Tooling installed & verified (`node v26.14.0`, `npm 11.21.3`, `git 2.56.1`, `psql 19.0`, `shopify 5.2.2`)
+  - [x] Scaffolded official React Router TypeScript app into `D:\EventFlow\event-flow`
+  - [x] Verified embedded app load in Shopify Admin (`eventflow-dev-store.myshopify.com`)
+- [x] **Phase 2: Database (PostgreSQL + Prisma)** *(Completed 2026-12-08)*
+  - [x] Created PostgreSQL user `eventflow_user` (`CREATEDB`) and databases `eventflow` & `eventflow_test` (credentials stored only in `.env`, gitignored)
+  - [x] Removed template SQLite migration (`20240530213853_create_session_table`) and `prisma/dev.sqlite`
+  - [x] Switched `prisma/schema.prisma` to `postgresql` (Prisma `6.16.3` / `@prisma/client` `6.19.3`, keeping `6.x` major version) with all 11 models (`Shop`, `Session`, `Customer`, `ShopifyOrder`, `Booking`, `Event`, `Vendor`, `EventVendor`, `Task`, `Expense`, `ProcessedWebhook`)
+  - [x] Applied initial PostgreSQL migration (`20261208090046_init`) to `eventflow` and `eventflow_test`
+  - [x] Re-ran `shopify app dev` and verified `offline_eventflow-dev-store.myshopify.com` row persisted in PostgreSQL `Session` table
+  - [x] Installed `vitest` + `dotenv`; ran `npm test` (3/3 tests covering CRUD on all 11 models, Decimal precision, all uniqueness constraints, `Restrict` on assigned Vendor delete, `Event` cascade deletes, and linked `Booking` preservation), `typecheck`, and `lint` (all passed)
+- [x] **Phase 3: Frontend Structure** *(Completed 2026-12-08)*
+  - [x] Removed template demo files (`app.additional.tsx`, `webhooks.products.update.tsx`), replaced `app._index.tsx` demo, and cleaned `shopify.app.toml` scopes to `read_orders,read_products` (removed `product-price-change`, demo metafield/metaobject)
+  - [x] Added server shop bootstrap + Admin GraphQL metadata sync (`app/models/shop.server.ts`, `app/models/shop-sync.server.ts`, migration `20261208092407_shop_metadata_sync` — no silent USD/UTC fallback; retries on next load if GraphQL fails), Decimal finance module (`app/lib/finance.server.ts`), currency/timezone formatters (`app/lib/format.ts`), and reusable Polaris Web Components (`SummaryCard`, `StatusBadge`, `MoneyDisplay`, `DateDisplay`, `EmptyStateCard`, `FormErrorBanner`, `ConfirmModal`, `ListFiltersBar`)
+  - [x] Built all 6 module routes + detail/create/edit routes wired to real PostgreSQL loaders (`app._index.tsx`, `app.bookings._index.tsx`, `app.bookings.$id.tsx`, `app.events._index.tsx`, `app.events.new.tsx`, `app.events.$id.tsx`, `app.events.$id.edit.tsx`, `app.vendors.tsx`, `app.tasks.tsx`, `app.expenses.tsx`)
+  - [x] Verified `npm test` (`6 passed (6)` across `tests/database.test.ts` and `tests/format.test.ts`), `npm run typecheck`, `npm run lint` (0 errors, 0 warnings), and `npm run build`
+  - [x] Owner verified all 6 pages load in Shopify Admin, `product-price-change` removed, and Dashboard displays `₹0.00` (INR)
+- [x] **Phase 4: Backend and Module Completion** *(Completed 2026-12-08)*
+  - [x] Shared Zod validation schemas (`app/lib/validation.server.ts`) and shop-scoped models (`app/models/vendor.server.ts`, `event.server.ts`, `task.server.ts`, `expense.server.ts`, `booking.server.ts`)
+  - [x] Full Create/Edit/Delete/Status/Convert CRUD + App Bridge toasts + `<ConfirmModal>` wired across Vendors, Events (+ Event Detail inline vendor/task/expense management), Tasks (with Overdue section), Expenses (with filtered & per-event totals), Bookings (Confirm/Cancel/Convert + `NODE_ENV === "development"` test booking helper), and live Dashboard aggregates
+  - [x] Fixed `currentTarget` async state bug, Vite `dedupe` / `optimizeDeps` config, `suppressHydrationWarning`, and explicit `autocomplete` attributes across all forms and filters
+  - [x] Added `tests/phase4.test.ts` (finance precision, validation schemas, booking transitions, shop-scoped data isolation); verified `npm test` (`10 passed (10)`), `typecheck`, `lint` (0 errors, 0 warnings), and `build`
+  - [x] Owner completed full manual testing checklist across all 6 modules in Shopify Admin
+- [x] **Phase 5: Shopify Integration** *(Completed 2026-12-08)*
+  - [x] Scope cleanup (`read_orders,read_products`) and Admin GraphQL shop `currencyCode` + `ianaTimezone` sync completed in Phase 3
+  - [x] Added `ProcessedWebhook.notes` migration (`20261208104759_processed_webhook_notes`) applied to `eventflow` and `eventflow_test`
+  - [x] Webhook subscriptions in `shopify.app.toml` and routes (`orders/create`, `orders/updated`, `app/uninstalled`, `app/scopes_update`, `customers/data_request`, `customers/redact`, `shop/redact`)
+  - [x] Idempotent order & compliance services (`app/services/orders.server.ts`, `app/services/compliance.server.ts`) + paginated Admin GraphQL **Sync Shopify orders** action (without `Order.customer`, keeping `read_orders,read_products` scopes only)
+  - [x] Generated & implemented Theme App Extension (`extensions/eventflow-booking/blocks/booking-form.liquid`, CSS, JS using Cart AJAX `cart/add.js` + line item properties)
+  - [x] Owner verified live Bogus Gateway order `#1001` (`₹75,000.00` INR): `ORDERS_UPDATED` (`createdBookings: 1`) + `ORDERS_CREATE` (`createdBookings: 0, existingBookings: 1`), and verified Cart showed only `Event Type`, `Event Date`, `Event Location`, `Guests`
+  - [x] Verified real Admin GraphQL `syncRecentShopifyOrders` against `eventflow-dev-store.myshopify.com`: `{"scannedOrders":1,"createdBookings":0,"existingBookings":1}`
+  - [x] Owner verified in Shopify Admin: `Sync Shopify orders` returned `"0 new, 1 already existed"` with no error, `Create Dev Test Booking` button removed, and Priya Sharma's `#1001` booking Confirm → Convert to Event created an Event with `₹75,000.00`
+  - [x] Verified `npm test` (`14 passed (14)` across 4 test files), `typecheck`, `lint` (0 errors, 0 warnings), and `build`; pushed to `origin/main`
+- [x] **Phase 6: Testing and Finalisation** *(Completed 2026-12-09)*
+  - [x] Wrote `tests/phase6.test.ts` (4 tests: `Asia/Kolkata` midnight rollover overdue edge case, webhook HMAC `401`/`400`/`200` verification, booking cancel preserves `ShopifyOrder`, Dashboard 9-card aggregate accuracy & multi-shop isolation in PostgreSQL)
+  - [x] Replaced template `D:\EventFlow\event-flow\README.md` with EventFlow setup, `.env`, PostgreSQL migration, run, PCD, Theme App Extension (`eventflow-package` tag), and test guide
+  - [x] Triggered live compliance webhooks (`customers/data_request`, `customers/redact`, `shop/redact`) via `shopify app webhook trigger` against running `shopify app dev` using throwaway `shop.myshopify.com` (`gid://shopify/Customer/1916538025` / `john@example.com`): verified HTTP `200`, `ProcessedWebhook.notes` export summary, Customer/Booking PII anonymization with retained `bookingAmount`, cascade deletion on `shop/redact`, and zero impact on `eventflow-dev-store.myshopify.com`
+  - [x] Audited all 6 pages in Shopify Admin at `390x844` mobile width; resolved React 18 `<s-table>` `onNextPage` SSR hydration warning via shared `app/components/PaginatedTable.tsx` and shortened Events mobile search placeholder, then re-verified zero console/hydration errors and zero horizontal overflow across all 6 modules
+  - [x] Verified all 9 items in `MASTER_PROMPT.md` Section 18 (Definition of Done) with evidence
+  - [x] Updated `PROJECT_PROGRESS.md`, `PROJECT_ARCHITECTURE.md`, and `DEVELOPMENT_NOTES.md`; verified `npm test` (`5 passed (5)` files, `18 passed (18)` tests), `typecheck`, `lint` (0 errors/warnings), `build`, and clean Git history secret scan
+
+- [x] **Post-Phase 6 Manual QA Refinements (Batches 1–5)** *(Completed 2026-12-09)*
+  - [x] **Batch 1 (`545c40c`):** Fixed Event Edit route shadowing (`app.events.$id.tsx` → `app.events.$id._index.tsx`) and post-action Shopify redirects; extracted `app/models/dashboard.server.ts`, added Dashboard **Recent Events** section, and ensured **Upcoming Events** shows non-cancelled, non-completed events dated today or later (`View all` link) (`tests/batch1.test.ts`, 3 tests).
+  - [x] **Batch 2 (`80ea10d`):** Enforced ₹500 minimum Estimated Budget on Event Create/Edit (without blocking booking conversion) and enabled Enter-to-search with sibling filter preservation across all 5 list pages (`app/lib/event-form-validation.ts`, `ListFiltersBar.tsx`, `tests/batch2.test.ts`, 2 tests).
+  - [x] **Batch 3 (`be1a68e` + refinement):** Made all 9 Dashboard KPI cards clickable (`SummaryCard` `<s-clickable>`) navigating directly with visibly applied filters (`?upcoming=1`, `?status=COMPLETED`, `?status=PENDING`, `?status=OPEN`), added sequential `#` row numbers to Dashboard & all 5 list tables (continuing across pages), and enforced fixed default list orders (`app/models/list-queries.server.ts`, `tests/batch3.test.ts`, 3 tests).
+  - [x] **Batch 4 (`e05d1cc`):** Added vendor contact numbers to Event vendor picker & Assigned Vendors table, added Vendor `Free`/`Booked` status & booked-date lists on `/app/vendors`, disabled conflicting vendors in the Event picker (`Booked for <event> on <date>`), and enforced transaction-safe (`FOR UPDATE` row lock) conflict checks on assign, date edit, and event reactivation (`tests/batch4.test.ts`, 5 tests).
+  - [x] **Batch 5 (`31f9dee`):** Ordered Tasks with non-completed (`TODO`/`IN_PROGRESS`) tasks first by due date (preserving `<OverdueBadge />` and the separate **Overdue Tasks** section) and `COMPLETED` tasks always last (`tests/batch5.test.ts`, 1 test).
+
+---
+
+## Core Modules Status
+
+| Module | Status | Notes |
+|---|---|---|
+| 1. Dashboard | Complete (MVP) | Live PostgreSQL counts & `₹` profit calculations verified |
+| 2. Booking Management | Complete (MVP) | Confirm/Cancel/Convert, webhook idempotency & GraphQL sync verified |
+| 3. Event Management | Complete (MVP) | Manual create, edit, delete, status, Event Detail + financials verified |
+| 4. Vendor Management | Complete (MVP) | CRUD, search/filter, many-to-many assignment & delete protection verified |
+| 5. Task Management | Complete (MVP) | CRUD, filters, and timezone-aware Overdue section verified |
+| 6. Expense Management | Complete (MVP) | CRUD, filters, per-event totals & Decimal profit math verified |
+
+---
+
+## Test & Verification Summary
+
+- **Phase 1 (2026-12-08):** `typecheck`, `lint`, and embedded Admin load verified.
+- **Phase 2 (2026-12-08):** `prisma migrate dev` (`20261208090046_init`), PostgreSQL `Session` row verified, `npm test` `3 passed (3)`, `typecheck` & `lint` passed.
+- **Phase 3 (2026-12-08):** `20261208092407_shop_metadata_sync` applied; Admin GraphQL `INR` (`₹0.00`) & `Asia/Kolkata` verified in Shopify Admin across all 6 pages; `npm test` `6 passed (6)`, `typecheck`, `lint`, `build` passed.
+- **Phase 4 (2026-12-08):** Full CRUD, Zod validation, `Decimal` math, shop isolation, `autocomplete` UX fix, and live Shopify Admin browser tests verified across all 6 modules; `npm test` `10 passed (10)`, `typecheck`, `lint`, `build` passed.
+- **Phase 5 (2026-12-08):** `20261208104759_processed_webhook_notes` applied; live Bogus Gateway order `#1001` (`₹75,000`) created 1 booking via webhook idempotently; real Admin API `syncRecentShopifyOrders` verified (`{"scannedOrders":1,"createdBookings":0,"existingBookings":1}`); dev helper removed; `npm test` `14 passed (14)`, `typecheck`, `lint`, `build` passed.
+- **Phase 6 (2026-12-09):** `tests/phase6.test.ts` (4 tests), `README.md`, live throwaway `shopify app webhook trigger` tests (`customers/data_request`, `customers/redact`, `shop/redact`), `390x844` mobile browser audit + `PaginatedTable.tsx` hydration fix, `npm test` (`5 passed (5)` files, `18 passed (18)` tests), `typecheck`, `lint`, `build`, clean secret scan, and Section 18 DoD audit all passed.
+- **Batches 1–5 & Filter Auto-Submit (2026-12-09):** Event Edit routing/redirect fix, Dashboard Recent Events & clickable KPI cards, `>= 500` budget minimum & Enter-to-search, immediate dropdown & valid-date filter auto-submit, sequential `#` row numbers, fixed automatic list ordering (Events/Bookings by event date asc with nulls last, Expenses newest first, Vendors A–Z, Tasks pending-first asc & Completed last), transaction-locked vendor date availability & contact numbers all verified via `npm test`, `typecheck`, `lint`, `build`, and live Shopify Admin browser checks.
+- **Phase 7 — Visual Design Polish (2026-12-10):** Display-only visual overhaul across shared design tokens (`app/styles/eventflow.css`), display helpers (`app/lib/display-helpers.ts`, `tests/display-helpers.test.ts`), reusable primitives & inline SVG/CSS charts (`DesignPrimitives.tsx`, `MiniCharts.tsx`, `StatusBadge.tsx`, `EmptyStateCard.tsx`, `MoneyDisplay.tsx`, `SummaryCard.tsx`, `ListFiltersBar.tsx`), compact status-tab + collapsible filter toolbars (`app/lib/filter-controls.ts`, `tests/filter-controls.test.ts`), all 8 embedded Admin route pages, and the Storefront Booking Form theme app extension (`extensions/eventflow-booking/`).
+- **Phase 7B — Colour Theme & Visual Consistency Round (2026-12-10 to 2026-12-15):** Extended `:root` and dark-mode CSS tokens in `app/styles/eventflow.css` with 7 topic families (Bookings indigo, Events violet, Vendors teal, Tasks amber, Expenses rose, Profit green, Customer blue) + `--ef-page-bg` tinted neutral canvas + `.ef-card` / `.ef-hero` / `.ef-table-wrap` / `.ef-table-summary-row` consistency across every Admin route, plus `--ef-sf-accent` `color-mix` tints on the Storefront Booking Form (`9bb472d`). All Admin pages were verified at `1280×800` and `390×844` in Shopify Admin (live storefront browser preview was explicitly skipped after storefront CSS commit `9bb472d`), and full `typecheck`, `lint`, `build`, `npm test` (`12` test files, `42` tests), and Git secret scan passed.
+
+---
+
+## Phase 7 & 7B Design Polish Commits (`event-flow`, `main`)
+
+### Phase 7 & Compact Filters (`cf7a3b7` and earlier)
+1. `8e91d56` — `chore(phase-7): save point before visual design polish`
+2. `deecb28` — `design(phase-7): add shared design system, tokens, and components`
+3. `217ad15` — `design(phase-7): dashboard`
+4. `027e0d7` — `design(phase-7): bookings list and detail`
+5. `250cfbd` — `design(phase-7): events list`
+6. `b00dd96` — `design(phase-7): event detail`
+7. `f4a4414` — `design(phase-7): event create and edit forms`
+8. `e4933ea` — `design(phase-7): vendors`
+9. `0b69b2a` — `design(phase-7): tasks`
+10. `a4ca939` — `design(phase-7): expenses`
+11. `2a0cc54` — `design(phase-7): storefront booking form`
+12. Compact filter layout commits ending at `cf7a3b7` (`design(layout): compact filter bar and active chips on expenses list`)
+
+### Phase 7B: Colour Theme & Visual Consistency Round (`9bb472d`)
+1. `9530f10` — `chore(phase-7b): save point before colour theme and consistency round`
+2. `29a0ea4` — `design(phase-7b): extend shared tint tokens, topic cards, and components` (`app/styles/eventflow.css`, `DesignPrimitives.tsx`, `SummaryCard.tsx`, `EmptyStateCard.tsx`, `StatusBadge.tsx`, `MiniCharts.tsx`, `ListFiltersBar.tsx`)
+3. `e5d662f` — `design(phase-7b): dashboard colour theme and consistency` (`app/routes/app._index.tsx`)
+4. `277521e` — `design(phase-7b): bookings list and detail colour polish` (`app/routes/app.bookings._index.tsx`, `app/routes/app.bookings.$id.tsx`)
+5. `0384973` — `design(phase-7b): events list colour polish` (`app/routes/app.events._index.tsx`)
+6. `05f7929` — `design(phase-7b): event detail topic colour sections` (`app/routes/app.events.$id._index.tsx`)
+7. `568a6f7` — `design(phase-7b): event create and edit tinted sections` (`app/routes/app.events.new.tsx`, `app/routes/app.events.$id.edit.tsx`)
+8. `63f26b1` — `design(phase-7b): vendors teal colour polish` (`app/routes/app.vendors.tsx`)
+9. `59a13ea` — `design(phase-7b): tasks amber and overdue colour polish` (`app/routes/app.tasks.tsx`)
+10. `382785b` — `design(phase-7b): expenses rose colour polish` (`app/routes/app.expenses.tsx`)
+11. `9bb472d` — `design(phase-7b): storefront booking form colour polish` (`extensions/eventflow-booking/assets/eventflow-booking.css`)
+
+- **Phase 10 — Vercel Deployment Preparation (2026-12-15):** Configured `@vercel/react-router` (`react-router.config.ts` with `VERCEL`/`REACT_ROUTER_VERCEL` guard preserving local `react-router-serve` and `Dockerfile`), `vercel.json` (`iad1` region + `npx prisma generate && npx prisma migrate deploy && npm run build`), Neon pooled + direct Prisma datasource (`directUrl = env("DIRECT_URL")` + serverless `PrismaClient` global cache in `app/db.server.ts`), `GET /healthz`, webhook/sync timeout guards (`2500ms` / `20000ms`), complete `.env.example`, `shopify.app.production.toml`, `docs/` centralization, and [DEPLOYMENT_NOTES.md](file:///D:/EventFlow/event-flow/docs/DEPLOYMENT_NOTES.md). Verified via `typecheck`, `lint`, `build`, production boot check (`npm run start` + `/healthz`), `REACT_ROUTER_VERCEL=1 npm run build`, `npm test`, and Git secret scan (no live `vercel deploy` or `shopify app deploy` executed).
+
+---
+
+## Current Status
+
+**Phase 10 Complete (Prepared for Deployment, 2026-12-15):** EventFlow is ready for Vercel + Neon deployment and production Shopify app linking. See `docs/DEPLOYMENT_NOTES.md` for the step-by-step runbook and `docs/BACKLOG.md` for Phase 8 (Money Logic), Phase 9 (Pre-Deploy Essentials), live Phase 10 Deployment execution, and Phase 11 (Launch Tasks).

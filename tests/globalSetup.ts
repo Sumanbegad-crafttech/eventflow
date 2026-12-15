@@ -26,6 +26,7 @@ export default async function globalSetup() {
     env: {
       ...process.env,
       DATABASE_URL: testDbUrl,
+      DIRECT_URL: testDbUrl,
     },
   });
 }

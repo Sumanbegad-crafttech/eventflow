@@ -1,0 +1,55 @@
+# Separate production Shopify app configuration for Vercel + Neon
+# Link this file to a dedicated Partner Dashboard Production App before deploying:
+#   shopify app config link --config production
+# Replace REPLACE_WITH_PRODUCTION_CLIENT_ID with the Production app's Client ID
+# (do NOT reuse the Dev client_id, or `shopify app dev` will overwrite production URLs).
+
+client_id = "REPLACE_WITH_PRODUCTION_CLIENT_ID"
+application_url = "https://eventflow-gamma-five.vercel.app"
+embedded = true
+name = "EventFlow"
+
+[access_scopes]
+# Minimal scopes required by EventFlow (no read_all_orders, no read_customers)
+scopes = "read_orders,read_products"
+
+[webhooks]
+api_version = "2027-01"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = [ "app/uninstalled" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/scopes_update"
+  topics = [ "app/scopes_update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/create"
+  topics = [ "orders/create" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/updated"
+  topics = [ "orders/updated" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/data_request"
+  compliance_topics = [ "customers/data_request" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/redact"
+  compliance_topics = [ "customers/redact" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/shop/redact"
+  compliance_topics = [ "shop/redact" ]
+
+[auth]
+redirect_urls = [
+  "https://eventflow-gamma-five.vercel.app/auth/callback",
+  "https://eventflow-gamma-five.vercel.app/auth/shopify/callback",
+  "https://eventflow-gamma-five.vercel.app/api/auth"
+]
+
+[build]
+include_config_on_deploy = true
