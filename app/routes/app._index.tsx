@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -14,9 +14,30 @@ import {
 } from "../lib/validation.server";
 import { formatMoney } from "../lib/format";
 import { SummaryCard } from "../components/SummaryCard";
-import { EventStatusBadge, OverdueBadge } from "../components/StatusBadge";
+import {
+  BookingStatusBadge,
+  EventStatusBadge,
+  ExpenseCategoryBadge,
+  OverdueBadge,
+  TaskPriorityBadge,
+  TaskStatusBadge,
+} from "../components/StatusBadge";
+import { DateDisplay } from "../components/DateDisplay";
+import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
-import { PageHeaderBand, ProgressBar, SectionHeader } from "../components/DesignPrimitives";
+import {
+  AttentionChip,
+  DateBlockBadge,
+  InitialsAvatar,
+  PageHeaderBand,
+  ProgressBar,
+  SectionHeader,
+} from "../components/DesignPrimitives";
+import {
+  CategoryBreakdownChart,
+  MonthlyBarChart,
+  StatusBreakdownChart,
+} from "../components/MiniCharts";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
@@ -83,14 +104,17 @@ export default function DashboardPage() {
     setupChecklist,
     attention,
     includeProfit,
+    charts,
     stats,
     profitStats,
+    recentBookings,
+    recentEvents,
     upcomingCalendarEvents,
     pendingTasks,
+    recentExpenses,
   } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ ok: boolean; toast?: string; formError?: string }>();
   const shopify = useAppBridge();
-  const [setupExpanded, setSetupExpanded] = useState(false);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok && fetcher.data.toast) {
@@ -107,16 +131,6 @@ export default function DashboardPage() {
 
   const shopDisplayName = shop.name || shop.shopDomain.replace(".myshopify.com", "");
   const summaryLine = `${attention.eventsNext7DaysCount} event(s) in the next 7 days · ${attention.overdueTasksCount} task(s) overdue · ${attention.pendingBookingsCount} pending booking(s)`;
-  const nextSetupStep = setupChecklist.steps.find((s) => !s.done);
-  const overdueTasks = pendingTasks.filter((t) => t.isOverdue);
-  const upcomingFive = upcomingCalendarEvents.slice(0, 5);
-  const riskEvents = includeProfit && profitStats ? profitStats.eventsAtRisk : [];
-
-  const attentionCount =
-    overdueTasks.length +
-    (stats.pendingVendorsCount > 0 ? 1 : 0) +
-    (attention.pendingBookingsCount > 0 ? 1 : 0) +
-    riskEvents.length;
 
   return (
     <s-page heading="EventFlow Dashboard" inlineSize="large">
@@ -126,308 +140,740 @@ export default function DashboardPage() {
         </s-banner>
       ) : null}
 
-      <s-stack direction="block" gap="large">
-        <PageHeaderBand
-          eyebrow="EventFlow Overview"
-          title={`${greeting}, ${shopDisplayName}`}
-          subtitle={summaryLine}
-          primaryAction={{ label: "Create Event", href: "/app/events/new", icon: "plus" }}
-          secondaryActions={[{ label: "View Bookings", href: "/app/bookings", icon: "order" }]}
-        />
-
-        {!setupChecklist.dismissed && !setupChecklist.allDone ? (
-          <section className="ef-card" style={{ padding: "14px 20px" }}>
-            <s-stack direction="block" gap="base">
-              <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
-                <s-stack direction="inline" alignItems="center" gap="small-200">
-                  <s-badge tone="info" icon="check-circle">
-                    Setup {setupChecklist.completedCount}/{setupChecklist.totalCount}
-                  </s-badge>
-                  <span className="ef-section-title">
-                    {nextSetupStep ? `Next: ${nextSetupStep.title}` : "Finish store setup"}
-                  </span>
-                </s-stack>
-                <s-stack direction="inline" alignItems="center" gap="small-200">
-                  <s-button
-                    variant="secondary"
-                    onClick={() => setSetupExpanded((prev) => !prev)}
-                  >
-                    {setupExpanded ? "Hide" : "Continue"}
-                  </s-button>
-                  <s-button
-                    variant="tertiary"
-                    disabled={isUpdatingSetup}
-                    onClick={() =>
-                      submitSetup({ intent: "dismissChecklist", dismissed: "true" })
-                    }
-                  >
-                    Dismiss
-                  </s-button>
-                </s-stack>
-              </s-stack>
-
-              {setupExpanded ? (
-                <s-stack direction="block" gap="small-200">
-                  <ProgressBar
-                    value={setupChecklist.completedCount}
-                    max={setupChecklist.totalCount}
-                    label={`${setupChecklist.completedCount} of ${setupChecklist.totalCount} steps complete`}
-                    tone="accent"
-                  />
-                  {setupChecklist.steps.map((step, idx) => (
-                    <div key={step.id} className="ef-compact-row">
-                      <div className="ef-compact-row-main">
-                        <span className="ef-compact-row-title">
-                          {idx + 1}. {step.title}
-                        </span>
-                        <span className="ef-compact-row-meta">{step.description}</span>
-                      </div>
-                      <s-stack direction="inline" alignItems="center" gap="small-100">
-                        <s-button
-                          variant="secondary"
-                          href={step.actionHref}
-                          {...(step.isExternal ? { target: "_blank" } : {})}
-                        >
-                          {step.actionLabel}
-                        </s-button>
-                        {step.canManualToggle ? (
-                          <s-button
-                            variant={step.done ? "tertiary" : "primary"}
-                            disabled={isUpdatingSetup}
-                            onClick={() =>
-                              submitSetup({
-                                intent: "toggleChecklistStep",
-                                step: step.id,
-                                done: step.done ? "false" : "true",
-                              })
-                            }
-                          >
-                            {step.done ? "Undo" : "Done"}
-                          </s-button>
-                        ) : (
-                          <s-badge tone={step.done ? "success" : "warning"}>
-                            {step.done ? "Done" : "Pending"}
-                          </s-badge>
-                        )}
-                      </s-stack>
-                    </div>
-                  ))}
-                </s-stack>
-              ) : null}
-            </s-stack>
-          </section>
-        ) : null}
-
-        {/* Top Row: Max 4 KPI Cards */}
-        <s-grid gridTemplateColumns="repeat(auto-fit, minmax(210px, 1fr))" gap="base">
-          <SummaryCard
-            label="Bookings to review"
-            value={stats.pendingBookings}
-            subtitle="Pending confirmation"
+      <s-stack direction="block" gap="base">
+      <PageHeaderBand
+        eyebrow="EventFlow Overview"
+        title={`${greeting}, ${shopDisplayName}`}
+        subtitle={summaryLine}
+        primaryAction={{ label: "Create Event", href: "/app/events/new", icon: "plus" }}
+        secondaryActions={[{ label: "View Bookings", href: "/app/bookings", icon: "order" }]}
+      >
+        <div className="ef-attention-strip" aria-label="Needs attention">
+          <AttentionChip
             href="/app/bookings?status=PENDING"
-            tone={stats.pendingBookings > 0 ? "warning" : "accent"}
+            label="Pending Bookings"
+            count={attention.pendingBookingsCount}
+            tone="warning"
+            icon="clock"
           />
-          <SummaryCard
-            label="Upcoming events"
-            value={stats.upcomingEventsCount}
-            subtitle="Scheduled today or later"
+          <AttentionChip
+            href="/app/tasks?status=OPEN"
+            label="Overdue Tasks"
+            count={attention.overdueTasksCount}
+            tone="critical"
+            icon="alert-triangle"
+          />
+          <AttentionChip
             href="/app/events?upcoming=1"
+            label="Next 7 Days Events"
+            count={attention.eventsNext7DaysCount}
+            tone="accent"
+            icon="calendar-check"
           />
-          <SummaryCard
-            label="Pending vendor payments"
-            value={formatMoney(stats.pendingVendorPayments, shop.currencyCode)}
-            subtitle={`${stats.pendingVendorsCount} vendor${stats.pendingVendorsCount === 1 ? "" : "s"}`}
-            href="/app/vendors?status=PENDING_PAYMENTS"
-          />
-          <SummaryCard
-            label="Balance due"
-            value={formatMoney(stats.balanceDue, shop.currencyCode)}
-            subtitle="Receivable from customers"
-            href="/app/events"
-          />
-        </s-grid>
+        </div>
+      </PageHeaderBand>
 
-        {/* Financial Snapshot: ONE compact block with Calculate profit */}
+      {!setupChecklist.dismissed ? (
         <section className="ef-card">
           <s-stack direction="block" gap="base">
-            <SectionHeader
-              title="Revenue & Profit"
-              subtitle="Non-cancelled events"
-              rightSlot={
-                includeProfit ? (
-                  <s-link href="/app">Hide profit</s-link>
-                ) : (
-                  <s-button variant="primary" icon="money" href="/app?profit=1">
-                    Calculate profit
-                  </s-button>
-                )
-              }
+            <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="base">
+              <SectionHeader
+                title="Get started with EventFlow"
+                subtitle="Complete these 4 quick steps to accept bookings from your Shopify storefront"
+                icon="check-circle"
+              />
+              <s-button
+                variant="tertiary"
+                disabled={isUpdatingSetup}
+                onClick={() =>
+                  submitSetup({ intent: "dismissChecklist", dismissed: "true" })
+                }
+              >
+                Dismiss
+              </s-button>
+            </s-stack>
+
+            <ProgressBar
+              value={setupChecklist.completedCount}
+              max={setupChecklist.totalCount}
+              label={`${setupChecklist.completedCount} of ${setupChecklist.totalCount} steps complete`}
+              tone={setupChecklist.allDone ? "success" : "accent"}
             />
-            <div className="ef-compact-stat-grid">
-              <a href="/app/events" className="ef-compact-stat" style={{ textDecoration: "none" }}>
-                <span className="ef-kpi-label">Revenue (net)</span>
-                <span className="ef-compact-stat-value">
-                  {formatMoney(stats.revenue, shop.currencyCode)}
-                </span>
-              </a>
-              <a href="/app/expenses" className="ef-compact-stat" style={{ textDecoration: "none" }}>
-                <span className="ef-kpi-label">Total expenses paid</span>
-                <span className="ef-compact-stat-value">
-                  {formatMoney(stats.totalExpensesPaid, shop.currencyCode)}
-                </span>
-              </a>
-              {includeProfit && profitStats ? (
-                <>
-                  <a
-                    href="/app/events?profit=1"
-                    className="ef-compact-stat"
-                    style={{ textDecoration: "none" }}
+
+            <s-stack direction="block" gap="small-200">
+              {setupChecklist.steps.map((step, idx) => (
+                <div key={step.id} className="ef-list-card">
+                  <s-stack
+                    direction="inline"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    gap="base"
                   >
-                    <span className="ef-kpi-label">Actual profit</span>
-                    <span
-                      className={`ef-compact-stat-value ${
-                        Number(profitStats.actualProfit) >= 0
-                          ? "ef-money-positive"
-                          : "ef-money-negative"
-                      }`}
-                    >
-                      {formatMoney(profitStats.actualProfit, shop.currencyCode)}
-                    </span>
-                  </a>
-                  <a
-                    href="/app/events?profit=1"
-                    className="ef-compact-stat"
-                    style={{ textDecoration: "none" }}
-                  >
-                    <span className="ef-kpi-label">Projected profit</span>
-                    <span
-                      className={`ef-compact-stat-value ${
-                        Number(profitStats.projectedProfit) >= 0
-                          ? "ef-money-positive"
-                          : "ef-money-negative"
-                      }`}
-                    >
-                      {formatMoney(profitStats.projectedProfit, shop.currencyCode)}
-                    </span>
-                  </a>
-                </>
-              ) : null}
-            </div>
+                    <s-stack direction="block" gap="small-100">
+                      <s-stack direction="inline" alignItems="center" gap="small-200">
+                        <s-badge
+                          tone={step.done ? "success" : "warning"}
+                          icon={step.done ? "check-circle" : "clock"}
+                        >
+                          {step.done
+                            ? step.autoDetected
+                              ? "Auto-detected"
+                              : "Done"
+                            : `Step ${idx + 1}`}
+                        </s-badge>
+                        <s-heading>{step.title}</s-heading>
+                      </s-stack>
+                      <s-text color="subdued">{step.description}</s-text>
+                    </s-stack>
+
+                    <s-stack direction="inline" alignItems="center" gap="small-200">
+                      <s-button
+                        variant="secondary"
+                        href={step.actionHref}
+                        {...(step.isExternal ? { target: "_blank" } : {})}
+                      >
+                        {step.actionLabel}
+                      </s-button>
+                      {step.canManualToggle ? (
+                        <s-button
+                          variant={step.done ? "tertiary" : "primary"}
+                          disabled={isUpdatingSetup}
+                          onClick={() =>
+                            submitSetup({
+                              intent: "toggleChecklistStep",
+                              step: step.id,
+                              done: step.done ? "false" : "true",
+                            })
+                          }
+                        >
+                          {step.done ? "Mark undone" : "Mark as done"}
+                        </s-button>
+                      ) : null}
+                    </s-stack>
+                  </s-stack>
+                </div>
+              ))}
+            </s-stack>
           </s-stack>
         </section>
+      ) : null}
 
-        {/* Two Columns: Upcoming Events + Needs Attention */}
-        <div className="ef-two-col-even">
-          <section className="ef-card">
-            <s-stack direction="block" gap="base">
-              <SectionHeader
-                title="Upcoming events"
-                subtitle="Next 5 in the coming 14 days"
-                actionHref="/app/calendar"
-                actionLabel="View calendar"
+      <section className="ef-card">
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Business Overview"
+            subtitle="Live counts and financial health across non-cancelled events"
+            icon="money"
+            actionHref={includeProfit ? "/app" : undefined}
+            actionLabel={includeProfit ? "Hide profit" : undefined}
+          />
+          <s-grid gridTemplateColumns="repeat(auto-fit, minmax(195px, 1fr))" gap="base">
+            <SummaryCard
+              label="Total Bookings"
+              value={stats.totalBookings}
+              href="/app/bookings"
+              icon="order"
+              tone="bookings"
+            />
+            <SummaryCard
+              label="Pending Bookings"
+              value={stats.pendingBookings}
+              href="/app/bookings?status=PENDING"
+              icon="clock"
+              tone="warning"
+            />
+            <SummaryCard
+              label="Total Events"
+              value={stats.totalEvents}
+              href="/app/events"
+              icon="calendar"
+              tone="events"
+            />
+            <SummaryCard
+              label="Upcoming Events"
+              value={stats.upcomingEventsCount}
+              href="/app/events?upcoming=1"
+              icon="calendar-check"
+              tone="events"
+            />
+            <SummaryCard
+              label="Completed Events"
+              value={stats.completedEventsCount}
+              href="/app/events?status=COMPLETED"
+              icon="check-circle"
+              tone="success"
+            />
+            <SummaryCard
+              label="Pending Tasks"
+              value={stats.pendingTasksCount}
+              href="/app/tasks?status=OPEN"
+              icon="clipboard-checklist"
+              tone="tasks"
+            />
+            <SummaryCard
+              label="Total Vendors"
+              value={stats.totalVendors}
+              href="/app/vendors"
+              icon="team"
+              tone="vendors"
+            />
+            <SummaryCard
+              label="Revenue"
+              value={formatMoney(stats.revenue, shop.currencyCode)}
+              subtitle="Net revenue (non-cancelled)"
+              href="/app/events"
+              icon="money"
+              tone="accent"
+            />
+            <SummaryCard
+              label="Balance due"
+              value={formatMoney(stats.balanceDue, shop.currencyCode)}
+              subtitle="Gross selling − received (non-cancelled)"
+              href="/app/events"
+              icon="money"
+              tone={Number(stats.balanceDue) > 0 ? "customer" : "profit"}
+            />
+            <SummaryCard
+              label="Total Expenses"
+              value={formatMoney(stats.totalExpensesPaid, shop.currencyCode)}
+              subtitle="Paid across non-cancelled events"
+              href="/app/expenses"
+              icon="receipt-rupee"
+              tone="expenses"
+            />
+            <SummaryCard
+              label="Pending Vendor Payments"
+              value={formatMoney(stats.pendingVendorPayments, shop.currencyCode)}
+              subtitle={`${stats.pendingVendorsCount} vendor${stats.pendingVendorsCount === 1 ? "" : "s"} pending`}
+              href="/app/vendors?status=PENDING_PAYMENTS"
+              icon="clock"
+              tone="vendors"
+            />
+            {includeProfit && profitStats ? (
+              <SummaryCard
+                label="Actual Profit"
+                value={formatMoney(profitStats.actualProfit, shop.currencyCode)}
+                subtitle="Profit so far (non-cancelled)"
+                href="/app/events?profit=1"
+                icon="money"
+                tone={Number(profitStats.actualProfit) >= 0 ? "profit" : "critical"}
               />
-              {upcomingFive.length === 0 ? (
-                <EmptyStateCard
-                  heading="No upcoming events"
-                  subheading="Nothing scheduled in the next 14 days."
-                  actionLabel="Create Event"
-                  actionHref="/app/events/new"
-                />
-              ) : (
-                <div className="ef-compact-list">
-                  {upcomingFive.map((ev) => (
-                    <a
-                      key={ev.id}
-                      href={`/app/events/${ev.id}`}
-                      className="ef-compact-row"
-                    >
-                      <div className="ef-compact-row-main">
-                        <span className="ef-compact-row-title">{ev.name}</span>
-                        <span className="ef-compact-row-meta">
-                          {ev.dateFormatted}
-                          {ev.startTimeFormatted ? ` · ${ev.startTimeFormatted}` : ""}
-                        </span>
-                      </div>
-                      <EventStatusBadge status={ev.status} />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </s-stack>
-          </section>
-
-          <section className="ef-card">
-            <s-stack direction="block" gap="base">
-              <SectionHeader
-                title="Needs attention"
-                subtitle="Overdue tasks, unpaid vendors, pending bookings"
-                actionHref="/app/tasks?status=OVERDUE"
-                actionLabel="Tasks"
+            ) : (
+              <div className="ef-kpi-card">
+                <s-box padding="base" borderRadius="base">
+                  <s-stack direction="block" gap="small-200">
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Actual Profit</span>
+                    </div>
+                    <span className="ef-kpi-sub">Hidden until calculated</span>
+                    <div>
+                      <s-button variant="primary" icon="money" href="/app?profit=1">
+                        Calculate profit
+                      </s-button>
+                    </div>
+                  </s-stack>
+                </s-box>
+              </div>
+            )}
+            {includeProfit && profitStats ? (
+              <SummaryCard
+                label="Projected Profit"
+                value={formatMoney(profitStats.projectedProfit, shop.currencyCode)}
+                subtitle="After committed & budget"
+                href="/app/events?profit=1"
+                icon="money"
+                tone={Number(profitStats.projectedProfit) >= 0 ? "profit" : "critical"}
               />
-              {attentionCount === 0 ? (
-                <EmptyStateCard
-                  heading="All caught up"
-                  subheading="No overdue tasks, pending vendors, or urgent bookings right now."
-                  tone="success"
-                />
-              ) : (
-                <div className="ef-compact-list">
-                  {attention.pendingBookingsCount > 0 ? (
-                    <a href="/app/bookings?status=PENDING" className="ef-compact-row">
-                      <div className="ef-compact-row-main">
-                        <span className="ef-compact-row-title">
-                          {attention.pendingBookingsCount} pending booking
-                          {attention.pendingBookingsCount === 1 ? "" : "s"} to review
-                        </span>
-                        <span className="ef-compact-row-meta">Bookings</span>
-                      </div>
-                      <s-badge tone="warning" icon="clock">Pending</s-badge>
-                    </a>
-                  ) : null}
+            ) : (
+              <div className="ef-kpi-card">
+                <s-box padding="base" borderRadius="base">
+                  <s-stack direction="block" gap="small-200">
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Projected Profit</span>
+                    </div>
+                    <span className="ef-kpi-sub">Hidden until calculated</span>
+                    <div>
+                      <s-button variant="primary" icon="money" href="/app?profit=1">
+                        Calculate profit
+                      </s-button>
+                    </div>
+                  </s-stack>
+                </s-box>
+              </div>
+            )}
+          </s-grid>
+        </s-stack>
+      </section>
 
-                  {stats.pendingVendorsCount > 0 ? (
-                    <a href="/app/vendors?status=PENDING_PAYMENTS" className="ef-compact-row">
-                      <div className="ef-compact-row-main">
-                        <span className="ef-compact-row-title">
-                          {stats.pendingVendorsCount} vendor
-                          {stats.pendingVendorsCount === 1 ? "" : "s"} with unpaid balance
+      <section className="ef-card">
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Events at Risk"
+            subtitle="Negative profit, low margin (below 10%), or spending over effective budget"
+            icon="alert-triangle"
+            actionHref="/app/events?profit=1"
+            actionLabel={includeProfit ? "View Events with Profit" : undefined}
+          />
+          {!includeProfit || !profitStats ? (
+            <div className="ef-muted-panel">
+              <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+                <s-text color="subdued">
+                  Events at risk depend on profit and margin calculations and are hidden until requested.
+                </s-text>
+                <s-button variant="primary" icon="money" href="/app?profit=1">
+                  Calculate profit
+                </s-button>
+              </s-stack>
+            </div>
+          ) : profitStats.eventsAtRisk.length === 0 ? (
+            <EmptyStateCard
+              heading="No events at risk"
+              subheading="All non-cancelled events are within budget with at least 10% projected and actual margin."
+              actionLabel="View Events"
+              actionHref="/app/events?profit=1"
+              tone="success"
+            />
+          ) : (
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Event</s-table-header>
+                  <s-table-header>Risk Factors</s-table-header>
+                  <s-table-header format="numeric">Revenue</s-table-header>
+                  <s-table-header format="numeric">Profit So Far</s-table-header>
+                  <s-table-header format="numeric">Projected Profit</s-table-header>
+                  <s-table-header format="numeric">Margin</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {profitStats.eventsAtRisk.map((ev, idx) => (
+                    <s-table-row key={ev.eventId}>
+                      <s-table-cell>
+                        <span className="ef-tabular">{idx + 1}</span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-100">
+                          <s-link href={`/app/events/${ev.eventId}?profit=1`}>{ev.eventName}</s-link>
+                          <EventStatusBadge status={ev.status} />
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" gap="small-100">
+                          {ev.reasons.map((reason) => (
+                            <s-badge
+                              key={reason}
+                              tone={reason.includes("Negative") || reason.includes("Over budget") ? "critical" : "warning"}
+                              icon="alert-triangle"
+                            >
+                              {reason}
+                            </s-badge>
+                          ))}
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay amount={ev.revenue} currencyCode={shop.currencyCode} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay
+                          amount={ev.profitSoFar}
+                          currencyCode={shop.currencyCode}
+                          emphasis={Number(ev.profitSoFar) < 0 ? "negative" : "default"}
+                        />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay
+                          amount={ev.projectedProfit}
+                          currencyCode={shop.currencyCode}
+                          emphasis={Number(ev.projectedProfit) < 0 ? "negative" : "default"}
+                        />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <span className="ef-tabular">
+                          {ev.profitMarginPct !== null ? `${ev.profitMarginPct}%` : "N/A"}
                         </span>
-                        <span className="ef-compact-row-meta">
-                          {formatMoney(stats.pendingVendorPayments, shop.currencyCode)} unpaid
-                        </span>
-                      </div>
-                      <s-badge tone="warning" icon="money">Unpaid</s-badge>
-                    </a>
-                  ) : null}
-
-                  {overdueTasks.map((t) => (
-                    <a key={t.id} href="/app/tasks?status=OVERDUE" className="ef-compact-row">
-                      <div className="ef-compact-row-main">
-                        <span className="ef-compact-row-title">{t.title}</span>
-                        <span className="ef-compact-row-meta">{t.eventName}</span>
-                      </div>
-                      <OverdueBadge />
-                    </a>
+                      </s-table-cell>
+                    </s-table-row>
                   ))}
+                </s-table-body>
+              </s-table>
+            </div>
+          )}
+        </s-stack>
+      </section>
 
-                  {riskEvents.map((ev) => (
-                    <a
-                      key={ev.eventId}
-                      href={`/app/events/${ev.eventId}?profit=1`}
-                      className="ef-compact-row"
-                    >
-                      <div className="ef-compact-row-main">
-                        <span className="ef-compact-row-title">{ev.eventName}</span>
-                        <span className="ef-compact-row-meta">{ev.reasons.join(" · ")}</span>
-                      </div>
-                      <s-badge tone="critical" icon="alert-triangle">At risk</s-badge>
-                    </a>
+      <section className="ef-card">
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Activity & Breakdown"
+            subtitle="Booking trends, spending mix, and event lifecycle"
+            icon="calendar-check"
+          />
+          <div className="ef-chart-grid">
+            <MonthlyBarChart
+              title="Bookings per Month"
+              subtitle="Last 6 months"
+              data={charts.bookingsByMonth}
+            />
+            <CategoryBreakdownChart
+              title="Expenses by Category"
+              subtitle="Recorded spend share"
+              data={charts.expensesByCategory}
+              currencyCode={shop.currencyCode}
+            />
+            <StatusBreakdownChart
+              title="Event Status Breakdown"
+              subtitle="All events across statuses"
+              data={charts.eventStatusBreakdown}
+            />
+          </div>
+        </s-stack>
+      </section>
+
+      <section className="ef-card">
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Upcoming Events"
+            subtitle="Next 14 days · Non-cancelled events (tap to open)"
+            icon="calendar-check"
+            actionHref="/app/calendar"
+            actionLabel="View full calendar"
+          />
+          {upcomingCalendarEvents.length === 0 ? (
+            <EmptyStateCard
+              heading="No events in the next 14 days"
+              subheading="Your schedule for the next two weeks is clear. Open the calendar or create an event."
+              actionLabel="View full calendar"
+              actionHref="/app/calendar"
+              tone="accent"
+            />
+          ) : (
+            <div className="ef-cal-strip">
+              {upcomingCalendarEvents.map((ev) => (
+                <a
+                  key={ev.id}
+                  href={`/app/events/${ev.id}`}
+                  className="ef-cal-strip-row"
+                >
+                  <div className="ef-cal-strip-main">
+                    <DateBlockBadge value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                    <div className="ef-cal-strip-info">
+                      <span className="ef-cal-strip-title">{ev.name}</span>
+                      <span className="ef-cal-strip-meta">
+                        {ev.dateFormatted}
+                        {ev.startTimeFormatted ? ` · ${ev.startTimeFormatted}` : ""}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="ef-cal-strip-status">
+                    <EventStatusBadge status={ev.status} />
+                  </div>
+                </a>
+              ))}
+            </div>
+          )}
+        </s-stack>
+      </section>
+
+      <section className="ef-card">
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Recent Bookings"
+            subtitle="Latest storefront & manual bookings"
+            icon="order"
+            actionHref="/app/bookings"
+            actionLabel="View all"
+          />
+          {recentBookings.length === 0 ? (
+            <EmptyStateCard
+              heading="No bookings yet"
+              subheading="Bookings created from Shopify storefront orders will appear here automatically."
+              actionLabel="Go to Bookings"
+              actionHref="/app/bookings"
+              tone="accent"
+            />
+          ) : (
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Customer</s-table-header>
+                  <s-table-header>Order</s-table-header>
+                  <s-table-header>Event Type</s-table-header>
+                  <s-table-header>Date</s-table-header>
+                  <s-table-header format="numeric">Amount</s-table-header>
+                  <s-table-header>Status</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {recentBookings.map((b, idx) => (
+                    <s-table-row key={b.id}>
+                      <s-table-cell>
+                        <span className="ef-tabular">{idx + 1}</span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <InitialsAvatar name={b.customerName} />
+                          <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>{b.orderName}</s-table-cell>
+                      <s-table-cell>{b.eventType}</s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay amount={b.bookingAmount} currencyCode={b.currencyCode} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <BookingStatusBadge status={b.status} />
+                      </s-table-cell>
+                    </s-table-row>
                   ))}
-                </div>
-              )}
-            </s-stack>
-          </section>
-        </div>
+                </s-table-body>
+              </s-table>
+            </div>
+          )}
+        </s-stack>
+      </section>
+
+      <section className="ef-card">
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Recent Events"
+            subtitle="Latest created events (all statuses, including manual events)"
+            icon="calendar"
+            actionHref="/app/events"
+            actionLabel="View all"
+          />
+          {recentEvents.length === 0 ? (
+            <EmptyStateCard
+              heading="No events yet"
+              subheading="Create an event manually or convert a confirmed booking to track it here."
+              actionLabel="Create Event"
+              actionHref="/app/events/new"
+              tone="accent"
+            />
+          ) : (
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Event</s-table-header>
+                  <s-table-header>Customer</s-table-header>
+                  <s-table-header>Type</s-table-header>
+                  <s-table-header>Date</s-table-header>
+                  <s-table-header format="numeric">Amount</s-table-header>
+                  <s-table-header>Source</s-table-header>
+                  <s-table-header>Status</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {recentEvents.map((ev, idx) => (
+                    <s-table-row key={ev.id}>
+                      <s-table-cell>
+                        <span className="ef-tabular">{idx + 1}</span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                      </s-table-cell>
+                      <s-table-cell>{ev.customerName}</s-table-cell>
+                      <s-table-cell>{ev.eventType}</s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay amount={ev.sellingAmount} currencyCode={ev.currencyCode} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-badge tone={ev.source === "Booking" ? "info" : "neutral"}>
+                          {ev.source}
+                        </s-badge>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <EventStatusBadge status={ev.status} />
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </s-table>
+            </div>
+          )}
+        </s-stack>
+      </section>
+
+      <section className="ef-card">
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Pending Tasks"
+            subtitle="Overdue tasks shown first"
+            icon="clipboard-checklist"
+            actionHref="/app/tasks?status=OPEN"
+            actionLabel="View all"
+          />
+          {pendingTasks.length === 0 ? (
+            <EmptyStateCard
+              heading="No pending tasks"
+              subheading="Create tasks for your events to stay ahead of deadlines."
+              actionLabel="View Tasks"
+              actionHref="/app/tasks"
+              tone="warning"
+            />
+          ) : (
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Task</s-table-header>
+                  <s-table-header>Event</s-table-header>
+                  <s-table-header>Due Date</s-table-header>
+                  <s-table-header>Priority</s-table-header>
+                  <s-table-header>Status</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {pendingTasks.map((t, idx) => (
+                    <s-table-row key={t.id}>
+                      <s-table-cell>
+                        <span className="ef-tabular">{idx + 1}</span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-100">
+                          {t.isOverdue ? <OverdueBadge /> : null}
+                          <s-link href="/app/tasks">{t.title}</s-link>
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <TaskPriorityBadge priority={t.priority} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <TaskStatusBadge status={t.status} />
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </s-table>
+            </div>
+          )}
+        </s-stack>
+      </section>
+
+      <section className="ef-card">
+        <s-stack direction="block" gap="base">
+          <SectionHeader
+            title="Recent Expenses"
+            subtitle="Newest recorded event expenses"
+            icon="receipt-rupee"
+            actionHref="/app/expenses"
+            actionLabel="View all"
+          />
+          {recentExpenses.length === 0 ? (
+            <EmptyStateCard
+              heading="No expenses recorded"
+              subheading="Record event expenses to compare estimated budget against actual spending."
+              actionLabel="Go to Expenses"
+              actionHref="/app/expenses"
+              tone="warning"
+            />
+          ) : (
+            <div className="ef-table-wrap">
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Expense</s-table-header>
+                  <s-table-header>Event</s-table-header>
+                  <s-table-header>Category</s-table-header>
+                  <s-table-header>Date</s-table-header>
+                  <s-table-header format="numeric">Amount</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {recentExpenses.map((ex, idx) => (
+                    <s-table-row key={ex.id}>
+                      <s-table-cell>
+                        <span className="ef-tabular">{idx + 1}</span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-link href="/app/expenses">{ex.title}</s-link>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-link href={`/app/events/${ex.eventId}`}>{ex.eventName}</s-link>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <ExpenseCategoryBadge category={ex.category} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <DateDisplay value={ex.expenseDate} ianaTimezone={shop.ianaTimezone} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay amount={ex.amount} currencyCode={ex.currencyCode} />
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+                </s-table-body>
+              </s-table>
+            </div>
+          )}
+        </s-stack>
+      </section>
+
+      <section className="ef-card">
+        <s-stack direction="block" gap="base">
+          <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+            <SectionHeader
+              title="How to set up EventFlow"
+              subtitle="Quick store setup guide (works with read_orders and read_products only)"
+              icon="info"
+            />
+            {setupChecklist.dismissed ? (
+              <s-button
+                variant="secondary"
+                disabled={isUpdatingSetup}
+                onClick={() =>
+                  submitSetup({ intent: "dismissChecklist", dismissed: "false" })
+                }
+              >
+                Show Get Started Checklist
+              </s-button>
+            ) : null}
+          </s-stack>
+          <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+            <div className="ef-muted-panel">
+              <s-stack direction="block" gap="small-100">
+                <s-heading>1. Tag your package</s-heading>
+                <s-text color="subdued">
+                  In Shopify Products, add the tag <code>eventflow-package</code> to each service/event product.
+                </s-text>
+              </s-stack>
+            </div>
+            <div className="ef-muted-panel">
+              <s-stack direction="block" gap="small-100">
+                <s-heading>2. Add Theme Block</s-heading>
+                <s-text color="subdued">
+                  In Theme Editor &rarr; Default Product template, add the <strong>EventFlow Booking Form</strong> app block and save.
+                </s-text>
+              </s-stack>
+            </div>
+            <div className="ef-muted-panel">
+              <s-stack direction="block" gap="small-100">
+                <s-heading>3. Test &amp; Sync</s-heading>
+                <s-text color="subdued">
+                  Place a storefront test order; EventFlow creates the booking automatically (or click <strong>Sync Shopify orders</strong> on Bookings).
+                </s-text>
+              </s-stack>
+            </div>
+            <div className="ef-muted-panel">
+              <s-stack direction="block" gap="small-100">
+                <s-heading>4. Convert &amp; Manage</s-heading>
+                <s-text color="subdued">
+                  Confirm the booking and click <strong>Convert to Event</strong> to manage vendors, tasks, expenses, and customer payments.
+                </s-text>
+              </s-stack>
+            </div>
+          </s-grid>
+        </s-stack>
+      </section>
       </s-stack>
     </s-page>
   );
