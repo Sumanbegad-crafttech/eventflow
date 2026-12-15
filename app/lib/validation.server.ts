@@ -4,6 +4,23 @@ import { MIN_EVENT_ESTIMATED_BUDGET } from "./event-form-validation";
 
 const DECIMAL_PATTERN = /^\d+(\.\d{1,2})?$/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const START_TIME_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/;
+
+function optionalStartTimeField(label: string) {
+  return z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : null))
+    .refine((val) => val === null || START_TIME_PATTERN.test(val), {
+      message: `${label} must be a valid 24-hour time (HH:MM)`,
+    })
+    .transform((val) => {
+      if (val === null) return null;
+      const [h, m] = val.split(":");
+      return `${h.padStart(2, "0")}:${m}`;
+    });
+}
 
 function optionalTrimmedString(maxLen: number) {
   return z
@@ -173,6 +190,7 @@ export const createEventSchema = z
     customerPhone: optionalTrimmedString(40),
     eventType: requiredTrimmedString("Event Type", 80),
     eventDate: isoDateField("Event Date"),
+    startTime: optionalStartTimeField("Start Time"),
     eventLocation: requiredTrimmedString("Event Location", 200),
     guestCount: z.coerce
       .number()
@@ -200,6 +218,7 @@ export const updateEventSchema = z.object({
   name: requiredTrimmedString("Event Name", 160),
   eventType: requiredTrimmedString("Event Type", 80),
   eventDate: isoDateField("Event Date"),
+  startTime: optionalStartTimeField("Start Time"),
   eventLocation: requiredTrimmedString("Event Location", 200),
   guestCount: z.coerce
     .number()
@@ -237,6 +256,10 @@ export function parseUpdateEventWithSavedBudget(
   }
   return parsed;
 }
+
+export const eventNotesSchema = z.object({
+  notes: optionalTrimmedString(2000),
+});
 
 export const assignVendorSchema = z.object({
   vendorId: requiredTrimmedString("Vendor", 64),

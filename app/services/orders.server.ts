@@ -5,6 +5,7 @@ import {
   EVENTFLOW_PACKAGE_TAG,
   EVENTFLOW_PROPERTY_KEYS,
 } from "../lib/booking-properties";
+import { normalizeStartTime } from "../lib/format";
 import type { AdminGraphqlClient } from "../models/shop-sync.server";
 
 export interface RawProperty {
@@ -140,6 +141,8 @@ export function extractValidatedBookingData(
   const eventDate = parseStrictIsoDate(rawEventDate);
   if (!eventDate) hasMissingDetails = true;
 
+  const startTime = normalizeStartTime(props[EVENTFLOW_PROPERTY_KEYS.START_TIME]);
+
   const rawLocation = clampString(props[EVENTFLOW_PROPERTY_KEYS.EVENT_LOCATION], 200);
   const eventLocation = rawLocation;
   if (!rawLocation) hasMissingDetails = true;
@@ -171,6 +174,7 @@ export function extractValidatedBookingData(
     customerPhone,
     eventType,
     eventDate,
+    startTime,
     eventLocation,
     guestCount,
     packageTitle,
@@ -622,6 +626,7 @@ export async function processNormalizedOrder(params: {
             customerPhone: extracted.customerPhone,
             eventType: extracted.eventType,
             eventDate: extracted.eventDate,
+            startTime: extracted.startTime,
             eventLocation: extracted.eventLocation,
             guestCount: extracted.guestCount,
             packageProductId: item.productId,

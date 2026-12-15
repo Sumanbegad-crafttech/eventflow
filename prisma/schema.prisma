@@ -154,6 +154,7 @@ model Booking {
   customerPhone          String
   eventType              String
   eventDate              DateTime?
+  startTime              String?
   eventLocation          String
   guestCount             Int           @default(1)
   packageProductId       String?
@@ -189,6 +190,7 @@ model Event {
   name            String
   eventType       String
   eventDate       DateTime
+  startTime       String?
   eventLocation   String
   guestCount      Int
   packageTitle    String?

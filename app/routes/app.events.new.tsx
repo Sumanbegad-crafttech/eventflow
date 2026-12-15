@@ -70,6 +70,7 @@ export default function NewEventPage() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [eventType, setEventType] = useState("Wedding");
   const [eventDate, setEventDate] = useState("");
+  const [startTime, setStartTime] = useState("");
   const [eventLocation, setEventLocation] = useState("");
   const [guestCount, setGuestCount] = useState("50");
   const [packageTitle, setPackageTitle] = useState("");
@@ -99,6 +100,7 @@ export default function NewEventPage() {
     fd.set("customerPhone", customerPhone);
     fd.set("eventType", eventType);
     fd.set("eventDate", eventDate);
+    fd.set("startTime", startTime);
     fd.set("eventLocation", eventLocation);
     fd.set("guestCount", guestCount);
     fd.set("packageTitle", packageTitle);
@@ -169,6 +171,25 @@ export default function NewEventPage() {
                   error={fieldErrors?.eventDate}
                   required
                 />
+                <div className="ef-native-field">
+                  <label className="ef-native-label" htmlFor="ef-new-start-time">
+                    Start Time (optional)
+                  </label>
+                  <input
+                    id="ef-new-start-time"
+                    className="ef-native-input"
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.currentTarget.value)}
+                  />
+                  {fieldErrors?.startTime ? (
+                    <span className="ef-native-error">{fieldErrors.startTime}</span>
+                  ) : (
+                    <span className="ef-native-hint">
+                      Shown in store timezone ({shop.ianaTimezone || "Asia/Kolkata"})
+                    </span>
+                  )}
+                </div>
                 <s-text-field
                   label="Event Location"
                   autocomplete="off"

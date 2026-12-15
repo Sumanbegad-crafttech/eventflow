@@ -11,6 +11,7 @@ import {
   assignVendorToEvent,
   deleteEvent,
   removeVendorFromEventWithSummary,
+  updateEventNotes,
   updateEventStatus,
   updateEventVendor,
 } from "../models/event.server";
@@ -19,6 +20,7 @@ import { createExpense, deleteExpense, updateExpense } from "../models/expense.s
 import { createEventPayment, deleteEventPayment } from "../models/event-payment.server";
 import {
   assignVendorSchema,
+  eventNotesSchema,
   eventPaymentFormSchema,
   eventStatusEnum,
   expenseFormSchema,
@@ -27,6 +29,7 @@ import {
   taskStatusEnum,
   updateEventVendorSchema,
 } from "../lib/validation.server";
+import { buildWhatsAppUrl } from "../lib/whatsapp";
 import {
   calculateCustomerPaymentsSummary,
   calculateEventMetrics,
@@ -39,6 +42,7 @@ import {
   EXPENSE_CATEGORY_LABELS,
   formatDate,
   formatMoney,
+  formatStartTime,
   getShopTodayStartUtc,
   getUtcDayBounds,
   mapVendorCategoryToExpenseCategory,
@@ -263,6 +267,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       name: event.name,
       eventType: event.eventType,
       eventDate: event.eventDate.toISOString(),
+      startTimeFormatted: formatStartTime(event.startTime, shop.ianaTimezone),
       daysUntilLabel,
       eventLocation: event.eventLocation,
       guestCount: event.guestCount,
@@ -382,6 +387,30 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       ok: true,
       intent,
       toast: "Event status updated.",
+    } satisfies ActionResponse);
+  }
+
+  if (intent === "updateNotes") {
+    const parsed = parseFormWithSchema(formData, eventNotesSchema);
+    if (!parsed.ok) {
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError: parsed.formError,
+          fieldErrors: parsed.fieldErrors,
+        } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    const ok = await updateEventNotes(shop.id, eventId, parsed.data.notes);
+    if (!ok) {
+      throw new Response("Event not found", { status: 404 });
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Event notes saved.",
     } satisfies ActionResponse);
   }
 
@@ -602,6 +631,7 @@ export default function EventDetailPage() {
   const shopify = useAppBridge();
 
   const [eventStatus, setEventStatus] = useState(event.status);
+  const [eventNotesInput, setEventNotesInput] = useState(event.notes ?? "");
   const [activeTab, setActiveTab] = useState<
     "all" | "overview" | "financials" | "payments" | "vendors" | "tasks" | "expenses"
   >("all");
@@ -652,6 +682,10 @@ export default function EventDetailPage() {
   useEffect(() => {
     setEventStatus(event.status);
   }, [event.status]);
+
+  useEffect(() => {
+    setEventNotesInput(event.notes ?? "");
+  }, [event.notes]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) {
@@ -756,6 +790,9 @@ export default function EventDetailPage() {
                     <s-stack direction="inline" alignItems="center" gap="small-100">
                       <s-icon type="calendar" size="small" />
                       <DateDisplay value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
+                      {event.startTimeFormatted ? (
+                        <s-text color="subdued">· {event.startTimeFormatted}</s-text>
+                      ) : null}
                     </s-stack>
                     <s-stack direction="inline" alignItems="center" gap="small-100">
                       <s-icon type="location" size="small" />
@@ -1196,6 +1233,9 @@ export default function EventDetailPage() {
                   <s-stack direction="block" gap="small-100">
                     <s-text color="subdued">Event Date</s-text>
                     <DateDisplay value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
+                    {event.startTimeFormatted ? (
+                      <s-text color="subdued">Start time: {event.startTimeFormatted}</s-text>
+                    ) : null}
                   </s-stack>
                   <s-stack direction="block" gap="small-100">
                     <s-text color="subdued">Location</s-text>
@@ -1223,14 +1263,34 @@ export default function EventDetailPage() {
                   ) : null}
                 </s-grid>
 
-                <s-stack direction="block" gap="small-100">
-                  <s-text color="subdued">Notes</s-text>
-                  <div className="ef-quote-box">
-                    {event.notes ? (
-                      <span>{event.notes}</span>
-                    ) : (
-                      <span className="ef-muted">No event notes added yet.</span>
-                    )}
+                <s-stack direction="block" gap="small-200">
+                  <s-text-area
+                    label="Event Notes"
+                    autocomplete="off"
+                    value={eventNotesInput}
+                    rows={4}
+                    maxLength={2000}
+                    details="Add planning details, timing notes, or venue instructions (max 2,000 characters)."
+                    error={
+                      fetcher.data && !fetcher.data.ok && fetcher.data.intent === "updateNotes"
+                        ? fieldErrors?.notes
+                        : undefined
+                    }
+                    onInput={(e) => setEventNotesInput(e.currentTarget.value ?? "")}
+                  />
+                  <div>
+                    <s-button
+                      variant="secondary"
+                      icon="check-circle"
+                      onClick={() =>
+                        submitForm({ intent: "updateNotes", notes: eventNotesInput })
+                      }
+                      {...(isSubmitting && fetcher.formData?.get("intent") === "updateNotes"
+                        ? { loading: true }
+                        : {})}
+                    >
+                      Save Notes
+                    </s-button>
                   </div>
                 </s-stack>
               </s-stack>
@@ -1272,6 +1332,24 @@ export default function EventDetailPage() {
                         Call
                       </s-button>
                     ) : null}
+                    {(() => {
+                      const waUrl = buildWhatsAppUrl({
+                        phone: event.customer.phone,
+                        customerName: event.customer.fullName,
+                        eventName: event.name,
+                        eventDateFormatted: formatDate(event.eventDate, shop.ianaTimezone),
+                      });
+                      return waUrl ? (
+                        <s-button
+                          variant="secondary"
+                          icon="chat"
+                          href={waUrl}
+                          target="_blank"
+                        >
+                          WhatsApp
+                        </s-button>
+                      ) : null;
+                    })()}
                   </s-stack>
                 ) : null}
               </s-stack>

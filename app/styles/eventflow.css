@@ -978,6 +978,45 @@
   }
 }
 
+.ef-native-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ef-native-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ef-text);
+}
+
+.ef-native-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: var(--ef-text);
+  background: var(--ef-surface);
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-sm);
+}
+
+.ef-native-input:focus-visible {
+  outline: 2px solid var(--ef-accent);
+  outline-offset: 1px;
+}
+
+.ef-native-hint {
+  font-size: 0.75rem;
+  color: var(--ef-text-subdued);
+}
+
+.ef-native-error {
+  font-size: 0.75rem;
+  color: var(--ef-critical);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ef-kpi-card,
   .ef-chip-link-wrap,

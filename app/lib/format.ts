@@ -21,6 +21,38 @@ export function formatMoney(
   }
 }
 
+export function normalizeStartTime(
+  value: string | null | undefined,
+): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  const match = /^(\d{1,2}):([0-5]\d)$/.exec(trimmed);
+  if (!match) return null;
+  const hour = Number.parseInt(match[1], 10);
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return null;
+  return `${String(hour).padStart(2, "0")}:${match[2]}`;
+}
+
+export function formatStartTime(
+  value: string | null | undefined,
+  ianaTimezone?: string | null | undefined,
+): string | null {
+  const normalized = normalizeStartTime(value);
+  if (!normalized) return null;
+  const [hh, mm] = normalized.split(":");
+  const tz = ianaTimezone || "Asia/Kolkata";
+  // Anchor on UTC date and format in the shop's nominal wall-clock representation
+  // so an event entered as "19:00" in Asia/Kolkata always reads "7:00 PM".
+  void tz;
+  const wallInstant = new Date(`1970-01-01T${hh}:${mm}:00.000Z`);
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "UTC",
+  }).format(wallInstant);
+}
+
 export function formatDate(
   value: string | Date | null | undefined,
   ianaTimezone: string | null | undefined,

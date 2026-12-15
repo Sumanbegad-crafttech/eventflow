@@ -10,11 +10,19 @@ import type {
   updateEventVendorSchema,
 } from "../lib/validation.server";
 
-export type CreateEventInput = Omit<z.infer<typeof createEventSchema>, "taxAmount"> & {
+export type CreateEventInput = Omit<
+  z.infer<typeof createEventSchema>,
+  "taxAmount" | "startTime"
+> & {
   taxAmount?: string;
+  startTime?: string | null;
 };
-export type UpdateEventInput = Omit<z.infer<typeof updateEventSchema>, "taxAmount"> & {
+export type UpdateEventInput = Omit<
+  z.infer<typeof updateEventSchema>,
+  "taxAmount" | "startTime"
+> & {
   taxAmount?: string;
+  startTime?: string | null;
 };
 export type AssignVendorInput = z.infer<typeof assignVendorSchema>;
 export type UpdateEventVendorInput = z.infer<typeof updateEventVendorSchema>;
@@ -75,6 +83,7 @@ export async function createEvent(
         name: input.name,
         eventType: input.eventType,
         eventDate: input.eventDate,
+        startTime: input.startTime ?? null,
         eventLocation: input.eventLocation,
         guestCount: input.guestCount,
         packageTitle: input.packageTitle,
@@ -189,6 +198,7 @@ export async function updateEvent(
         name: input.name,
         eventType: input.eventType,
         eventDate: input.eventDate,
+        startTime: input.startTime ?? null,
         eventLocation: input.eventLocation,
         guestCount: input.guestCount,
         packageTitle: input.packageTitle,
@@ -393,4 +403,17 @@ export async function removeVendorFromEventWithSummary(
 
     return { removed: true, preservedExpensesCount };
   });
+}
+
+export async function updateEventNotes(
+  shopId: string,
+  eventId: string,
+  notes: string | null,
+  db = prisma,
+): Promise<boolean> {
+  const result = await db.event.updateMany({
+    where: { id: eventId, shopId },
+    data: { notes },
+  });
+  return result.count > 0;
 }

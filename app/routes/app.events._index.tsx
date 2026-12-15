@@ -11,7 +11,7 @@ import {
   shouldRevealProfit,
   sumDecimals,
 } from "../lib/finance.server";
-import { EVENT_STATUS_LABELS } from "../lib/format";
+import { EVENT_STATUS_LABELS, formatStartTime } from "../lib/format";
 import {
   FilterDateField,
   FilterTextField,
@@ -112,6 +112,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         customerName: ev.customer.fullName,
         eventType: ev.eventType,
         eventDate: ev.eventDate.toISOString(),
+        startTimeFormatted: formatStartTime(ev.startTime, shop.ianaTimezone),
         eventLocation: ev.eventLocation,
         guestCount: ev.guestCount,
         sellingAmount: ev.sellingAmount.toFixed(2),
@@ -370,6 +371,7 @@ export default function EventsListPage() {
                             <s-text color="subdued">
                               #{(filters.page - 1) * pageSize + idx + 1} ·{" "}
                               <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                              {ev.startTimeFormatted ? ` · ${ev.startTimeFormatted}` : ""}
                             </s-text>
                           </s-stack>
                         </s-stack>
@@ -504,7 +506,12 @@ export default function EventsListPage() {
                         </s-stack>
                       </s-table-cell>
                       <s-table-cell>
-                        <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                        <s-stack direction="block" gap="small-100">
+                          <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                          {ev.startTimeFormatted ? (
+                            <s-text color="subdued">{ev.startTimeFormatted}</s-text>
+                          ) : null}
+                        </s-stack>
                       </s-table-cell>
                       <s-table-cell>
                         <MoneyDisplay

@@ -6,6 +6,8 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { convertBookingToEvent, transitionBookingStatus } from "../models/booking.server";
+import { formatDate, formatStartTime } from "../lib/format";
+import { buildWhatsAppUrl } from "../lib/whatsapp";
 import { BookingStatusBadge, ShopifyPaymentBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
@@ -53,6 +55,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       customerPhone: booking.customerPhone,
       eventType: booking.eventType,
       eventDate: booking.eventDate?.toISOString() ?? null,
+      startTimeFormatted: formatStartTime(booking.startTime, shop.ianaTimezone),
       eventLocation: booking.eventLocation,
       guestCount: booking.guestCount,
       packageTitle: booking.packageTitle,
@@ -289,6 +292,9 @@ export default function BookingDetailPage() {
                   <s-stack direction="block" gap="small-100">
                     <s-text color="subdued">Event Date</s-text>
                     <DateDisplay value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
+                    {booking.startTimeFormatted ? (
+                      <s-text color="subdued">{booking.startTimeFormatted}</s-text>
+                    ) : null}
                   </s-stack>
                 </s-stack>
                 <s-stack direction="block" gap="small-100">
@@ -370,6 +376,26 @@ export default function BookingDetailPage() {
                       Call
                     </s-button>
                   ) : null}
+                  {(() => {
+                    const waUrl = buildWhatsAppUrl({
+                      phone: booking.customerPhone,
+                      customerName: booking.customerName,
+                      eventName: `${booking.eventType} (${booking.packageTitle})`,
+                      eventDateFormatted: booking.eventDate
+                        ? formatDate(booking.eventDate, shop.ianaTimezone)
+                        : null,
+                    });
+                    return waUrl ? (
+                      <s-button
+                        variant="secondary"
+                        icon="chat"
+                        href={waUrl}
+                        target="_blank"
+                      >
+                        WhatsApp
+                      </s-button>
+                    ) : null;
+                  })()}
                 </s-stack>
               </s-stack>
             </s-stack>

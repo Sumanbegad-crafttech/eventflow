@@ -42,6 +42,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       name: event.name,
       eventType: event.eventType,
       eventDate: event.eventDate.toISOString().slice(0, 10),
+      startTime: event.startTime ?? "",
       eventLocation: event.eventLocation,
       guestCount: String(event.guestCount),
       packageTitle: event.packageTitle ?? "",
@@ -124,12 +125,13 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 };
 
 export default function EditEventPage() {
-  const { event } = useLoaderData<typeof loader>();
+  const { shop, event } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
 
   const [name, setName] = useState(event.name);
   const [eventType, setEventType] = useState(event.eventType);
   const [eventDate, setEventDate] = useState(event.eventDate);
+  const [startTime, setStartTime] = useState(event.startTime);
   const [eventLocation, setEventLocation] = useState(event.eventLocation);
   const [guestCount, setGuestCount] = useState(event.guestCount);
   const [packageTitle, setPackageTitle] = useState(event.packageTitle);
@@ -160,6 +162,7 @@ export default function EditEventPage() {
     fd.set("name", name);
     fd.set("eventType", eventType);
     fd.set("eventDate", eventDate);
+    fd.set("startTime", startTime);
     fd.set("eventLocation", eventLocation);
     fd.set("guestCount", guestCount);
     fd.set("packageTitle", packageTitle);
@@ -233,6 +236,25 @@ export default function EditEventPage() {
                   details="Changing the date validates assigned vendor availability"
                   required
                 />
+                <div className="ef-native-field">
+                  <label className="ef-native-label" htmlFor="ef-edit-start-time">
+                    Start Time (optional)
+                  </label>
+                  <input
+                    id="ef-edit-start-time"
+                    className="ef-native-input"
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.currentTarget.value)}
+                  />
+                  {fieldErrors?.startTime ? (
+                    <span className="ef-native-error">{fieldErrors.startTime}</span>
+                  ) : (
+                    <span className="ef-native-hint">
+                      Shown in store timezone ({shop.ianaTimezone || "Asia/Kolkata"})
+                    </span>
+                  )}
+                </div>
                 <s-text-field
                   label="Event Location"
                   autocomplete="off"

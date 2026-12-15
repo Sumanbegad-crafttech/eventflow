@@ -120,6 +120,7 @@
       var phone = String(form.phone.value || "").trim();
       var eventType = String(form.event_type.value || "").trim();
       var eventDate = String(form.event_date.value || "").trim();
+      var startTime = form.start_time ? String(form.start_time.value || "").trim() : "";
       var eventLocation = String(form.event_location.value || "").trim();
       var guestsRaw = String(form.guests.value || "").trim();
       var requirements = String(form.additional_requirements.value || "").trim();
@@ -207,6 +208,7 @@
                   _ef_name: fullName,
                   _ef_email: email,
                   _ef_phone: phone,
+                  _ef_start_time: startTime,
                   _ef_requirements: requirements,
                 },
               },

@@ -111,6 +111,7 @@ export async function convertBookingToEvent(
         name: `${booking.customerName} — ${booking.eventType}`,
         eventType: booking.eventType,
         eventDate,
+        startTime: booking.startTime,
         eventLocation: booking.eventLocation || "TBD",
         guestCount: Math.max(1, booking.guestCount),
         packageTitle: booking.packageTitle,
