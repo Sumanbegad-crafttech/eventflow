@@ -10,8 +10,12 @@ import type {
   updateEventVendorSchema,
 } from "../lib/validation.server";
 
-export type CreateEventInput = z.infer<typeof createEventSchema>;
-export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+export type CreateEventInput = Omit<z.infer<typeof createEventSchema>, "taxAmount"> & {
+  taxAmount?: string;
+};
+export type UpdateEventInput = Omit<z.infer<typeof updateEventSchema>, "taxAmount"> & {
+  taxAmount?: string;
+};
 export type AssignVendorInput = z.infer<typeof assignVendorSchema>;
 export type UpdateEventVendorInput = z.infer<typeof updateEventVendorSchema>;
 
@@ -75,6 +79,7 @@ export async function createEvent(
         guestCount: input.guestCount,
         packageTitle: input.packageTitle,
         sellingAmount: new Prisma.Decimal(input.sellingAmount),
+        taxAmount: new Prisma.Decimal(input.taxAmount ?? "0.00"),
         estimatedBudget: new Prisma.Decimal(input.estimatedBudget),
         currencyCode,
         status: input.status,
@@ -188,6 +193,7 @@ export async function updateEvent(
         guestCount: input.guestCount,
         packageTitle: input.packageTitle,
         sellingAmount: new Prisma.Decimal(input.sellingAmount),
+        taxAmount: new Prisma.Decimal(input.taxAmount ?? "0.00"),
         estimatedBudget: new Prisma.Decimal(input.estimatedBudget),
         status: input.status,
         notes: input.notes,

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Decimal } from "decimal.js";
+import { MIN_EVENT_ESTIMATED_BUDGET } from "./event-form-validation";
 
 const DECIMAL_PATTERN = /^\d+(\.\d{1,2})?$/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -60,6 +61,21 @@ function optionalMoneyString(label: string) {
       message: `${label} must be a valid number with at most 2 decimal places`,
     })
     .transform((val) => (val === null ? null : new Decimal(val).toFixed(2)));
+}
+
+function optionalDefaultZeroMoneyString(label: string) {
+  return z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : "0.00"))
+    .refine((val) => DECIMAL_PATTERN.test(val), {
+      message: `${label} must be a valid number with at most 2 decimal places`,
+    })
+    .refine((val) => new Decimal(val).gte(0), {
+      message: `${label} cannot be negative`,
+    })
+    .transform((val) => new Decimal(val).toFixed(2));
 }
 
 function isoDateField(label: string) {
@@ -165,7 +181,8 @@ export const createEventSchema = z
       .max(100000, "Guest count must be at most 100,000"),
     packageTitle: optionalTrimmedString(160),
     sellingAmount: moneyString("Selling Amount"),
-    estimatedBudget: moneyString("Estimated Budget", { min: 500 }),
+    taxAmount: optionalDefaultZeroMoneyString("Tax included in price (GST)"),
+    estimatedBudget: moneyString("Estimated Budget", { min: MIN_EVENT_ESTIMATED_BUDGET }),
     status: eventStatusEnum.default("NEW"),
     notes: optionalTrimmedString(2000),
   })
@@ -191,10 +208,35 @@ export const updateEventSchema = z.object({
     .max(100000, "Guest count must be at most 100,000"),
   packageTitle: optionalTrimmedString(160),
   sellingAmount: moneyString("Selling Amount"),
-  estimatedBudget: moneyString("Estimated Budget", { min: 500 }),
+  taxAmount: optionalDefaultZeroMoneyString("Tax included in price (GST)"),
+  estimatedBudget: moneyString("Estimated Budget"),
   status: eventStatusEnum,
   notes: optionalTrimmedString(2000),
 });
+
+/**
+ * Validates Update Event submissions while enforcing the 500 budget minimum
+ * only when the user modified Estimated Budget away from its saved DB value.
+ */
+export function parseUpdateEventWithSavedBudget(
+  formData: FormData,
+  savedEstimatedBudget: string,
+): ValidationResult<z.infer<typeof updateEventSchema>> {
+  const parsed = parseFormWithSchema(formData, updateEventSchema);
+  if (!parsed.ok) return parsed;
+
+  const submittedBudget = new Decimal(parsed.data.estimatedBudget);
+  const savedBudget = new Decimal(savedEstimatedBudget || "0");
+  if (!submittedBudget.eq(savedBudget) && submittedBudget.lt(MIN_EVENT_ESTIMATED_BUDGET)) {
+    const msg = `Estimated Budget must be at least ${MIN_EVENT_ESTIMATED_BUDGET} when changed`;
+    return {
+      ok: false,
+      fieldErrors: { estimatedBudget: msg },
+      formError: msg,
+    };
+  }
+  return parsed;
+}
 
 export const assignVendorSchema = z.object({
   vendorId: requiredTrimmedString("Vendor", 64),

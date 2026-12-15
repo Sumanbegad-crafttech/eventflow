@@ -21,6 +21,7 @@ export interface NormalizedLineItem {
   variantTitle: string | null;
   quantity: number;
   discountedLineTotal: string;
+  taxAmount?: string;
   properties: Record<string, string>;
   productTags: string[];
 }
@@ -202,6 +203,10 @@ interface WebhookLineItemPayload {
     amount?: string | null;
     amount_set?: { shop_money?: { amount?: string | null } | null } | null;
   }> | null;
+  tax_lines?: Array<{
+    price?: string | null;
+    price_set?: { shop_money?: { amount?: string | null } | null } | null;
+  }> | null;
   properties?: RawProperty[] | null;
 }
 
@@ -213,8 +218,10 @@ export interface WebhookOrderPayload {
   fulfillment_status?: string | null;
   cancelled_at?: string | null;
   total_price?: string | null;
+  total_tax?: string | null;
   currency?: string | null;
   total_price_set?: { shop_money?: { amount?: string | null; currency_code?: string | null } | null } | null;
+  total_tax_set?: { shop_money?: { amount?: string | null } | null } | null;
   email?: string | null;
   contact_email?: string | null;
   phone?: string | null;
@@ -253,6 +260,31 @@ function computeWebhookDiscountedLineTotal(item: WebhookLineItemPayload): string
   return (net.lt(0) ? new Decimal(0) : net).toFixed(2);
 }
 
+function computeLineItemTaxAmount(params: {
+  lineTaxAmounts: Array<string | null | undefined>;
+  lineNetTotal: string;
+  orderTotalTax: string;
+  allLinesNetTotalSum: Decimal;
+}): string {
+  const directTax = params.lineTaxAmounts.reduce<Decimal>(
+    (acc, val) => acc.plus(new Decimal(val || "0")),
+    new Decimal(0),
+  );
+  if (directTax.gt(0)) {
+    return (directTax.lt(0) ? new Decimal(0) : directTax).toFixed(2);
+  }
+  const orderTax = new Decimal(params.orderTotalTax || "0");
+  const lineNet = new Decimal(params.lineNetTotal || "0");
+  if (orderTax.gt(0) && lineNet.gt(0) && params.allLinesNetTotalSum.gt(0)) {
+    return orderTax
+      .times(lineNet)
+      .div(params.allLinesNetTotalSum)
+      .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      .toFixed(2);
+  }
+  return "0.00";
+}
+
 export function normalizeWebhookOrderPayload(
   payload: WebhookOrderPayload,
   productTagsByProductGid: Record<string, string[]> = {},
@@ -286,9 +318,28 @@ export function normalizeWebhookOrderPayload(
   const totalPrice = new Decimal(
     payload.total_price_set?.shop_money?.amount ?? payload.total_price ?? "0",
   ).toFixed(2);
+  const orderTotalTax = new Decimal(
+    payload.total_tax_set?.shop_money?.amount ?? payload.total_tax ?? "0",
+  ).toFixed(2);
 
-  const lineItems: NormalizedLineItem[] = (payload.line_items ?? []).map((li) => {
+  const rawLineItems = payload.line_items ?? [];
+  const lineNets = rawLineItems.map((li) => computeWebhookDiscountedLineTotal(li));
+  const allLinesNetTotalSum = lineNets.reduce<Decimal>(
+    (acc, amt) => acc.plus(new Decimal(amt)),
+    new Decimal(0),
+  );
+
+  const lineItems: NormalizedLineItem[] = rawLineItems.map((li, idx) => {
     const productGid = toProductGid(li.product_id);
+    const discountedLineTotal = lineNets[idx];
+    const taxAmount = computeLineItemTaxAmount({
+      lineTaxAmounts: (li.tax_lines ?? []).map(
+        (tl) => tl.price_set?.shop_money?.amount ?? tl.price,
+      ),
+      lineNetTotal: discountedLineTotal,
+      orderTotalTax,
+      allLinesNetTotalSum,
+    });
     return {
       shopifyLineItemId: li.admin_graphql_api_id
         ? String(li.admin_graphql_api_id)
@@ -298,7 +349,8 @@ export function normalizeWebhookOrderPayload(
       title: li.title?.trim() || "Event Package",
       variantTitle: li.variant_title?.trim() || null,
       quantity: Math.max(1, Number(li.quantity ?? 1) || 1),
-      discountedLineTotal: computeWebhookDiscountedLineTotal(li),
+      discountedLineTotal,
+      taxAmount,
       properties: buildPropertyMap(li.properties),
       productTags: productGid ? productTagsByProductGid[productGid] ?? [] : [],
     };
@@ -576,6 +628,7 @@ export async function processNormalizedOrder(params: {
             packageVariantId: item.variantId,
             packageTitle: extracted.packageTitle,
             bookingAmount: new Prisma.Decimal(item.discountedLineTotal),
+            taxAmount: new Prisma.Decimal(item.taxAmount ?? "0.00"),
             currencyCode: params.order.currencyCode || shop.currencyCode || "USD",
             additionalRequirements: extracted.additionalRequirements,
             hasMissingDetails: extracted.hasMissingDetails,
@@ -623,6 +676,11 @@ const SYNC_ORDERS_QUERY = `#graphql
             currencyCode
           }
         }
+        totalTaxSet {
+          shopMoney {
+            amount
+          }
+        }
         lineItems(first: 50) {
           nodes {
             id
@@ -633,6 +691,13 @@ const SYNC_ORDERS_QUERY = `#graphql
               shopMoney {
                 amount
                 currencyCode
+              }
+            }
+            taxLines {
+              priceSet {
+                shopMoney {
+                  amount
+                }
               }
             }
             product {
@@ -666,6 +731,7 @@ interface GraphqlOrderSyncResponse {
         email: string | null;
         phone: string | null;
         totalPriceSet: { shopMoney: { amount: string; currencyCode: string } };
+        totalTaxSet?: { shopMoney: { amount: string } } | null;
         lineItems: {
           nodes: Array<{
             id: string;
@@ -673,6 +739,7 @@ interface GraphqlOrderSyncResponse {
             variantTitle: string | null;
             quantity: number;
             discountedTotalSet: { shopMoney: { amount: string; currencyCode: string } };
+            taxLines?: Array<{ priceSet: { shopMoney: { amount: string } } }>;
             product: { id: string; tags: string[] } | null;
             variant: { id: string } | null;
             customAttributes: Array<{ key: string; value: string | null }>;
@@ -738,19 +805,36 @@ export async function syncRecentShopifyOrders(params: {
           email: (node.email || "").trim().toLowerCase() || null,
           phone: (node.phone || "").trim() || null,
         },
-        lineItems: node.lineItems.nodes.map((li) => ({
-          shopifyLineItemId: li.id,
-          productId: li.product?.id ?? null,
-          variantId: li.variant?.id ?? null,
-          title: li.title,
-          variantTitle: li.variantTitle,
-          quantity: Math.max(1, li.quantity || 1),
-          discountedLineTotal: new Decimal(
-            li.discountedTotalSet.shopMoney.amount || "0",
-          ).toFixed(2),
-          properties: buildPropertyMap(li.customAttributes),
-          productTags: li.product?.tags ?? [],
-        })),
+        lineItems: (() => {
+          const orderTax = new Decimal(node.totalTaxSet?.shopMoney?.amount || "0").toFixed(2);
+          const allLinesSum = node.lineItems.nodes.reduce<Decimal>(
+            (acc, li) => acc.plus(new Decimal(li.discountedTotalSet.shopMoney.amount || "0")),
+            new Decimal(0),
+          );
+          return node.lineItems.nodes.map((li) => {
+            const discountedLineTotal = new Decimal(
+              li.discountedTotalSet.shopMoney.amount || "0",
+            ).toFixed(2);
+            const taxAmount = computeLineItemTaxAmount({
+              lineTaxAmounts: (li.taxLines ?? []).map((tl) => tl.priceSet?.shopMoney?.amount),
+              lineNetTotal: discountedLineTotal,
+              orderTotalTax: orderTax,
+              allLinesNetTotalSum: allLinesSum,
+            });
+            return {
+              shopifyLineItemId: li.id,
+              productId: li.product?.id ?? null,
+              variantId: li.variant?.id ?? null,
+              title: li.title,
+              variantTitle: li.variantTitle,
+              quantity: Math.max(1, li.quantity || 1),
+              discountedLineTotal,
+              taxAmount,
+              properties: buildPropertyMap(li.customAttributes),
+              productTags: li.product?.tags ?? [],
+            };
+          });
+        })(),
       };
 
       const res = await processNormalizedOrder({

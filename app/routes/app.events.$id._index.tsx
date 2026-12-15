@@ -25,7 +25,11 @@ import {
   taskStatusEnum,
   updateEventVendorSchema,
 } from "../lib/validation.server";
-import { calculateEventFinancials } from "../lib/finance.server";
+import {
+  calculateEventMetrics,
+  calculateEventProfitMetrics,
+  shouldRevealProfit,
+} from "../lib/finance.server";
 import { getDaysUntilLabel, getRelativeDueLabel } from "../lib/display-helpers";
 import {
   EVENT_STATUS_LABELS,
@@ -154,12 +158,23 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const assignedVendorIdSet = new Set(event.eventVendors.map((ev) => ev.vendorId));
 
   const todayStart = getShopTodayStartUtc(shop.ianaTimezone);
-  const financials = calculateEventFinancials({
+  const includeProfit = shouldRevealProfit(request);
+  const financials = calculateEventMetrics({
     sellingAmount: event.sellingAmount,
+    taxAmount: event.taxAmount,
     estimatedBudget: event.estimatedBudget,
-    expenseAmounts: event.expenses.map((ex) => ex.amount),
-    agreedVendorCharges: event.eventVendors.map((ev) => ev.agreedCharge ?? ev.vendor.charges),
+    assignments: event.eventVendors.map((ev) => ({
+      id: ev.id,
+      agreedCharge: ev.agreedCharge,
+      vendorCharges: ev.vendor.charges,
+    })),
+    expenses: event.expenses.map((ex) => ({
+      amount: ex.amount,
+    })),
   });
+  const profitFinancials = includeProfit
+    ? calculateEventProfitMetrics(financials, event.status)
+    : null;
 
   const expenseTotalsByCategory = new Map<string, number>();
   for (const ex of event.expenses) {
@@ -249,6 +264,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       })),
       expenseBreakdown,
       financials,
+      profitFinancials,
     },
   };
 };
@@ -543,18 +559,18 @@ export default function EventDetailPage() {
 
   const isSubmitting = fetcher.state !== "idle";
   const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
-  const { financials } = event;
+  const { financials, profitFinancials } = event;
   const completedTasksCount = event.tasks.filter((t) => t.status === "COMPLETED").length;
-  const estimatedBudgetNum = Number(financials.estimatedBudget);
-  const actualExpensesNum = Number(financials.actualExpenses);
+  const effectiveBudgetNum = Number(financials.effectiveBudget);
+  const paidSoFarNum = Number(financials.paidSoFar);
   const budgetTone =
-    estimatedBudgetNum > 0 && actualExpensesNum > estimatedBudgetNum
+    effectiveBudgetNum > 0 && paidSoFarNum > effectiveBudgetNum
       ? "critical"
-      : estimatedBudgetNum > 0 && actualExpensesNum / estimatedBudgetNum >= 0.8
+      : effectiveBudgetNum > 0 && paidSoFarNum / effectiveBudgetNum >= 0.8
         ? "warning"
         : "success";
-  const estProfitNum = Number(financials.estimatedProfit);
-  const actProfitNum = Number(financials.actualProfit);
+  const profitSoFarNum = profitFinancials ? Number(profitFinancials.profitSoFar) : 0;
+  const projectedProfitNum = profitFinancials ? Number(profitFinancials.projectedProfit) : 0;
 
   const showOverview = activeTab === "all" || activeTab === "overview";
   const showFinancials = activeTab === "all" || activeTab === "financials";
@@ -704,49 +720,115 @@ export default function EventDetailPage() {
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title="Financial Summary"
-                subtitle="Estimated vs Actual revenue, expenses, and profit"
+                subtitle="Revenue, effective budget, vendor commitments, and expenses"
                 icon="money"
                 topic="profit"
               />
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
-                <div className="ef-kpi-card ef-card--neutral">
-                  <div className="ef-kpi-header">
-                    <span className="ef-kpi-label">Selling Amount</span>
-                    <s-badge tone="neutral" icon="money">Revenue</s-badge>
+                {financials.hasTax ? (
+                  <>
+                    <div className="ef-kpi-card ef-card--neutral">
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">Selling amount (incl. tax)</span>
+                        <s-badge tone="neutral" icon="money">Gross</s-badge>
+                      </div>
+                      <div className="ef-kpi-value">
+                        <MoneyDisplay
+                          amount={financials.sellingAmount}
+                          currencyCode={event.currencyCode}
+                          emphasis="strong"
+                        />
+                      </div>
+                      <span className="ef-kpi-sub">Agreed client price</span>
+                    </div>
+
+                    <div className="ef-kpi-card ef-card--neutral">
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">Tax</span>
+                        <s-badge tone="neutral" icon="info">GST</s-badge>
+                      </div>
+                      <div className="ef-kpi-value">
+                        <MoneyDisplay
+                          amount={financials.taxAmount}
+                          currencyCode={event.currencyCode}
+                          emphasis="strong"
+                        />
+                      </div>
+                      <span className="ef-kpi-sub">Tax included in selling price</span>
+                    </div>
+
+                    <div className="ef-kpi-card ef-card--neutral">
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">Net revenue</span>
+                        <s-badge tone="neutral" icon="money">Revenue</s-badge>
+                      </div>
+                      <div className="ef-kpi-value">
+                        <MoneyDisplay
+                          amount={financials.revenue}
+                          currencyCode={event.currencyCode}
+                          emphasis="strong"
+                        />
+                      </div>
+                      <span className="ef-kpi-sub">Selling amount − Tax</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="ef-kpi-card ef-card--neutral">
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Revenue</span>
+                      <s-badge tone="neutral" icon="money">Revenue</s-badge>
+                    </div>
+                    <div className="ef-kpi-value">
+                      <MoneyDisplay
+                        amount={financials.revenue}
+                        currencyCode={event.currencyCode}
+                        emphasis="strong"
+                      />
+                    </div>
+                    <span className="ef-kpi-sub">Agreed client price</span>
                   </div>
-                  <div className="ef-kpi-value">
-                    <MoneyDisplay
-                      amount={financials.sellingAmount}
-                      currencyCode={event.currencyCode}
-                      emphasis="strong"
-                    />
-                  </div>
-                  <span className="ef-kpi-sub">Agreed client price</span>
-                </div>
+                )}
 
                 <div className="ef-kpi-card ef-card--neutral">
                   <div className="ef-kpi-header">
-                    <span className="ef-kpi-label">Estimated Budget</span>
-                    <s-badge tone="neutral" icon="info">Estimated</s-badge>
+                    <span className="ef-kpi-label">Effective budget</span>
+                    <s-badge tone="neutral" icon="info">
+                      {financials.budgetSourceLabel}
+                    </s-badge>
                   </div>
                   <div className="ef-kpi-value">
                     <MoneyDisplay
-                      amount={financials.estimatedBudget}
+                      amount={financials.effectiveBudget}
                       currencyCode={event.currencyCode}
                       emphasis="strong"
                     />
                   </div>
-                  <span className="ef-kpi-sub">Planned event budget</span>
+                  <span className="ef-kpi-sub">{financials.budgetSourceLabel}</span>
+                </div>
+
+                <div className="ef-kpi-card ef-card--vendors">
+                  <div className="ef-kpi-header">
+                    <span className="ef-kpi-label">Committed vendor cost</span>
+                    <s-badge tone="info" icon="team">Vendors</s-badge>
+                  </div>
+                  <div className="ef-kpi-value">
+                    <MoneyDisplay
+                      amount={financials.committedVendorCost}
+                      currencyCode={event.currencyCode}
+                      emphasis="strong"
+                    />
+                  </div>
+                  <span className="ef-kpi-sub">Sum of assigned vendor charges</span>
                 </div>
 
                 <div className="ef-kpi-card ef-card--expenses">
                   <div className="ef-kpi-header">
-                    <span className="ef-kpi-label">Actual Expenses</span>
+                    <span className="ef-kpi-label">Paid so far</span>
                     <s-badge tone="info" icon="receipt-rupee">Actual</s-badge>
                   </div>
                   <div className="ef-kpi-value">
                     <MoneyDisplay
-                      amount={financials.actualExpenses}
+                      amount={financials.paidSoFar}
                       currencyCode={event.currencyCode}
                       emphasis="strong"
                     />
@@ -754,68 +836,100 @@ export default function EventDetailPage() {
                   <span className="ef-kpi-sub">Sum of recorded expenses</span>
                 </div>
 
-                <div
-                  className={`ef-kpi-card ${estProfitNum >= 0 ? "ef-card--positive" : "ef-card--negative"}`}
-                >
+                <div className="ef-kpi-card ef-card--tasks">
                   <div className="ef-kpi-header">
-                    <span className="ef-kpi-label">Estimated Profit</span>
-                    <s-badge tone={estProfitNum >= 0 ? "success" : "critical"} icon="info">
-                      Estimated
-                    </s-badge>
+                    <span className="ef-kpi-label">Pending vendor payments</span>
+                    <s-badge tone="warning" icon="clock">Unpaid</s-badge>
                   </div>
                   <div className="ef-kpi-value">
                     <MoneyDisplay
-                      amount={financials.estimatedProfit}
-                      currencyCode={event.currencyCode}
-                      emphasis={estProfitNum >= 0 ? "positive" : "negative"}
-                    />
-                  </div>
-                  <span className="ef-kpi-sub">Selling − Estimated Budget</span>
-                </div>
-
-                <div
-                  className={`ef-kpi-card ${actProfitNum >= 0 ? "ef-card--positive" : "ef-card--negative"}`}
-                >
-                  <div className="ef-kpi-header">
-                    <span className="ef-kpi-label">Actual Profit</span>
-                    <s-badge tone={actProfitNum >= 0 ? "success" : "critical"} icon="money">
-                      Actual
-                    </s-badge>
-                  </div>
-                  <div className="ef-kpi-value">
-                    <MoneyDisplay
-                      amount={financials.actualProfit}
-                      currencyCode={event.currencyCode}
-                      emphasis={actProfitNum >= 0 ? "positive" : "negative"}
-                    />
-                  </div>
-                  <span className="ef-kpi-sub">Selling − Actual Expenses</span>
-                </div>
-
-                <div className="ef-kpi-card ef-card--neutral">
-                  <div className="ef-kpi-header">
-                    <span className="ef-kpi-label">Agreed Vendor Charges</span>
-                    <s-badge tone="neutral" icon="team">Reference</s-badge>
-                  </div>
-                  <div className="ef-kpi-value">
-                    <MoneyDisplay
-                      amount={financials.agreedVendorCharges}
+                      amount={financials.pendingVendorPayments}
                       currencyCode={event.currencyCode}
                       emphasis="strong"
                     />
                   </div>
-                  <span className="ef-kpi-sub">Reference total (not auto-expensed)</span>
+                  <span className="ef-kpi-sub">Agreed vendor cost − linked paid</span>
                 </div>
+
+                {profitFinancials ? (
+                  <>
+                    <div
+                      className={`ef-kpi-card ${profitSoFarNum >= 0 ? "ef-card--positive" : "ef-card--negative"}`}
+                    >
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">{profitFinancials.profitLabel}</span>
+                        <s-badge tone={profitSoFarNum >= 0 ? "success" : "critical"} icon="money">
+                          {profitFinancials.profitMarginPct !== null
+                            ? `${profitFinancials.profitMarginPct}% margin`
+                            : "Actual"}
+                        </s-badge>
+                      </div>
+                      <div className="ef-kpi-value">
+                        <MoneyDisplay
+                          amount={profitFinancials.profitSoFar}
+                          currencyCode={event.currencyCode}
+                          emphasis={profitSoFarNum >= 0 ? "positive" : "negative"}
+                        />
+                      </div>
+                      <span className="ef-kpi-sub">Revenue − Paid so far</span>
+                    </div>
+
+                    <div
+                      className={`ef-kpi-card ${projectedProfitNum >= 0 ? "ef-card--positive" : "ef-card--negative"}`}
+                    >
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">{profitFinancials.projectedProfitLabel}</span>
+                        <s-badge
+                          tone={projectedProfitNum >= 0 ? "success" : "critical"}
+                          icon="info"
+                        >
+                          {profitFinancials.projectedMarginPct !== null
+                            ? `${profitFinancials.projectedMarginPct}% margin`
+                            : "Forecast"}
+                        </s-badge>
+                      </div>
+                      <div className="ef-kpi-value">
+                        <MoneyDisplay
+                          amount={profitFinancials.projectedProfit}
+                          currencyCode={event.currencyCode}
+                          emphasis={projectedProfitNum >= 0 ? "positive" : "negative"}
+                        />
+                      </div>
+                      <span className="ef-kpi-sub">
+                        Revenue − max(Effective budget, Paid + Pending)
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="ef-kpi-card ef-card--profit">
+                    <div className="ef-kpi-header">
+                      <span className="ef-kpi-label">Profit metrics</span>
+                      <s-badge tone="neutral" icon="money">Hidden</s-badge>
+                    </div>
+                    <s-stack direction="block" gap="small-200">
+                      <span className="ef-kpi-sub">
+                        Profit and margin are calculated on request.
+                      </span>
+                      <s-button
+                        variant="primary"
+                        icon="money"
+                        href={`/app/events/${event.id}?profit=1`}
+                      >
+                        Calculate profit
+                      </s-button>
+                    </s-stack>
+                  </div>
+                )}
               </s-grid>
 
               <ProgressBar
-                value={actualExpensesNum}
-                max={estimatedBudgetNum > 0 ? estimatedBudgetNum : actualExpensesNum || 1}
-                label="Budget Used (Actual Expenses vs Estimated Budget)"
+                value={paidSoFarNum}
+                max={effectiveBudgetNum > 0 ? effectiveBudgetNum : paidSoFarNum || 1}
+                label="Budget Used (Paid so far vs Effective budget)"
                 valueLabel={
-                  estimatedBudgetNum > 0
-                    ? `${formatMoney(financials.actualExpenses, event.currencyCode)} of ${formatMoney(financials.estimatedBudget, event.currencyCode)} (${Math.round((actualExpensesNum / estimatedBudgetNum) * 100)}%)`
-                    : `${formatMoney(financials.actualExpenses, event.currencyCode)} recorded (no budget set)`
+                  effectiveBudgetNum > 0
+                    ? `${formatMoney(financials.paidSoFar, event.currencyCode)} of ${formatMoney(financials.effectiveBudget, event.currencyCode)} (${Math.round((paidSoFarNum / effectiveBudgetNum) * 100)}%)`
+                    : `${formatMoney(financials.paidSoFar, event.currencyCode)} recorded (no budget set)`
                 }
                 tone={budgetTone}
               />

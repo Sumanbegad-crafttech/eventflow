@@ -4,7 +4,7 @@ import { validateEstimatedBudgetClient } from "../app/lib/event-form-validation"
 import {
   createEventSchema,
   parseFormWithSchema,
-  updateEventSchema,
+  parseUpdateEventWithSavedBudget,
 } from "../app/lib/validation.server";
 import { convertBookingToEvent } from "../app/models/booking.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
@@ -79,16 +79,32 @@ describe("Batch 2: Event Estimated Budget Minimum (>= 500) & Booking Conversion 
     const createExactMin = parseFormWithSchema(makeEventForm("500.00"), createEventSchema);
     expect(createExactMin.ok).toBe(true);
 
-    const updateTooLow = parseFormWithSchema(makeEventForm("0.00"), updateEventSchema);
-    expect(updateTooLow.ok).toBe(false);
-    if (!updateTooLow.ok) {
-      expect(updateTooLow.fieldErrors.estimatedBudget).toBe(
-        "Estimated Budget must be at least 500",
+    const updateChangedTooLow = parseUpdateEventWithSavedBudget(
+      makeEventForm("200.00"),
+      "0.00",
+    );
+    expect(updateChangedTooLow.ok).toBe(false);
+    if (!updateChangedTooLow.ok) {
+      expect(updateChangedTooLow.fieldErrors.estimatedBudget).toBe(
+        "Estimated Budget must be at least 500 when changed",
       );
     }
 
-    const updateValid = parseFormWithSchema(makeEventForm("500"), updateEventSchema);
+    const updateUnchangedZero = parseUpdateEventWithSavedBudget(
+      makeEventForm("0.00"),
+      "0.00",
+    );
+    expect(updateUnchangedZero.ok).toBe(true);
+
+    const updateValid = parseUpdateEventWithSavedBudget(makeEventForm("500"), "0.00");
     expect(updateValid.ok).toBe(true);
+
+    expect(
+      validateEstimatedBudgetClient("0.00", { isEdit: true, savedValue: "0.00" }),
+    ).toBeUndefined();
+    expect(
+      validateEstimatedBudgetClient("250", { isEdit: true, savedValue: "0.00" }),
+    ).toBe("Estimated Budget must be at least 500");
   });
 
   it("allows booking conversion with 0.00 initial budget without blocking", async () => {

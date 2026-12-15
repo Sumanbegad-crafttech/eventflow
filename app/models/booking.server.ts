@@ -112,6 +112,7 @@ export async function convertBookingToEvent(
         guestCount: Math.max(1, booking.guestCount),
         packageTitle: booking.packageTitle,
         sellingAmount: booking.bookingAmount,
+        taxAmount: booking.taxAmount,
         estimatedBudget: new Prisma.Decimal("0.00"),
         currencyCode: booking.currencyCode,
         status: "CONFIRMED",

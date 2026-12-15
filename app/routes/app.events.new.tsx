@@ -74,6 +74,7 @@ export default function NewEventPage() {
   const [guestCount, setGuestCount] = useState("50");
   const [packageTitle, setPackageTitle] = useState("");
   const [sellingAmount, setSellingAmount] = useState("0.00");
+  const [taxAmount, setTaxAmount] = useState("0.00");
   const [estimatedBudget, setEstimatedBudget] = useState("500.00");
   const [clientBudgetError, setClientBudgetError] = useState<string | undefined>();
   const [status, setStatus] = useState("NEW");
@@ -102,6 +103,7 @@ export default function NewEventPage() {
     fd.set("guestCount", guestCount);
     fd.set("packageTitle", packageTitle);
     fd.set("sellingAmount", sellingAmount);
+    fd.set("taxAmount", taxAmount);
     fd.set("estimatedBudget", estimatedBudget);
     fd.set("status", status);
     fd.set("notes", notes);
@@ -282,15 +284,25 @@ export default function NewEventPage() {
                   value={sellingAmount}
                   onInput={(e) => setSellingAmount(e.currentTarget.value ?? "")}
                   error={fieldErrors?.sellingAmount}
-                  details="Total agreed price charged to customer"
+                  details="Total agreed price charged to customer (including any tax)"
                   required
+                />
+                <s-money-field
+                  label="Tax included in price (GST)"
+                  autocomplete="off"
+                  currencyCode={(shop.currencyCode ?? "XXX") as never}
+                  min={0}
+                  value={taxAmount}
+                  onInput={(e) => setTaxAmount(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.taxAmount}
+                  details="Optional tax included in Selling Amount (Net revenue = Selling − Tax)"
                 />
                 <s-money-field
                   label="Estimated Budget"
                   autocomplete="off"
                   currencyCode={(shop.currencyCode ?? "XXX") as never}
                   min={MIN_EVENT_ESTIMATED_BUDGET}
-                  details={`Minimum ${MIN_EVENT_ESTIMATED_BUDGET} (used to calculate estimated profit)`}
+                  details={`Minimum ${MIN_EVENT_ESTIMATED_BUDGET} when creating manually (booking conversions can leave 0 to use vendor charges as the budget)`}
                   value={estimatedBudget}
                   onInput={(e) => {
                     const val = e.currentTarget.value ?? "";

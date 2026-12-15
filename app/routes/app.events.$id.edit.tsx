@@ -5,7 +5,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { deleteEvent, updateEvent } from "../models/event.server";
-import { parseFormWithSchema, updateEventSchema } from "../lib/validation.server";
+import { parseUpdateEventWithSavedBudget } from "../lib/validation.server";
 import {
   MIN_EVENT_ESTIMATED_BUDGET,
   validateEstimatedBudgetClient,
@@ -46,6 +46,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       guestCount: String(event.guestCount),
       packageTitle: event.packageTitle ?? "",
       sellingAmount: event.sellingAmount.toFixed(2),
+      taxAmount: event.taxAmount.toFixed(2),
       estimatedBudget: event.estimatedBudget.toFixed(2),
       currencyCode: event.currencyCode,
       status: event.status,
@@ -72,7 +73,18 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     return redirect("/app/events");
   }
 
-  const parsed = parseFormWithSchema(formData, updateEventSchema);
+  const existing = await prisma.event.findFirst({
+    where: { id: eventId, shopId: shop.id },
+    select: { estimatedBudget: true },
+  });
+  if (!existing) {
+    throw new Response("Event not found", { status: 404 });
+  }
+
+  const parsed = parseUpdateEventWithSavedBudget(
+    formData,
+    existing.estimatedBudget.toFixed(2),
+  );
   if (!parsed.ok) {
     return Response.json(
       {
@@ -122,6 +134,7 @@ export default function EditEventPage() {
   const [guestCount, setGuestCount] = useState(event.guestCount);
   const [packageTitle, setPackageTitle] = useState(event.packageTitle);
   const [sellingAmount, setSellingAmount] = useState(event.sellingAmount);
+  const [taxAmount, setTaxAmount] = useState(event.taxAmount);
   const [estimatedBudget, setEstimatedBudget] = useState(event.estimatedBudget);
   const [clientBudgetError, setClientBudgetError] = useState<string | undefined>();
   const [status, setStatus] = useState<string>(event.status);
@@ -133,7 +146,10 @@ export default function EditEventPage() {
   const startedBelowMinimum = Number(event.estimatedBudget) < MIN_EVENT_ESTIMATED_BUDGET;
 
   const handleSave = () => {
-    const budgetErr = validateEstimatedBudgetClient(estimatedBudget);
+    const budgetErr = validateEstimatedBudgetClient(estimatedBudget, {
+      isEdit: true,
+      savedValue: event.estimatedBudget,
+    });
     if (budgetErr) {
       setClientBudgetError(budgetErr);
       return;
@@ -148,6 +164,7 @@ export default function EditEventPage() {
     fd.set("guestCount", guestCount);
     fd.set("packageTitle", packageTitle);
     fd.set("sellingAmount", sellingAmount);
+    fd.set("taxAmount", taxAmount);
     fd.set("estimatedBudget", estimatedBudget);
     fd.set("status", status);
     fd.set("notes", notes);
@@ -273,25 +290,41 @@ export default function EditEventPage() {
                   value={sellingAmount}
                   onInput={(e) => setSellingAmount(e.currentTarget.value ?? "")}
                   error={fieldErrors?.sellingAmount}
-                  details="Total agreed price charged to customer"
+                  details="Total agreed price charged to customer (including any tax)"
                   required
+                />
+                <s-money-field
+                  label="Tax included in price (GST)"
+                  autocomplete="off"
+                  currencyCode={event.currencyCode as never}
+                  min={0}
+                  value={taxAmount}
+                  onInput={(e) => setTaxAmount(e.currentTarget.value ?? "")}
+                  error={fieldErrors?.taxAmount}
+                  details="Optional tax included in Selling Amount (Net revenue = Selling − Tax)"
                 />
                 <s-money-field
                   label="Estimated Budget"
                   autocomplete="off"
                   currencyCode={event.currencyCode as never}
-                  min={MIN_EVENT_ESTIMATED_BUDGET}
-                  details={
-                    startedBelowMinimum
-                      ? `Minimum ${MIN_EVENT_ESTIMATED_BUDGET} when editing (bookings start at 0.00 until budgeted)`
-                      : `Minimum ${MIN_EVENT_ESTIMATED_BUDGET}`
+                  min={
+                    startedBelowMinimum &&
+                    Number(estimatedBudget || 0) === Number(event.estimatedBudget)
+                      ? 0
+                      : MIN_EVENT_ESTIMATED_BUDGET
                   }
+                  details="Leave 0 to use vendor charges as the budget (minimum 500 when setting a manual budget)"
                   value={estimatedBudget}
                   onInput={(e) => {
                     const val = e.currentTarget.value ?? "";
                     setEstimatedBudget(val);
                     if (clientBudgetError) {
-                      setClientBudgetError(validateEstimatedBudgetClient(val));
+                      setClientBudgetError(
+                        validateEstimatedBudgetClient(val, {
+                          isEdit: true,
+                          savedValue: event.estimatedBudget,
+                        }),
+                      );
                     }
                   }}
                   error={activeBudgetError}
