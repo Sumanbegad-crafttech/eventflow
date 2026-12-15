@@ -179,7 +179,6 @@ interface ListFiltersBarProps {
   chips?: ActiveFilterChip[];
   onClearChip?: (clearKeys: string[]) => void;
   showApplyInPanel?: boolean;
-  topic?: "bookings" | "events" | "vendors" | "tasks" | "expenses" | "profit" | "customer" | "neutral";
   children?: ReactNode;
 }
 

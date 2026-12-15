@@ -25,11 +25,11 @@ const EXPENSE_CHART_TONES: Record<string, CategoryDatum["tone"]> = {
 };
 
 const EVENT_STATUS_CHART_COLORS: Record<string, string> = {
-  NEW: "var(--ef-accent)",
-  CONFIRMED: "var(--ef-success)",
+  NEW: "var(--ef-border-strong)",
+  CONFIRMED: "var(--ef-accent)",
   IN_PROGRESS: "var(--ef-info)",
-  COMPLETED: "var(--ef-warm)",
-  CANCELLED: "var(--ef-critical)",
+  COMPLETED: "var(--ef-success)",
+  CANCELLED: "var(--ef-neutral)",
 };
 
 function buildLastSixMonthBuckets(todayStart: Date): Array<{ key: string; label: string }> {

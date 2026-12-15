@@ -3,16 +3,6 @@ import { getDateBadgeParts, getInitials } from "../lib/display-helpers";
 
 type PolarisIconName = JSX.IntrinsicElements["s-icon"]["type"];
 
-export type TopicTone =
-  | "bookings"
-  | "events"
-  | "vendors"
-  | "tasks"
-  | "expenses"
-  | "profit"
-  | "customer"
-  | "neutral";
-
 export function InitialsAvatar({ name }: { name: string | null | undefined }) {
   const initials = getInitials(name);
   return (
@@ -97,7 +87,6 @@ export function SectionHeader({
   title: string;
   subtitle?: string;
   icon?: PolarisIconName;
-  topic?: TopicTone;
   actionHref?: string;
   actionLabel?: string;
   rightSlot?: ReactNode;

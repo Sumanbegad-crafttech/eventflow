@@ -109,3 +109,40 @@
   - `Booking.eventDate` is nullable (`DateTime?`) and `Booking.hasMissingDetails` (`Boolean @default(false)`) flags storefront/tagged orders arriving with malformed/missing fields so orders are never silently dropped.
   - Vitest `tests/globalSetup.ts` enforces that `TEST_DATABASE_URL` ends with `_test` before running `prisma migrate deploy` and clearing tables.
   - Run tests: `npm.cmd test` inside `D:\EventFlow\event-flow`. Run dev server: `shopify.cmd app dev --path D:\EventFlow\event-flow --store eventflow-dev-store.myshopify.com`.
+
+---
+
+## 6. Design System v2 (Calm Neutral Theme)
+
+Replaced Phase 7B per-module `--ef-topic-*` pastel card tints, rainbow KPI boxes, coloured circle icons, and coloured card top strips with a unified Stripe / Linear / Shopify Admin look.
+
+### Core Tokens (`app/styles/eventflow.css`)
+- **Surfaces & Borders (Light / Dark):**
+  - `--ef-page-bg`: `#f7f7f5` (warm light neutral) / `#111214` (deep neutral grey)
+  - `--ef-surface`: `#ffffff` / `#1b1c20`
+  - `--ef-surface-subdued`: `#f2f2ee` / `#23252b` (table headers, row hover, neutral avatars, date blocks)
+  - `--ef-surface-hover`: `#ecece7` / `#2b2d34`
+  - `--ef-border`: `#e5e5e0` / `#2c2e35` (1px subtle border; cards use `border-radius: 12px`, `--ef-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04)`)
+  - `--ef-text` / `--ef-text-subdued`: `#141413` & `#63635e` (light) / `#f4f4f5` & `#a1a1aa` (dark)
+- **Single Accent (Deep Indigo):**
+  - `--ef-accent`: `#4f46e5` (hover `#4338ca`) light / `#818cf8` (hover `#a5b4fc`) dark
+  - Reserved strictly for primary buttons, links, active tab underline (`.ef-tab-btn--active`), focus rings, calendar today/selected states, and interactive card hover borders.
+- **Semantic Colours (Small Elements Only):**
+  - `--ef-success` (`#047857` / `#34d399`): paid, completed, confirmed, free, positive profit
+  - `--ef-warning` (`#b45309` / `#fbbf24`): pending, booked, medium priority, warnings
+  - `--ef-critical` (`#b91c1c` / `#f87171`): negative profit, overdue, high priority, errors
+  - `--ef-info` (`#4338ca` / `#a5b4fc`): in-progress indicators
+  - `--ef-neutral` (`#52525b` / `#a1a1aa`): cancelled status, category/metadata pills, neutral badges
+
+### Rules
+1. **No tinted card backgrounds or coloured card strips:** `.ef-hero`, `.ef-card`, `.ef-kpi-card`, `.ef-chart-card`, `.ef-filter-card`, `.ef-list-card`, `.ef-empty-card`, `.ef-public-card`, and `.ef-booking-card` use neutral card surfaces with 1px subtle borders and `12px` radius.
+2. **Typography & Hierarchy:** `--ef-font-sans` stack; page titles (`22px` semibold `.ef-hero-title`), section titles (`15.5px` semibold `.ef-section-title`), labels (`12.5px` muted `.ef-kpi-label`), and KPI/money figures (`24px` semibold with `tabular-nums`).
+3. **Summary / KPI Cards (`SummaryCard.tsx`):** White surface, muted label on top, tabular figure, subtle muted hint, accent border only on interactive hover; zero icons in coloured circles.
+4. **Tables & Tabs:** Non-sticky subdued header rows (`position: static`), light row dividers, calm hover, no zebra tints; underline-style active status/section tabs (`.ef-tab-btn--active`).
+
+### Files Updated in Design System v2
+- Styles & tokens: `app/styles/eventflow.css`, `extensions/eventflow-booking/assets/eventflow-booking.css`, `extensions/eventflow-booking/blocks/booking-form.liquid`
+- Shared components & helpers: `app/components/DesignPrimitives.tsx`, `app/components/SummaryCard.tsx`, `app/components/EmptyStateCard.tsx`, `app/components/StatusBadge.tsx`, `app/components/MiniCharts.tsx`, `app/components/ListFiltersBar.tsx`, `app/models/dashboard.server.ts`
+- Embedded routes: `app/routes/app._index.tsx`, `app/routes/app.bookings._index.tsx`, `app/routes/app.bookings.$id.tsx`, `app/routes/app.events._index.tsx`, `app/routes/app.events.$id._index.tsx`, `app/routes/app.events.new.tsx`, `app/routes/app.events.$id.edit.tsx`, `app/routes/app.calendar.tsx`, `app/routes/app.vendors.tsx`, `app/routes/app.tasks.tsx`, `app/routes/app.expenses.tsx`, `app/routes/app.settings.tsx`
+- Documentation: `docs/DEVELOPMENT_NOTES.md`
+

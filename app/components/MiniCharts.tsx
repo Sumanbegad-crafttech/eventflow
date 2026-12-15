@@ -115,7 +115,6 @@ export function CategoryBreakdownChart({
   subtitle?: string;
   data: CategoryDatum[];
   currencyCode: string | null | undefined;
-  topic?: "bookings" | "events" | "vendors" | "tasks" | "expenses" | "profit" | "customer" | "neutral";
 }) {
   const total = data.reduce((sum, item) => sum + item.amount, 0);
 
