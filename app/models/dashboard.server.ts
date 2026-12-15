@@ -1,5 +1,6 @@
 import prisma from "../db.server";
 import { getDaysUntilLabel, getGreeting } from "../lib/display-helpers";
+import { getPlanDefinition, getUsageProgress, resolveEffectivePlanKey } from "../lib/plans";
 import { buildSetupChecklist } from "./shop-setup.server";
 import {
   calculateDashboardProfitSummary,
@@ -91,6 +92,7 @@ export async function getDashboardData(
     overdueTasksCount,
     eventsNext7DaysCount,
     totalVendors,
+    activeEventsUsageCount,
     nonCancelledEventsFinance,
     recentBookings,
     recentEvents,
@@ -110,6 +112,10 @@ export async function getDashboardData(
         setupThemeBlockDone: true,
         setupProductTaggedDone: true,
         setupTestOrderDone: true,
+        subscriptionPlanKey: true,
+        subscriptionStatus: true,
+        subscriptionInterval: true,
+        subscriptionTrialEndsAt: true,
       },
     }),
     db.booking.count({ where: { shopId } }),
@@ -136,6 +142,12 @@ export async function getDashboardData(
       },
     }),
     db.vendor.count({ where: { shopId } }),
+    db.event.count({
+      where: {
+        shopId,
+        status: { notIn: ["COMPLETED", "CANCELLED"] },
+      },
+    }),
     db.event.findMany({
       where: { shopId, status: { not: "CANCELLED" } },
       select: {
@@ -306,10 +318,28 @@ export async function getDashboardData(
     { totalBookings, reviewedBookingsCount, totalEvents },
   );
 
+  const effectivePlanKey = resolveEffectivePlanKey(
+    shopRow?.subscriptionPlanKey,
+    shopRow?.subscriptionStatus,
+  );
+  const planDef = getPlanDefinition(effectivePlanKey);
+
   return {
     todayIso: todayStart.toISOString(),
     greeting: getGreeting(ianaTimezone, now),
     setupChecklist,
+    planUsage: {
+      planKey: effectivePlanKey,
+      planName: planDef.name,
+      subscriptionStatus: shopRow?.subscriptionStatus ?? "FREE",
+      subscriptionTrialEndsAt:
+        shopRow?.subscriptionTrialEndsAt?.toISOString() ?? null,
+      activeEvents: getUsageProgress(
+        activeEventsUsageCount,
+        planDef.limits.activeEvents,
+      ),
+      vendors: getUsageProgress(totalVendors, planDef.limits.vendors),
+    },
     attention: {
       pendingBookingsCount: pendingBookings,
       overdueTasksCount,

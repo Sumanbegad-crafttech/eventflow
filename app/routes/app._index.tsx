@@ -102,6 +102,7 @@ export default function DashboardPage() {
     shop,
     greeting,
     setupChecklist,
+    planUsage,
     attention,
     includeProfit,
     charts,
@@ -254,6 +255,81 @@ export default function DashboardPage() {
                 </div>
               ))}
             </s-stack>
+          </s-stack>
+        </section>
+      ) : null}
+
+      {planUsage ? (
+        <section className="ef-card ef-usage-strip" aria-label="Plan usage">
+          <s-stack
+            direction="inline"
+            justifyContent="space-between"
+            alignItems="center"
+            gap="base"
+          >
+            <div style={{ flex: "1 1 280px", minWidth: 0 }}>
+              <s-stack direction="block" gap="small-200">
+                <s-stack direction="inline" alignItems="center" gap="small-200">
+                  <s-badge
+                    tone={
+                      planUsage.activeEvents.atLimit
+                        ? "critical"
+                        : planUsage.activeEvents.nearLimit ||
+                            planUsage.vendors.nearLimit ||
+                            planUsage.vendors.atLimit
+                          ? "warning"
+                          : "info"
+                    }
+                  >
+                    {planUsage.planName} plan
+                  </s-badge>
+                  <s-text>
+                    {planUsage.activeEvents.limit !== null
+                      ? `${planUsage.activeEvents.used} of ${planUsage.activeEvents.limit} active events`
+                      : `${planUsage.activeEvents.used} active events (Unlimited)`}
+                    {" · "}
+                    {planUsage.vendors.limit !== null
+                      ? `${planUsage.vendors.used} of ${planUsage.vendors.limit} vendors`
+                      : `${planUsage.vendors.used} vendors (Unlimited)`}
+                  </s-text>
+                </s-stack>
+                {planUsage.activeEvents.limit !== null ? (
+                  <ProgressBar
+                    value={planUsage.activeEvents.used}
+                    max={planUsage.activeEvents.limit}
+                    label="Active events capacity"
+                    valueLabel={`${planUsage.activeEvents.used}/${planUsage.activeEvents.limit}`}
+                    tone={
+                      planUsage.activeEvents.atLimit
+                        ? "critical"
+                        : planUsage.activeEvents.nearLimit
+                          ? "warning"
+                          : "accent"
+                    }
+                  />
+                ) : null}
+                {planUsage.activeEvents.atLimit ||
+                planUsage.activeEvents.nearLimit ||
+                planUsage.vendors.atLimit ||
+                planUsage.vendors.nearLimit ? (
+                  <s-text tone="caution">
+                    {planUsage.activeEvents.atLimit || planUsage.vendors.atLimit
+                      ? "You reached your plan limit. Upgrade to add more events or vendors."
+                      : "You have used 80%+ of your current plan capacity. Upgrade early to avoid interruptions."}
+                  </s-text>
+                ) : null}
+              </s-stack>
+            </div>
+            <s-button
+              variant={
+                planUsage.activeEvents.atLimit || planUsage.activeEvents.nearLimit
+                  ? "primary"
+                  : "secondary"
+              }
+              href="/app/plans"
+            >
+              {planUsage.planKey === "free" ? "Upgrade plan" : "Manage plan"}
+            </s-button>
           </s-stack>
         </section>
       ) : null}

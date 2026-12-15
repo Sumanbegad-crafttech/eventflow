@@ -20,6 +20,7 @@ import {
   isFoundingDiscountEligible,
   syncShopSubscriptionState,
 } from "../app/models/billing.server";
+import { getDashboardData } from "../app/models/dashboard.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
 
 const testDbUrl = resolveTestDatabaseUrl();
@@ -531,5 +532,92 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
     expect(result.planKey).toBe("free");
     expect(result.subscriptionStatus).toBe("CANCELLED");
     expect(result.subscriptionId).toBeNull();
+  });
+});
+
+describe("Phase 11 Batch 2: Dashboard usage bar and 80% threshold nudge", () => {
+  let shopId = "";
+
+  beforeAll(async () => {
+    await prisma.$connect();
+  });
+
+  afterAll(async () => {
+    await cleanDatabase();
+    await prisma.$disconnect();
+  });
+
+  beforeEach(async () => {
+    await cleanDatabase();
+    const shop = await prisma.shop.create({
+      data: {
+        shopDomain: "phase11-dash.myshopify.com",
+        name: "Dash Billing Shop",
+        currencyCode: "INR",
+        ianaTimezone: "Asia/Kolkata",
+        subscriptionPlanKey: "growth",
+        subscriptionStatus: "ACTIVE",
+      },
+    });
+    shopId = shop.id;
+  });
+
+  it("includes planUsage on dashboard data and triggers 80% nearLimit nudge", async () => {
+    const customer = await prisma.customer.create({
+      data: { shopId, fullName: "Dash Cust", email: "dash@example.com" },
+    });
+
+    const active12 = Array.from({ length: 12 }, (_, idx) => ({
+      shopId,
+      customerId: customer.id,
+      name: `Event ${idx + 1}`,
+      eventType: "Wedding",
+      eventDate: new Date("2026-12-28"),
+      eventLocation: "Ajmer",
+      guestCount: 50,
+      sellingAmount: "10000.00",
+      currencyCode: "INR",
+      status: "CONFIRMED" as const,
+    }));
+    await prisma.event.createMany({ data: active12 });
+
+    await prisma.event.createMany({
+      data: [
+        {
+          shopId,
+          customerId: customer.id,
+          name: "Done Event",
+          eventType: "Other",
+          eventDate: new Date("2026-12-01"),
+          eventLocation: "Ajmer",
+          guestCount: 20,
+          sellingAmount: "5000.00",
+          currencyCode: "INR",
+          status: "COMPLETED",
+        },
+        {
+          shopId,
+          customerId: customer.id,
+          name: "Cancelled Event",
+          eventType: "Other",
+          eventDate: new Date("2026-12-29"),
+          eventLocation: "Ajmer",
+          guestCount: 20,
+          sellingAmount: "5000.00",
+          currencyCode: "INR",
+          status: "CANCELLED",
+        },
+      ],
+    });
+
+    const dash = await getDashboardData(shopId, "Asia/Kolkata", prisma);
+    expect(dash.planUsage.planKey).toBe("growth");
+    expect(dash.planUsage.activeEvents.used).toBe(12);
+    expect(dash.planUsage.activeEvents.limit).toBe(15);
+    expect(dash.planUsage.activeEvents.percent).toBe(80);
+    expect(dash.planUsage.activeEvents.nearLimit).toBe(true);
+    expect(dash.planUsage.activeEvents.atLimit).toBe(false);
+    expect(dash.includeProfit).toBe(false);
+    expect(dash.profitStats).toBeNull();
   });
 });

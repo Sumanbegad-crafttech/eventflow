@@ -149,3 +149,11 @@ EventFlow uses one cohesive Indigo family theme across every Admin page, public 
 - Embedded routes: `app/routes/app._index.tsx`, `app/routes/app.bookings._index.tsx`, `app/routes/app.bookings.$id.tsx`, `app/routes/app.events._index.tsx`, `app/routes/app.events.$id._index.tsx`, `app/routes/app.events.new.tsx`, `app/routes/app.events.$id.edit.tsx`, `app/routes/app.calendar.tsx`, `app/routes/app.vendors.tsx`, `app/routes/app.tasks.tsx`, `app/routes/app.expenses.tsx`, `app/routes/app.settings.tsx`
 - Storefront & documentation: `extensions/eventflow-booking/assets/eventflow-booking.css`, `docs/DEVELOPMENT_NOTES.md`
 
+---
+
+## 7. Phase 11 Billing & Plans Notes (`BILLING_TEST_MODE`)
+
+- **Shopify Billing API vs Managed Pricing:** EventFlow uses the GraphQL Billing API (`appSubscriptionCreate`) because our requirements include a programmatic **30% Founding Merchant discount for the first 50 stores (12 months)** alongside `Free / Growth / Pro`, `14`-day trials, and Monthly/Yearly switching (`APPLY_IMMEDIATELY`) with zero extra Shopify scopes (`read_orders,read_products`). If Partner Dashboard Managed Pricing is later required for App Store review without custom discounts, the cached `Shop` state, limits, and feature gates remain reusable.
+- **Test Charges Safety:** `isBillingTestMode()` defaults to `true` whenever `BILLING_TEST_MODE` is unset or anything other than `"false"`. Never set `BILLING_TEST_MODE=false` until live App Store billing is approved.
+- **Webhook Config Note:** Added `app_subscriptions/update` to `shopify.app.toml` and `shopify.app.production.toml`; remember to run `shopify app deploy` later when deploying app config updates to Shopify.
+

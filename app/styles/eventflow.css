@@ -1887,6 +1887,70 @@
   text-decoration: underline;
 }
 
+.ef-usage-strip {
+  padding: 14px 18px;
+}
+
+.ef-plans-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ef-plan-card {
+  background: var(--ef-surface);
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: var(--ef-shadow-card);
+}
+
+.ef-plan-card--current {
+  border-color: var(--ef-accent);
+  box-shadow: 0 0 0 2px var(--ef-accent-soft), var(--ef-shadow-card);
+}
+
+.ef-plan-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ef-plan-price {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--ef-indigo-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.ef-plan-strike {
+  font-size: 0.9375rem;
+  color: var(--ef-text-subdued);
+  text-decoration: line-through;
+  font-variant-numeric: tabular-nums;
+}
+
+.ef-plan-feature-list {
+  margin: 0;
+  padding: 0 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--ef-text);
+}
+
+@media (max-width: 900px) {
+  .ef-plans-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ef-kpi-card,
   .ef-chip-link-wrap,
