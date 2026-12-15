@@ -31,7 +31,7 @@ import { EventStatusBadge } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
-import { MoreActionsMenu, PageHeaderBand } from "../components/DesignPrimitives";
+import { DateBlockBadge, InitialsAvatar, PageHeaderBand } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
 const EVENT_TABS: StatusTabItem[] = [
@@ -195,8 +195,7 @@ export default function EventsListPage() {
     if (filters.from) params.set("from", filters.from);
     if (filters.to) params.set("to", filters.to);
     if ((opts?.page ?? filters.page) > 1) params.set("page", String(opts?.page ?? filters.page));
-    const withProfit = opts?.forceProfit !== undefined ? opts.forceProfit : includeProfit;
-    if (withProfit) params.set("profit", "1");
+    if (opts?.forceProfit || includeProfit) params.set("profit", "1");
     const qs = params.toString();
     return qs ? `/app/events?${qs}` : "/app/events";
   };
@@ -205,7 +204,6 @@ export default function EventsListPage() {
     navigate(buildEventsUrl({ page: targetPage }));
   };
   const calculateProfitHref = buildEventsUrl({ forceProfit: true });
-  const hideProfitHref = buildEventsUrl({ forceProfit: false });
   const buildExportUrl = () => {
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);
@@ -288,25 +286,17 @@ export default function EventsListPage() {
     <s-page heading="Events" inlineSize="large">
       <s-stack direction="block" gap="base">
         <PageHeaderBand
-          title="Events"
+          eyebrow="Events"
+          title="Events Workspace"
+          subtitle="Track confirmed weddings, corporate functions, budgets, and execution progress"
+          secondaryActions={[
+            { label: "Calendar View", href: "/app/calendar", icon: "calendar" },
+          ]}
           primaryAction={{
             label: "Create Event",
             href: "/app/events/new",
             icon: "plus",
           }}
-          extraActions={
-            <MoreActionsMenu
-              label="More"
-              items={[
-                { label: "Calendar View", href: "/app/calendar" },
-                {
-                  label: isExporting ? "Exporting CSV..." : "Export CSV",
-                  disabled: isExporting || totalCount === 0,
-                  onClick: handleExportCsv,
-                },
-              ]}
-            />
-          }
         />
 
         <ListFiltersBar
@@ -366,26 +356,31 @@ export default function EventsListPage() {
                   nounPlural: "events",
                 })}
               </s-text>
-              <s-stack direction="inline" gap="small-100" alignItems="center">
+              <s-stack direction="inline" gap="small-100">
                 {!includeProfit ? (
-                  <s-button variant="secondary" icon="money" href={calculateProfitHref}>
+                  <s-button variant="primary" icon="money" href={calculateProfitHref}>
                     Calculate profit
                   </s-button>
-                ) : (
-                  <s-link href={hideProfitHref}>Hide profit</s-link>
-                )}
+                ) : null}
                 <s-button
                   variant="secondary"
+                  icon="export"
+                  disabled={isExporting || totalCount === 0}
+                  {...(isExporting ? { loading: true } : {})}
+                  onClick={handleExportCsv}
+                >
+                  Export CSV
+                </s-button>
+                <s-button
+                  variant={viewMode === "table" ? "primary" : "secondary"}
                   icon="list-bulleted"
-                  disabled={viewMode === "table"}
                   onClick={() => setViewMode("table")}
                 >
                   Table
                 </s-button>
                 <s-button
-                  variant="secondary"
+                  variant={viewMode === "cards" ? "primary" : "secondary"}
                   icon="grid"
-                  disabled={viewMode === "cards"}
                   onClick={() => setViewMode("cards")}
                 >
                   Cards
@@ -403,110 +398,196 @@ export default function EventsListPage() {
               />
             ) : viewMode === "cards" ? (
               <s-stack direction="block" gap="base">
-                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(280px, 1fr))" gap="base">
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(300px, 1fr))" gap="base">
                   {events.map((ev, idx) => (
                     <div key={ev.id} className="ef-list-card">
-                      <s-stack direction="block" gap="small-200">
-                        <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
-                          <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                          <EventStatusBadge status={ev.status} />
+                    <s-stack direction="block" gap="small-200">
+                      <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="small-200">
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <DateBlockBadge value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                          <s-stack direction="block" gap="small-100">
+                            <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                            <s-text color="subdued">
+                              #{(filters.page - 1) * pageSize + idx + 1} ·{" "}
+                              <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                              {ev.startTimeFormatted ? ` · ${ev.startTimeFormatted}` : ""}
+                            </s-text>
+                          </s-stack>
                         </s-stack>
-                        <s-text color="subdued">
-                          #{(filters.page - 1) * pageSize + idx + 1} ·{" "}
-                          <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                          {ev.startTimeFormatted ? ` · ${ev.startTimeFormatted}` : ""}
-                        </s-text>
-                        <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
-                          <s-text>{ev.customerName}</s-text>
+                        <EventStatusBadge status={ev.status} />
+                      </s-stack>
+
+                      <s-stack direction="inline" alignItems="center" gap="small-200">
+                        <InitialsAvatar name={ev.customerName} />
+                        <s-text>{ev.customerName}</s-text>
+                        <s-badge tone="neutral" icon="calendar">
+                          {ev.eventType}
+                        </s-badge>
+                      </s-stack>
+
+                      <s-stack direction="inline" alignItems="center" gap="base">
+                        <s-stack direction="inline" alignItems="center" gap="small-100">
+                          <s-icon type="location" size="small" />
+                          <s-text color="subdued">{ev.eventLocation || "Location TBD"}</s-text>
+                        </s-stack>
+                        <s-stack direction="inline" alignItems="center" gap="small-100">
+                          <s-icon type="person" size="small" />
                           <s-text color="subdued">{ev.guestCount} guests</s-text>
                         </s-stack>
+                      </s-stack>
+
+                      <s-divider />
+
+                      <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                        <s-stack direction="block" gap="small-100">
+                          <s-text color="subdued">Selling Amount</s-text>
+                          <MoneyDisplay
+                            amount={ev.sellingAmount}
+                            currencyCode={ev.currencyCode}
+                            emphasis="strong"
+                          />
+                        </s-stack>
+                        <s-stack direction="block" gap="small-100">
+                          <s-text color="subdued">Actual Expenses</s-text>
+                          <MoneyDisplay
+                            amount={ev.actualExpenses}
+                            currencyCode={ev.currencyCode}
+                          />
+                        </s-stack>
                         {"profitSummary" in ev && ev.profitSummary ? (
-                          <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                          <s-stack direction="block" gap="small-100">
                             <s-text color="subdued">{ev.profitSummary.label}</s-text>
+                            <s-badge
+                              tone={ev.profitSummary.isNegative ? "critical" : "success"}
+                              icon={ev.profitSummary.isNegative ? "alert-triangle" : "check-circle"}
+                            >
+                              <MoneyDisplay
+                                amount={ev.profitSummary.amount}
+                                currencyCode={ev.currencyCode}
+                                emphasis={ev.profitSummary.isNegative ? "negative" : "positive"}
+                              />
+                            </s-badge>
+                          </s-stack>
+                        ) : null}
+                      </s-stack>
+                    </s-stack>
+                  </div>
+                ))}
+              </s-grid>
+              {hasPreviousPage || hasNextPage ? (
+                <s-stack direction="inline" justifyContent="end" gap="small-200">
+                  <s-button
+                    variant="secondary"
+                    disabled={!hasPreviousPage}
+                    onClick={() => goToPage(filters.page - 1)}
+                  >
+                    Previous
+                  </s-button>
+                  <s-button
+                    variant="secondary"
+                    disabled={!hasNextPage}
+                    onClick={() => goToPage(filters.page + 1)}
+                  >
+                    Next
+                  </s-button>
+                </s-stack>
+              ) : null}
+            </s-stack>
+          ) : (
+            <div className="ef-table-wrap">
+              <PaginatedTable
+                hasNextPage={hasNextPage}
+                hasPreviousPage={hasPreviousPage}
+                onNextPage={() => goToPage(filters.page + 1)}
+                onPreviousPage={() => goToPage(filters.page - 1)}
+              >
+                <s-table-header-row>
+                  <s-table-header>#</s-table-header>
+                  <s-table-header>Event</s-table-header>
+                  <s-table-header>Customer</s-table-header>
+                  <s-table-header>Date</s-table-header>
+                  <s-table-header format="numeric">Selling Amount</s-table-header>
+                  <s-table-header format="numeric">Actual Expenses</s-table-header>
+                  {includeProfit ? <s-table-header format="numeric">Profit</s-table-header> : null}
+                  <s-table-header>Status</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {events.map((ev, idx) => (
+                    <s-table-row key={ev.id}>
+                      <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <DateBlockBadge value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                          <s-stack direction="block" gap="small-100">
+                            <s-stack direction="inline" alignItems="center" gap="small-100">
+                              <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                              <s-badge tone="neutral" icon="calendar">
+                                {ev.eventType}
+                              </s-badge>
+                            </s-stack>
+                            <s-stack direction="inline" alignItems="center" gap="small-200">
+                              <s-stack direction="inline" alignItems="center" gap="small-100">
+                                <s-icon type="location" size="small" />
+                                <s-text color="subdued">{ev.eventLocation || "TBD"}</s-text>
+                              </s-stack>
+                              <s-stack direction="inline" alignItems="center" gap="small-100">
+                                <s-icon type="person" size="small" />
+                                <s-text color="subdued">{ev.guestCount}</s-text>
+                              </s-stack>
+                            </s-stack>
+                          </s-stack>
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <InitialsAvatar name={ev.customerName} />
+                          <s-text>{ev.customerName}</s-text>
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="block" gap="small-100">
+                          <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                          {ev.startTimeFormatted ? (
+                            <s-text color="subdued">{ev.startTimeFormatted}</s-text>
+                          ) : null}
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay
+                          amount={ev.sellingAmount}
+                          currencyCode={ev.currencyCode}
+                          emphasis="strong"
+                        />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <MoneyDisplay amount={ev.actualExpenses} currencyCode={ev.currencyCode} />
+                      </s-table-cell>
+                      {includeProfit && "profitSummary" in ev && ev.profitSummary ? (
+                        <s-table-cell>
+                          <s-stack direction="block" gap="small-100">
+                            <s-badge
+                              tone={ev.profitSummary.isNegative ? "critical" : "success"}
+                              icon={ev.profitSummary.isNegative ? "alert-triangle" : "check-circle"}
+                            >
+                              {ev.profitSummary.label}
+                            </s-badge>
                             <MoneyDisplay
                               amount={ev.profitSummary.amount}
                               currencyCode={ev.currencyCode}
                               emphasis={ev.profitSummary.isNegative ? "negative" : "positive"}
                             />
                           </s-stack>
-                        ) : null}
-                      </s-stack>
-                    </div>
+                        </s-table-cell>
+                      ) : null}
+                      <s-table-cell>
+                        <EventStatusBadge status={ev.status} />
+                      </s-table-cell>
+                    </s-table-row>
                   ))}
-                </s-grid>
-                {hasPreviousPage || hasNextPage ? (
-                  <s-stack direction="inline" justifyContent="end" gap="small-200">
-                    <s-button
-                      variant="secondary"
-                      disabled={!hasPreviousPage}
-                      onClick={() => goToPage(filters.page - 1)}
-                    >
-                      Previous
-                    </s-button>
-                    <s-button
-                      variant="secondary"
-                      disabled={!hasNextPage}
-                      onClick={() => goToPage(filters.page + 1)}
-                    >
-                      Next
-                    </s-button>
-                  </s-stack>
-                ) : null}
-              </s-stack>
-            ) : (
-              <div className="ef-table-wrap">
-                <PaginatedTable
-                  hasNextPage={hasNextPage}
-                  hasPreviousPage={hasPreviousPage}
-                  onNextPage={() => goToPage(filters.page + 1)}
-                  onPreviousPage={() => goToPage(filters.page - 1)}
-                >
-                  <s-table-header-row>
-                    <s-table-header>#</s-table-header>
-                    <s-table-header>Event</s-table-header>
-                    <s-table-header>Date/time</s-table-header>
-                    <s-table-header>Customer</s-table-header>
-                    <s-table-header>Status</s-table-header>
-                    <s-table-header format="numeric">Guests</s-table-header>
-                    {includeProfit ? <s-table-header format="numeric">Profit</s-table-header> : null}
-                  </s-table-header-row>
-                  <s-table-body>
-                    {events.map((ev, idx) => (
-                      <s-table-row key={ev.id}>
-                        <s-table-cell>
-                          <span className="ef-tabular">{(filters.page - 1) * pageSize + idx + 1}</span>
-                        </s-table-cell>
-                        <s-table-cell>
-                          <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                        </s-table-cell>
-                        <s-table-cell>
-                          <span>
-                            <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                            {ev.startTimeFormatted ? ` · ${ev.startTimeFormatted}` : ""}
-                          </span>
-                        </s-table-cell>
-                        <s-table-cell>{ev.customerName}</s-table-cell>
-                        <s-table-cell>
-                          <EventStatusBadge status={ev.status} />
-                        </s-table-cell>
-                        <s-table-cell>
-                          <span className="ef-tabular">{ev.guestCount}</span>
-                        </s-table-cell>
-                        {includeProfit && "profitSummary" in ev && ev.profitSummary ? (
-                          <s-table-cell>
-                            <MoneyDisplay
-                              amount={ev.profitSummary.amount}
-                              currencyCode={ev.currencyCode}
-                              emphasis={ev.profitSummary.isNegative ? "negative" : "positive"}
-                            />
-                          </s-table-cell>
-                        ) : null}
-                      </s-table-row>
-                    ))}
-                  </s-table-body>
-                </PaginatedTable>
-              </div>
-            )}
+                </s-table-body>
+              </PaginatedTable>
+            </div>
+          )}
           </s-stack>
         </section>
       </s-stack>
