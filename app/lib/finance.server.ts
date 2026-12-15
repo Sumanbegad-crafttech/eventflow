@@ -1,5 +1,6 @@
 import { Decimal } from "decimal.js";
-import type { ExpenseCategory, Prisma, VendorCategory } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
+export { mapVendorCategoryToExpenseCategory } from "./format";
 
 export type DecimalInput = Prisma.Decimal | Decimal | string | number | null | undefined;
 
@@ -25,22 +26,6 @@ export function shouldRevealProfit(requestOrUrl: Request | URL | string): boolea
     return url.searchParams.get("profit") === "1";
   } catch {
     return false;
-  }
-}
-
-export function mapVendorCategoryToExpenseCategory(category: VendorCategory | string): ExpenseCategory {
-  switch (category) {
-    case "PHOTOGRAPHER":
-      return "PHOTOGRAPHY";
-    case "DECORATOR":
-    case "FLORIST":
-      return "DECORATION";
-    case "CATERER":
-      return "CATERING";
-    case "TRANSPORTATION":
-      return "TRANSPORTATION";
-    default:
-      return "OTHER";
   }
 }
 

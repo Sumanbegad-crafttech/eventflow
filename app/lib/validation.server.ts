@@ -261,6 +261,7 @@ export const taskFormSchema = z.object({
 
 export const expenseFormSchema = z.object({
   eventId: requiredTrimmedString("Related Event", 64),
+  eventVendorId: optionalTrimmedString(64),
   title: requiredTrimmedString("Expense Title", 160),
   category: expenseCategoryEnum,
   amount: moneyString("Amount", { positiveOnly: true }),

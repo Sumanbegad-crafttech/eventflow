@@ -90,7 +90,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.expense.findMany({
       where,
       orderBy,
-      include: { event: { select: { id: true, name: true } } },
+      include: {
+        event: { select: { id: true, name: true } },
+        eventVendor: { select: { vendor: { select: { vendorName: true } } } },
+      },
     }),
   ]);
 
@@ -144,6 +147,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       category: ex.category,
       eventId: ex.event.id,
       eventName: ex.event.name,
+      vendorName: ex.eventVendor?.vendor.vendorName ?? null,
       amount: ex.amount.toFixed(2),
       currencyCode: ex.currencyCode,
       expenseDate: ex.expenseDate.toISOString(),
@@ -657,6 +661,7 @@ export default function ExpensesPage() {
                   <s-table-header>#</s-table-header>
                   <s-table-header>Expense</s-table-header>
                   <s-table-header>Related Event</s-table-header>
+                  <s-table-header>Linked Vendor</s-table-header>
                   <s-table-header>Category</s-table-header>
                   <s-table-header>Date</s-table-header>
                   <s-table-header format="numeric">Amount</s-table-header>
@@ -669,6 +674,15 @@ export default function ExpensesPage() {
                       <s-table-cell>{ex.title}</s-table-cell>
                       <s-table-cell>
                         <s-link href={`/app/events/${ex.eventId}`}>{ex.eventName}</s-link>
+                      </s-table-cell>
+                      <s-table-cell>
+                        {ex.vendorName ? (
+                          <s-badge tone="info" icon="team">
+                            {ex.vendorName}
+                          </s-badge>
+                        ) : (
+                          <s-text color="subdued">—</s-text>
+                        )}
                       </s-table-cell>
                       <s-table-cell>
                         <ExpenseCategoryBadge category={ex.category} />

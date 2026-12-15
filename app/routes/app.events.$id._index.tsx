@@ -10,7 +10,7 @@ import { sortTasksPendingFirst } from "../models/list-queries.server";
 import {
   assignVendorToEvent,
   deleteEvent,
-  removeVendorFromEvent,
+  removeVendorFromEventWithSummary,
   updateEventStatus,
   updateEventVendor,
 } from "../models/event.server";
@@ -38,8 +38,10 @@ import {
   formatMoney,
   getShopTodayStartUtc,
   getUtcDayBounds,
+  mapVendorCategoryToExpenseCategory,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
+  VENDOR_CATEGORY_LABELS,
 } from "../lib/format";
 import {
   EventStatusBadge,
@@ -103,6 +105,14 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           orderBy: { dueDate: "asc" },
         },
         expenses: {
+          include: {
+            eventVendor: {
+              select: {
+                id: true,
+                vendor: { select: { id: true, vendorName: true } },
+              },
+            },
+          },
           orderBy: { expenseDate: "desc" },
         },
       },
@@ -170,6 +180,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     })),
     expenses: event.expenses.map((ex) => ({
       amount: ex.amount,
+      eventVendorId: ex.eventVendorId,
     })),
   });
   const profitFinancials = includeProfit
@@ -198,8 +209,13 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     shop.ianaTimezone,
   );
 
+  const vendorBreakdownMap = new Map(
+    financials.vendorBreakdowns.map((vb) => [vb.eventVendorId, vb]),
+  );
+
   return {
     shop,
+    todayYmd: todayStart.toISOString().slice(0, 10),
     shopVendors: shopVendors.map((v) => ({
       id: v.id,
       vendorName: v.vendorName,
@@ -230,17 +246,24 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         email: event.customer.email,
         phone: event.customer.phone,
       },
-      assignedVendors: event.eventVendors.map((ev) => ({
-        id: ev.id,
-        vendorId: ev.vendorId,
-        vendorName: ev.vendor.vendorName,
-        businessName: ev.vendor.businessName,
-        contactNumber: ev.vendor.contactNumber,
-        serviceCategory: ev.vendor.serviceCategory,
-        agreedCharge: (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
-        currencyCode: ev.currencyCode,
-        notes: ev.notes ?? "",
-      })),
+      assignedVendors: event.eventVendors.map((ev) => {
+        const vb = vendorBreakdownMap.get(ev.id);
+        return {
+          id: ev.id,
+          vendorId: ev.vendorId,
+          vendorName: ev.vendor.vendorName,
+          businessName: ev.vendor.businessName,
+          contactNumber: ev.vendor.contactNumber,
+          serviceCategory: ev.vendor.serviceCategory,
+          agreedCharge: vb?.agreedCharge ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
+          paidSoFar: vb?.paidSoFar ?? "0.00",
+          pendingAmount: vb?.pendingAmount ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
+          linkedExpensesCount: vb?.linkedExpensesCount ?? 0,
+          isFullyPaid: vb?.isFullyPaid ?? false,
+          currencyCode: ev.currencyCode,
+          notes: ev.notes ?? "",
+        };
+      }),
       tasks: sortTasksPendingFirst(event.tasks).map((t) => ({
         id: t.id,
         title: t.title,
@@ -254,6 +277,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       })),
       expenses: event.expenses.map((ex) => ({
         id: ex.id,
+        eventVendorId: ex.eventVendorId ?? "",
+        vendorName: ex.eventVendor?.vendor.vendorName ?? null,
         title: ex.title,
         category: ex.category,
         amount: ex.amount.toFixed(2),
@@ -381,14 +406,21 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 
   if (intent === "removeVendor") {
     const eventVendorId = String(formData.get("eventVendorId") ?? "").trim();
-    const ok = await removeVendorFromEvent(shop.id, eventId, eventVendorId);
-    if (!ok) {
+    const res = await removeVendorFromEventWithSummary(shop.id, eventId, eventVendorId);
+    if (!res.removed) {
       return Response.json(
         { ok: false, intent, formError: "Vendor assignment not found." } satisfies ActionResponse,
         { status: 404 },
       );
     }
-    return Response.json({ ok: true, intent, toast: "Vendor removed from event." } satisfies ActionResponse);
+    return Response.json({
+      ok: true,
+      intent,
+      toast:
+        res.preservedExpensesCount > 0
+          ? `Vendor removed. ${res.preservedExpensesCount} linked expense(s) kept on this event.`
+          : "Vendor removed from event.",
+    } satisfies ActionResponse);
   }
 
   if (intent === "createTask") {
@@ -454,7 +486,16 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       );
     }
     const created = await createExpense(shop.id, shop.currencyCode ?? "INR", parsed.data);
-    if (!created) throw new Response("Event not found", { status: 404 });
+    if (!created) {
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError: "Could not save expense: event or linked vendor assignment was not found.",
+        } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
     return Response.json({ ok: true, intent, toast: "Expense added." } satisfies ActionResponse);
   }
 
@@ -488,7 +529,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 };
 
 export default function EventDetailPage() {
-  const { shop, shopVendors, event } = useLoaderData<typeof loader>();
+  const { shop, todayYmd, shopVendors, event } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
 
@@ -505,7 +546,12 @@ export default function EventDetailPage() {
   const [vendorId, setVendorId] = useState(firstSelectableVendor?.id ?? "");
   const [agreedCharge, setAgreedCharge] = useState("");
   const [vendorNotes, setVendorNotes] = useState("");
-  const [removeVendorTarget, setRemoveVendorTarget] = useState<{ id: string; name: string } | null>(null);
+  const [removeVendorTarget, setRemoveVendorTarget] = useState<{
+    id: string;
+    name: string;
+    linkedExpensesCount: number;
+    paidSoFar: string;
+  } | null>(null);
 
   // Task inline state
   const [showTaskForm, setShowTaskForm] = useState(false);
@@ -520,10 +566,11 @@ export default function EventDetailPage() {
   // Expense inline state
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
+  const [expenseVendorId, setExpenseVendorId] = useState("");
   const [expenseTitle, setExpenseTitle] = useState("");
   const [expenseCategory, setExpenseCategory] = useState("DECORATION");
   const [expenseAmount, setExpenseAmount] = useState("");
-  const [expenseDate, setExpenseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [expenseDate, setExpenseDate] = useState(todayYmd);
   const [expenseDescription, setExpenseDescription] = useState("");
   const [deleteExpenseTarget, setDeleteExpenseTarget] = useState<{ id: string; title: string } | null>(null);
 
@@ -550,6 +597,7 @@ export default function EventDetailPage() {
       if (fetcher.data.intent === "createExpense" || fetcher.data.intent === "updateExpense") {
         setShowExpenseForm(false);
         setEditingExpenseId(null);
+        setExpenseVendorId("");
         setExpenseTitle("");
         setExpenseAmount("");
         setExpenseDescription("");
@@ -1209,15 +1257,38 @@ export default function EventDetailPage() {
                       >
                         {v.contactNumber}
                       </s-button>
+                      {v.isFullyPaid ? (
+                        <s-badge tone="success" icon="check-circle">
+                          Fully paid
+                        </s-badge>
+                      ) : null}
+                    </s-stack>
+
+                    <s-grid gridTemplateColumns="repeat(3, minmax(0, 1fr))" gap="small-200">
                       <s-stack direction="block" gap="small-100">
-                        <s-text color="subdued">Agreed Charge</s-text>
+                        <s-text color="subdued">Agreed charge</s-text>
                         <MoneyDisplay
                           amount={v.agreedCharge}
                           currencyCode={v.currencyCode}
                           emphasis="strong"
                         />
                       </s-stack>
-                    </s-stack>
+                      <s-stack direction="block" gap="small-100">
+                        <s-text color="subdued">Paid so far</s-text>
+                        <MoneyDisplay
+                          amount={v.paidSoFar}
+                          currencyCode={v.currencyCode}
+                        />
+                      </s-stack>
+                      <s-stack direction="block" gap="small-100">
+                        <s-text color="subdued">Pending</s-text>
+                        <MoneyDisplay
+                          amount={v.pendingAmount}
+                          currencyCode={v.currencyCode}
+                          emphasis={v.isFullyPaid ? "positive" : "strong"}
+                        />
+                      </s-stack>
+                    </s-grid>
 
                     {v.notes ? (
                       <s-text color="subdued">{v.notes}</s-text>
@@ -1226,6 +1297,25 @@ export default function EventDetailPage() {
                     <s-divider />
 
                     <s-stack direction="inline" justifyContent="end" gap="small-100">
+                      <s-button
+                        variant="secondary"
+                        icon="receipt-rupee"
+                        onClick={() => {
+                          setEditingExpenseId(null);
+                          setExpenseVendorId(v.id);
+                          setExpenseTitle(
+                            `${v.vendorName} - ${VENDOR_CATEGORY_LABELS[v.serviceCategory] ?? v.serviceCategory}`,
+                          );
+                          setExpenseCategory(mapVendorCategoryToExpenseCategory(v.serviceCategory));
+                          setExpenseAmount(Number(v.pendingAmount) > 0 ? v.pendingAmount : "");
+                          setExpenseDate(todayYmd);
+                          setExpenseDescription("");
+                          setShowExpenseForm(true);
+                          setActiveTab("all");
+                        }}
+                      >
+                        Add expense
+                      </s-button>
                       <s-button
                         variant="secondary"
                         icon="edit"
@@ -1243,7 +1333,14 @@ export default function EventDetailPage() {
                         tone="critical"
                         commandFor="remove-vendor-modal"
                         command="--show"
-                        onClick={() => setRemoveVendorTarget({ id: v.id, name: v.vendorName })}
+                        onClick={() =>
+                          setRemoveVendorTarget({
+                            id: v.id,
+                            name: v.vendorName,
+                            linkedExpensesCount: v.linkedExpensesCount,
+                            paidSoFar: v.paidSoFar,
+                          })
+                        }
                       >
                         Remove
                       </s-button>
@@ -1485,10 +1582,11 @@ export default function EventDetailPage() {
                   icon="plus"
                   onClick={() => {
                     setEditingExpenseId(null);
+                    setExpenseVendorId("");
                     setExpenseTitle("");
                     setExpenseCategory("DECORATION");
                     setExpenseAmount("");
-                    setExpenseDate(new Date().toISOString().slice(0, 10));
+                    setExpenseDate(todayYmd);
                     setExpenseDescription("");
                     setShowExpenseForm(true);
                   }}
@@ -1537,6 +1635,19 @@ export default function EventDetailPage() {
                     error={fieldErrors?.expenseDate}
                     required
                   />
+                  <s-select
+                    label="Linked Vendor (optional)"
+                    value={expenseVendorId}
+                    onChange={(e) => setExpenseVendorId(e.currentTarget.value ?? "")}
+                    error={fieldErrors?.eventVendorId}
+                  >
+                    <s-option value="">None (general event expense)</s-option>
+                    {event.assignedVendors.map((v) => (
+                      <s-option key={v.id} value={v.id}>
+                        {v.vendorName} — {v.businessName}
+                      </s-option>
+                    ))}
+                  </s-select>
                 </s-grid>
                 <s-text-area
                   label="Description"
@@ -1552,6 +1663,7 @@ export default function EventDetailPage() {
                       submitForm({
                         intent: editingExpenseId ? "updateExpense" : "createExpense",
                         ...(editingExpenseId ? { expenseId: editingExpenseId } : {}),
+                        eventVendorId: expenseVendorId,
                         title: expenseTitle,
                         category: expenseCategory,
                         amount: expenseAmount,
@@ -1588,6 +1700,7 @@ export default function EventDetailPage() {
                 <s-table-header-row>
                   <s-table-header>Expense</s-table-header>
                   <s-table-header>Category</s-table-header>
+                  <s-table-header>Linked Vendor</s-table-header>
                   <s-table-header>Date</s-table-header>
                   <s-table-header format="numeric">Amount</s-table-header>
                   <s-table-header>Actions</s-table-header>
@@ -1598,6 +1711,15 @@ export default function EventDetailPage() {
                       <s-table-cell>{ex.title}</s-table-cell>
                       <s-table-cell>
                         <ExpenseCategoryBadge category={ex.category} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        {ex.vendorName ? (
+                          <s-badge tone="info" icon="team">
+                            {ex.vendorName}
+                          </s-badge>
+                        ) : (
+                          <s-text color="subdued">—</s-text>
+                        )}
                       </s-table-cell>
                       <s-table-cell>
                         <DateDisplay value={ex.expenseDate} ianaTimezone={shop.ianaTimezone} />
@@ -1616,6 +1738,7 @@ export default function EventDetailPage() {
                             icon="edit"
                             onClick={() => {
                               setEditingExpenseId(ex.id);
+                              setExpenseVendorId(ex.eventVendorId);
                               setExpenseTitle(ex.title);
                               setExpenseCategory(ex.category);
                               setExpenseAmount(ex.amount);
@@ -1661,7 +1784,9 @@ export default function EventDetailPage() {
         heading="Remove Vendor from Event"
         body={
           removeVendorTarget
-            ? `Remove ${removeVendorTarget.name} from this event?`
+            ? removeVendorTarget.linkedExpensesCount > 0
+              ? `Remove ${removeVendorTarget.name} from this event? ${removeVendorTarget.linkedExpensesCount} recorded expense(s) totaling ${formatMoney(removeVendorTarget.paidSoFar, event.currencyCode)} are linked to this vendor and will be kept on this event.`
+              : `Remove ${removeVendorTarget.name} from this event?`
             : "Remove this vendor from the event?"
         }
         confirmLabel="Remove Vendor"

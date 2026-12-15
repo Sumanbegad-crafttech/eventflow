@@ -367,3 +367,30 @@ export async function removeVendorFromEvent(
   });
   return result.count > 0;
 }
+
+export async function removeVendorFromEventWithSummary(
+  shopId: string,
+  eventId: string,
+  eventVendorId: string,
+  db = prisma,
+): Promise<{ removed: boolean; preservedExpensesCount: number }> {
+  return db.$transaction(async (tx) => {
+    const existing = await tx.eventVendor.findFirst({
+      where: { id: eventVendorId, eventId, shopId },
+      select: { id: true },
+    });
+    if (!existing) {
+      return { removed: false, preservedExpensesCount: 0 };
+    }
+
+    const preservedExpensesCount = await tx.expense.count({
+      where: { shopId, eventVendorId: existing.id },
+    });
+
+    await tx.eventVendor.delete({
+      where: { id: existing.id },
+    });
+
+    return { removed: true, preservedExpensesCount };
+  });
+}

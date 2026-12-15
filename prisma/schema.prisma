@@ -247,9 +247,10 @@ model EventVendor {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  shop   Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  event  Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  shop     Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  event    Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  vendor   Vendor    @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  expenses Expense[]
 
   @@unique([eventId, vendorId])
   @@index([shopId])
@@ -280,25 +281,28 @@ model Task {
 }
 
 model Expense {
-  id           String          @id @default(cuid())
-  shopId       String
-  eventId      String
-  title        String
-  category     ExpenseCategory
-  amount       Decimal         @db.Decimal(12, 2)
-  currencyCode String
-  expenseDate  DateTime
-  description  String?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  id            String          @id @default(cuid())
+  shopId        String
+  eventId       String
+  eventVendorId String?
+  title         String
+  category      ExpenseCategory
+  amount        Decimal         @db.Decimal(12, 2)
+  currencyCode  String
+  expenseDate   DateTime
+  description   String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 
-  shop  Shop  @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  shop        Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventVendor EventVendor? @relation(fields: [eventVendorId], references: [id], onDelete: SetNull)
 
   @@index([shopId])
   @@index([shopId, category])
   @@index([shopId, expenseDate])
   @@index([eventId])
+  @@index([eventVendorId])
 }
 
 model ProcessedWebhook {

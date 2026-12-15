@@ -3,7 +3,9 @@ import type { z } from "zod";
 import prisma from "../db.server";
 import type { expenseFormSchema } from "../lib/validation.server";
 
-export type ExpenseInput = z.infer<typeof expenseFormSchema>;
+export type ExpenseInput = Omit<z.infer<typeof expenseFormSchema>, "eventVendorId"> & {
+  eventVendorId?: string | null;
+};
 
 export async function createExpense(
   shopId: string,
@@ -19,10 +21,23 @@ export async function createExpense(
     return null;
   }
 
+  let validatedEventVendorId: string | null = null;
+  if (input.eventVendorId) {
+    const assignment = await db.eventVendor.findFirst({
+      where: { id: input.eventVendorId, shopId, eventId: event.id },
+      select: { id: true },
+    });
+    if (!assignment) {
+      return null;
+    }
+    validatedEventVendorId = assignment.id;
+  }
+
   return db.expense.create({
     data: {
       shopId,
       eventId: event.id,
+      eventVendorId: validatedEventVendorId,
       title: input.title,
       category: input.category,
       amount: new Prisma.Decimal(input.amount),
@@ -47,10 +62,23 @@ export async function updateExpense(
     return null;
   }
 
+  let validatedEventVendorId: string | null = null;
+  if (input.eventVendorId) {
+    const assignment = await db.eventVendor.findFirst({
+      where: { id: input.eventVendorId, shopId, eventId: targetEvent.id },
+      select: { id: true },
+    });
+    if (!assignment) {
+      return null;
+    }
+    validatedEventVendorId = assignment.id;
+  }
+
   return db.expense.update({
     where: { id: existing.id },
     data: {
       eventId: targetEvent.id,
+      eventVendorId: validatedEventVendorId,
       title: input.title,
       category: input.category,
       amount: new Prisma.Decimal(input.amount),

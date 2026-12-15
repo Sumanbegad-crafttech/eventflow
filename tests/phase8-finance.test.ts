@@ -15,6 +15,13 @@ import {
 } from "../app/lib/validation.server";
 import { convertBookingToEvent, transitionBookingStatus } from "../app/models/booking.server";
 import {
+  assignVendorToEvent,
+  createEvent,
+  removeVendorFromEventWithSummary,
+} from "../app/models/event.server";
+import { createExpense, updateExpense } from "../app/models/expense.server";
+import { createVendor } from "../app/models/vendor.server";
+import {
   normalizeWebhookOrderPayload,
   processNormalizedOrder,
   type WebhookOrderPayload,
@@ -460,5 +467,211 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
     expect(withProfit.event.profitFinancials?.profitSoFar).toBe("58000.00");
     expect(withProfit.event.profitFinancials?.projectedProfit).toBe("20000.00");
     expect(withProfit.event.profitFinancials?.profitLabel).toBe("Profit so far (provisional)");
+  });
+
+  it("supports linked vendor advance/balance expenses, enforces shop/event isolation, and preserves expenses when vendor is removed", async () => {
+    const [shopA, shopB] = await Promise.all([
+      prisma.shop.create({
+        data: {
+          shopDomain: "p8-vendor-a.myshopify.com",
+          name: "Vendor Store A",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+      prisma.shop.create({
+        data: {
+          shopDomain: "p8-vendor-b.myshopify.com",
+          name: "Vendor Store B",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+    ]);
+    mockState.shop = shopA;
+
+    const eventA = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        name: "Gala A",
+        customerId: null,
+        customerName: "Ananya",
+        customerEmail: "ananya@example.com",
+        customerPhone: null,
+        eventType: "Wedding",
+        eventDate: new Date("2027-06-10T00:00:00.000Z"),
+        eventLocation: "Goa",
+        guestCount: 100,
+        packageTitle: null,
+        sellingAmount: "75000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+    const otherEventA = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        name: "Gala A2",
+        customerId: null,
+        customerName: "Rohan",
+        customerEmail: "rohan@example.com",
+        customerPhone: null,
+        eventType: "Birthday",
+        eventDate: new Date("2027-06-15T00:00:00.000Z"),
+        eventLocation: "Pune",
+        guestCount: 50,
+        packageTitle: null,
+        sellingAmount: "20000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "500.00",
+        status: "NEW",
+        notes: null,
+      },
+      prisma,
+    );
+    const vendorA = await createVendor(
+      shopA.id,
+      "INR",
+      {
+        vendorName: "Lumina Lights",
+        businessName: "Lumina Events",
+        contactNumber: "9998887776",
+        email: null,
+        serviceCategory: "DECORATOR",
+        charges: "15000.00",
+        notes: null,
+      },
+      prisma,
+    );
+    await assignVendorToEvent(
+      shopA.id,
+      "INR",
+      eventA.id,
+      { vendorId: vendorA.id, agreedCharge: "15000.00", notes: null },
+      prisma,
+    );
+    const assignment = await prisma.eventVendor.findFirstOrThrow({
+      where: { shopId: shopA.id, eventId: eventA.id, vendorId: vendorA.id },
+    });
+
+    // Cross-shop & wrong-event isolation checks for eventVendorId
+    expect(
+      await createExpense(
+        shopB.id,
+        "INR",
+        {
+          eventId: eventA.id,
+          eventVendorId: assignment.id,
+          title: "Cross-shop hack",
+          category: "DECORATION",
+          amount: "1000.00",
+          expenseDate: new Date("2027-06-01T00:00:00.000Z"),
+          description: null,
+        },
+        prisma,
+      ),
+    ).toBeNull();
+    expect(
+      await createExpense(
+        shopA.id,
+        "INR",
+        {
+          eventId: otherEventA.id,
+          eventVendorId: assignment.id,
+          title: "Wrong event link",
+          category: "DECORATION",
+          amount: "1000.00",
+          expenseDate: new Date("2027-06-01T00:00:00.000Z"),
+          description: null,
+        },
+        prisma,
+      ),
+    ).toBeNull();
+
+    // Advance (10,000) + balance (5,000) payments linked to assignment
+    const adv = await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: eventA.id,
+        eventVendorId: assignment.id,
+        title: "Lumina Lights - Decorator (Advance)",
+        category: "DECORATION",
+        amount: "10000.00",
+        expenseDate: new Date("2027-06-01T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+    expect(adv?.eventVendorId).toBe(assignment.id);
+
+    const midData = await eventDetailLoader({
+      request: new Request(`https://app.example/app/events/${eventA.id}`),
+      params: { id: eventA.id },
+      context: {},
+    } as never);
+    expect(midData.event.assignedVendors[0].paidSoFar).toBe("10000.00");
+    expect(midData.event.assignedVendors[0].pendingAmount).toBe("5000.00");
+    expect(midData.event.assignedVendors[0].isFullyPaid).toBe(false);
+    expect(midData.event.expenses[0].vendorName).toBe("Lumina Lights");
+
+    const bal = await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: eventA.id,
+        eventVendorId: assignment.id,
+        title: "Lumina Lights - Decorator (Balance)",
+        category: "DECORATION",
+        amount: "5000.00",
+        expenseDate: new Date("2027-06-05T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+    expect(bal?.eventVendorId).toBe(assignment.id);
+
+    // Update expense cannot switch to another shop/event assignment
+    expect(
+      await updateExpense(
+        shopA.id,
+        bal!.id,
+        {
+          eventId: otherEventA.id,
+          eventVendorId: assignment.id,
+          title: "Invalid move",
+          category: "DECORATION",
+          amount: "5000.00",
+          expenseDate: new Date("2027-06-05T00:00:00.000Z"),
+          description: null,
+        },
+        prisma,
+      ),
+    ).toBeNull();
+
+    const paidData = await eventDetailLoader({
+      request: new Request(`https://app.example/app/events/${eventA.id}`),
+      params: { id: eventA.id },
+      context: {},
+    } as never);
+    expect(paidData.event.assignedVendors[0].paidSoFar).toBe("15000.00");
+    expect(paidData.event.assignedVendors[0].pendingAmount).toBe("0.00");
+    expect(paidData.event.assignedVendors[0].isFullyPaid).toBe(true);
+    expect(paidData.event.financials.pendingVendorPayments).toBe("0.00");
+
+    // Remove vendor assignment -> keeps both expenses with eventVendorId = null
+    const rem = await removeVendorFromEventWithSummary(shopA.id, eventA.id, assignment.id, prisma);
+    expect(rem).toEqual({ removed: true, preservedExpensesCount: 2 });
+
+    const keptExpenses = await prisma.expense.findMany({
+      where: { shopId: shopA.id, eventId: eventA.id },
+    });
+    expect(keptExpenses).toHaveLength(2);
+    expect(keptExpenses.every((ex) => ex.eventVendorId === null)).toBe(true);
   });
 });

@@ -133,3 +133,19 @@ export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
   VENUE: "Venue",
   OTHER: "Other",
 };
+
+export function mapVendorCategoryToExpenseCategory(category: string): string {
+  switch (category) {
+    case "PHOTOGRAPHER":
+      return "PHOTOGRAPHY";
+    case "DECORATOR":
+    case "FLORIST":
+      return "DECORATION";
+    case "CATERER":
+      return "CATERING";
+    case "TRANSPORTATION":
+      return "TRANSPORTATION";
+    default:
+      return "OTHER";
+  }
+}
