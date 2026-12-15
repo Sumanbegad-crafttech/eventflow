@@ -4,7 +4,9 @@ import { formatStartTime, normalizeStartTime } from "../app/lib/format";
 import { buildWhatsAppUrl, normalizePhoneForWhatsApp } from "../app/lib/whatsapp";
 import { eventNotesSchema, createEventSchema, parseFormWithSchema } from "../app/lib/validation.server";
 import { convertBookingToEvent } from "../app/models/booking.server";
+import { getDashboardData } from "../app/models/dashboard.server";
 import { createEvent, updateEvent, updateEventNotes } from "../app/models/event.server";
+import { updateShopSetupChecklist } from "../app/models/shop-setup.server";
 import { normalizeWebhookOrderPayload, processNormalizedOrder } from "../app/services/orders.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
 
@@ -215,5 +217,101 @@ describe("Phase 9 Batch 1: Start Time, Event Notes & WhatsApp Helper", () => {
     expect((await prisma.event.findUniqueOrThrow({ where: { id: manual.id } })).notes).toBe(
       "Updated venue timing",
     );
+  });
+
+  it("Batch 2: persists Dashboard Get Started manual steps/dismissal per shop and auto-detects first booking & review", async () => {
+    const [shopA, shopB] = await Promise.all([
+      prisma.shop.create({
+        data: {
+          shopDomain: "p9-b2-a.myshopify.com",
+          name: "Checklist Store A",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+      prisma.shop.create({
+        data: {
+          shopDomain: "p9-b2-b.myshopify.com",
+          name: "Checklist Store B",
+          currencyCode: "USD",
+          ianaTimezone: "America/New_York",
+        },
+      }),
+    ]);
+
+    const initialA = await getDashboardData(shopA.id, shopA.ianaTimezone, prisma);
+    expect(initialA.setupChecklist.dismissed).toBe(false);
+    expect(initialA.setupChecklist.completedCount).toBe(0);
+    expect(initialA.setupChecklist.totalCount).toBe(4);
+    expect(initialA.setupChecklist.steps[1].actionHref).toContain(
+      "https://admin.shopify.com/store/p9-b2-a/themes/current/editor?template=product",
+    );
+
+    // Manual toggles for product tag + theme block only affect Shop A
+    await updateShopSetupChecklist(
+      shopA.id,
+      { intent: "toggleChecklistStep", step: "productTagged", done: true },
+      prisma,
+    );
+    await updateShopSetupChecklist(
+      shopA.id,
+      { intent: "toggleChecklistStep", step: "themeBlock", done: true },
+      prisma,
+    );
+    const afterManualA = await getDashboardData(shopA.id, shopA.ianaTimezone, prisma);
+    const checkB = await getDashboardData(shopB.id, shopB.ianaTimezone, prisma);
+    expect(afterManualA.setupChecklist.completedCount).toBe(2);
+    expect(checkB.setupChecklist.completedCount).toBe(0);
+
+    // Auto-detect first PENDING booking -> testOrder ticks automatically
+    const cust = await prisma.customer.create({
+      data: { shopId: shopA.id, fullName: "Nisha", email: "nisha@example.com" },
+    });
+    const booking = await prisma.booking.create({
+      data: {
+        shopId: shopA.id,
+        customerId: cust.id,
+        shopifyLineItemId: "gid://shopify/LineItem/9901",
+        customerName: "Nisha",
+        customerEmail: "nisha@example.com",
+        customerPhone: "9811122233",
+        eventType: "Wedding",
+        eventDate: new Date("2027-09-01T00:00:00.000Z"),
+        eventLocation: "Delhi",
+        packageTitle: "Silver",
+        bookingAmount: "15000.00",
+        currencyCode: "INR",
+        status: "PENDING",
+      },
+    });
+    const afterBookingA = await getDashboardData(shopA.id, shopA.ianaTimezone, prisma);
+    expect(afterBookingA.setupChecklist.completedCount).toBe(3);
+    expect(afterBookingA.setupChecklist.steps.find((s) => s.id === "testOrder")?.autoDetected).toBe(
+      true,
+    );
+
+    // Confirming booking auto-detects firstBooking step -> 4 of 4 complete
+    await prisma.booking.update({ where: { id: booking.id }, data: { status: "CONFIRMED" } });
+    const afterConfirmA = await getDashboardData(shopA.id, shopA.ianaTimezone, prisma);
+    expect(afterConfirmA.setupChecklist.completedCount).toBe(4);
+    expect(afterConfirmA.setupChecklist.allDone).toBe(true);
+
+    // Dismiss & restore persistence
+    await updateShopSetupChecklist(
+      shopA.id,
+      { intent: "dismissChecklist", dismissed: true },
+      prisma,
+    );
+    expect(
+      (await getDashboardData(shopA.id, shopA.ianaTimezone, prisma)).setupChecklist.dismissed,
+    ).toBe(true);
+    await updateShopSetupChecklist(
+      shopA.id,
+      { intent: "dismissChecklist", dismissed: false },
+      prisma,
+    );
+    expect(
+      (await getDashboardData(shopA.id, shopA.ianaTimezone, prisma)).setupChecklist.dismissed,
+    ).toBe(false);
   });
 });

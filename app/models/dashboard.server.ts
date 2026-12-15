@@ -1,5 +1,6 @@
 import prisma from "../db.server";
 import { getDaysUntilLabel, getGreeting } from "../lib/display-helpers";
+import { buildSetupChecklist } from "./shop-setup.server";
 import {
   calculateDashboardProfitSummary,
   calculateDashboardPublicFinanceSummary,
@@ -76,8 +77,10 @@ export async function getDashboardData(
   const sixMonthsStart = new Date(`${monthBuckets[0].key}-01T00:00:00.000Z`);
 
   const [
+    shopRow,
     totalBookings,
     pendingBookings,
+    reviewedBookingsCount,
     totalEvents,
     upcomingEventsCount,
     completedEventsCount,
@@ -95,8 +98,19 @@ export async function getDashboardData(
     expensesGroupedByCategory,
     eventsGroupedByStatus,
   ] = await Promise.all([
+    db.shop.findUnique({
+      where: { id: shopId },
+      select: {
+        shopDomain: true,
+        setupDismissed: true,
+        setupThemeBlockDone: true,
+        setupProductTaggedDone: true,
+        setupTestOrderDone: true,
+      },
+    }),
     db.booking.count({ where: { shopId } }),
     db.booking.count({ where: { shopId, status: "PENDING" } }),
+    db.booking.count({ where: { shopId, status: { not: "PENDING" } } }),
     db.event.count({ where: { shopId } }),
     db.event.count({
       where: {
@@ -261,9 +275,21 @@ export async function getDashboardData(
     colorVar: EVENT_STATUS_CHART_COLORS[statusKey] ?? "var(--ef-neutral)",
   }));
 
+  const setupChecklist = buildSetupChecklist(
+    shopRow ?? {
+      shopDomain: "",
+      setupDismissed: false,
+      setupThemeBlockDone: false,
+      setupProductTaggedDone: false,
+      setupTestOrderDone: false,
+    },
+    { totalBookings, reviewedBookingsCount, totalEvents },
+  );
+
   return {
     todayIso: todayStart.toISOString(),
     greeting: getGreeting(ianaTimezone, now),
+    setupChecklist,
     attention: {
       pendingBookingsCount: pendingBookings,
       overdueTasksCount,

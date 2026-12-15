@@ -299,6 +299,15 @@ export const eventPaymentFormSchema = z.object({
   note: optionalTrimmedString(500),
 });
 
+export const setupChecklistDismissSchema = z.object({
+  dismissed: z.enum(["true", "false"]).transform((v) => v === "true"),
+});
+
+export const setupChecklistStepSchema = z.object({
+  step: z.enum(["themeBlock", "productTagged", "testOrder"]),
+  done: z.enum(["true", "false"]).transform((v) => v === "true"),
+});
+
 export type ValidationResult<T> =
   | { ok: true; data: T }
   | { ok: false; fieldErrors: Record<string, string>; formError: string };

@@ -84,9 +84,13 @@ model Shop {
   currencyCode     String?
   ianaTimezone     String?
   metadataSyncedAt DateTime?
-  installedAt      DateTime  @default(now())
-  uninstalledAt    DateTime?
-  createdAt        DateTime  @default(now())
+  installedAt            DateTime  @default(now())
+  uninstalledAt          DateTime?
+  setupDismissed         Boolean   @default(false)
+  setupThemeBlockDone    Boolean   @default(false)
+  setupProductTaggedDone Boolean   @default(false)
+  setupTestOrderDone     Boolean   @default(false)
+  createdAt              DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
   customers     Customer[]
