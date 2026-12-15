@@ -56,6 +56,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const q = url.searchParams.get("q")?.trim() ?? "";
   const categoryParam = url.searchParams.get("category")?.trim() ?? "";
   const eventIdParam = url.searchParams.get("eventId")?.trim() ?? "";
+  const vendorIdParam = url.searchParams.get("vendorId")?.trim() ?? "";
   const from = url.searchParams.get("from")?.trim() ?? "";
   const to = url.searchParams.get("to")?.trim() ?? "";
   const orderBy = buildExpensesOrderBy();
@@ -66,6 +67,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
   if (eventIdParam) {
     where.eventId = eventIdParam;
+  }
+  if (vendorIdParam) {
+    where.eventVendor = { vendorId: vendorIdParam };
   }
   if (from || to) {
     where.expenseDate = {
@@ -78,21 +82,27 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       { title: { contains: q, mode: "insensitive" } },
       { description: { contains: q, mode: "insensitive" } },
       { event: { name: { contains: q, mode: "insensitive" } } },
+      { eventVendor: { vendor: { vendorName: { contains: q, mode: "insensitive" } } } },
     ];
   }
 
-  const [events, expenses] = await Promise.all([
+  const [events, vendors, expenses] = await Promise.all([
     prisma.event.findMany({
       where: { shopId: shop.id },
       orderBy: { eventDate: "asc" },
       select: { id: true, name: true },
+    }),
+    prisma.vendor.findMany({
+      where: { shopId: shop.id },
+      orderBy: { vendorName: "asc" },
+      select: { id: true, vendorName: true },
     }),
     prisma.expense.findMany({
       where,
       orderBy,
       include: {
         event: { select: { id: true, name: true } },
-        eventVendor: { select: { vendor: { select: { vendorName: true } } } },
+        eventVendor: { select: { vendor: { select: { id: true, vendorName: true } } } },
       },
     }),
   ]);
@@ -119,6 +129,30 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     total: sumDecimals(entry.amounts).toFixed(2),
   }));
 
+  const byVendorMap = new Map<
+    string,
+    { vendorId: string; vendorName: string; amounts: Prisma.Decimal[] }
+  >();
+  for (const ex of expenses) {
+    const vendor = ex.eventVendor?.vendor;
+    if (!vendor) continue;
+    const entry = byVendorMap.get(vendor.id) ?? {
+      vendorId: vendor.id,
+      vendorName: vendor.vendorName,
+      amounts: [],
+    };
+    entry.amounts.push(ex.amount);
+    byVendorMap.set(vendor.id, entry);
+  }
+  const perVendorTotals = Array.from(byVendorMap.values())
+    .map((entry) => ({
+      vendorId: entry.vendorId,
+      vendorName: entry.vendorName,
+      count: entry.amounts.length,
+      total: sumDecimals(entry.amounts).toFixed(2),
+    }))
+    .sort((a, b) => Number(b.total) - Number(a.total));
+
   const byCategoryMap = new Map<string, Prisma.Decimal[]>();
   for (const ex of expenses) {
     const arr = byCategoryMap.get(ex.category) ?? [];
@@ -137,9 +171,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shop,
     events,
-    filters: { q, category: categoryParam, eventId: eventIdParam, from, to },
+    vendors,
+    filters: { q, category: categoryParam, eventId: eventIdParam, vendorId: vendorIdParam, from, to },
     filteredTotal,
     perEventTotals,
+    perVendorTotals,
     categoryBreakdown,
     expenses: expenses.map((ex) => ({
       id: ex.id,
@@ -238,9 +274,11 @@ export default function ExpensesPage() {
   const {
     shop,
     events,
+    vendors,
     filters,
     filteredTotal,
     perEventTotals,
+    perVendorTotals,
     categoryBreakdown,
     expenses,
   } = useLoaderData<typeof loader>();
@@ -248,6 +286,7 @@ export default function ExpensesPage() {
   const shopify = useAppBridge();
 
   const [eventFilter, setEventFilter] = useState(filters.eventId);
+  const [vendorFilter, setVendorFilter] = useState(filters.vendorId);
   const [categoryFilter, setCategoryFilter] = useState(filters.category);
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
@@ -264,10 +303,11 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     setEventFilter(filters.eventId);
+    setVendorFilter(filters.vendorId);
     setCategoryFilter(filters.category);
     setFromFilter(filters.from);
     setToFilter(filters.to);
-  }, [filters.eventId, filters.category, filters.from, filters.to]);
+  }, [filters.eventId, filters.vendorId, filters.category, filters.from, filters.to]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) {
@@ -291,16 +331,19 @@ export default function ExpensesPage() {
     filters.q ||
       filters.category ||
       filters.eventId ||
+      filters.vendorId ||
       filters.from ||
       filters.to,
   );
   const extraFilterCount = countActiveExtraFilters([
     filters.eventId,
+    filters.vendorId,
     filters.category,
     filters.from,
     filters.to,
   ]);
   const eventNameById = new Map(events.map((ev) => [ev.id, ev.name]));
+  const vendorNameById = new Map(vendors.map((v) => [v.id, v.vendorName]));
   const chips: ActiveFilterChip[] = [
     ...(filters.q ? [{ key: "q", label: "Search", valueLabel: filters.q, clearKeys: ["q"] }] : []),
     ...(filters.eventId
@@ -310,6 +353,16 @@ export default function ExpensesPage() {
             label: "Event",
             valueLabel: eventNameById.get(filters.eventId) ?? filters.eventId,
             clearKeys: ["eventId"],
+          },
+        ]
+      : []),
+    ...(filters.vendorId
+      ? [
+          {
+            key: "vendorId",
+            label: "Vendor",
+            valueLabel: vendorNameById.get(filters.vendorId) ?? filters.vendorId,
+            clearKeys: ["vendorId"],
           },
         ]
       : []),
@@ -526,6 +579,25 @@ export default function ExpensesPage() {
               />
             ) : null}
 
+            {perVendorTotals.length > 0 ? (
+              <s-stack direction="block" gap="small-200">
+                <s-text color="subdued">Total Paid per Vendor (matching filter)</s-text>
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(210px, 1fr))" gap="base">
+                  {perVendorTotals.map((row) => (
+                    <SummaryCard
+                      key={row.vendorId}
+                      label={row.vendorName}
+                      value={formatMoney(row.total, shop.currencyCode)}
+                      subtitle={`${row.count} linked expense(s)`}
+                      href={`/app/expenses?vendorId=${row.vendorId}`}
+                      icon="team"
+                      tone="vendors"
+                    />
+                  ))}
+                </s-grid>
+              </s-stack>
+            ) : null}
+
             {perEventTotals.length > 0 ? (
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(210px, 1fr))" gap="base">
                 {perEventTotals.map((row) => (
@@ -555,6 +627,7 @@ export default function ExpensesPage() {
           topic="expenses"
           onClearChip={(keys) => {
             if (keys.includes("eventId")) setEventFilter("");
+            if (keys.includes("vendorId")) setVendorFilter("");
             if (keys.includes("category")) setCategoryFilter("");
             if (keys.includes("from")) setFromFilter("");
             if (keys.includes("to")) setToFilter("");
@@ -571,6 +644,20 @@ export default function ExpensesPage() {
             {events.map((ev) => (
               <s-option key={ev.id} value={ev.id}>
                 {ev.name}
+              </s-option>
+            ))}
+          </FilterSelectField>
+          <FilterSelectField
+            name="vendorId"
+            label="Vendor"
+            value={vendorFilter}
+            committedValue={filters.vendorId}
+            onValueChange={setVendorFilter}
+          >
+            <s-option value="">All vendors</s-option>
+            {vendors.map((v) => (
+              <s-option key={v.id} value={v.id}>
+                {v.vendorName}
               </s-option>
             ))}
           </FilterSelectField>

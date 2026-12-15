@@ -57,6 +57,7 @@ vi.mock("../app/models/shop.server", () => ({
 import { loader as dashboardLoader } from "../app/routes/app._index";
 import { loader as eventDetailLoader } from "../app/routes/app.events.$id._index";
 import { loader as eventsListLoader } from "../app/routes/app.events._index";
+import { loader as expensesLoader } from "../app/routes/app.expenses";
 import { loader as vendorsLoader } from "../app/routes/app.vendors";
 
 const testDbUrl = resolveTestDatabaseUrl();
@@ -1397,5 +1398,239 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
     expect(pendingRes.vendors[0].id).toBe(vPending.id);
     expect(pendingRes.vendors[0].pendingAmount).toBe("15000.00");
     expect(pendingRes.vendors[0].hasPendingPayment).toBe(true);
+  });
+
+  it("Expenses loader filters by ?vendorId=... and aggregates total paid per vendor with strict shop isolation", async () => {
+    const [shopA, shopB] = await Promise.all([
+      prisma.shop.create({
+        data: {
+          shopDomain: "p8-exvendor-a.myshopify.com",
+          name: "Expense Vendor A",
+          currencyCode: "INR",
+          ianaTimezone: "Asia/Kolkata",
+        },
+      }),
+      prisma.shop.create({
+        data: {
+          shopDomain: "p8-exvendor-b.myshopify.com",
+          name: "Expense Vendor B",
+          currencyCode: "USD",
+          ianaTimezone: "America/New_York",
+        },
+      }),
+    ]);
+    mockState.shop = shopA;
+
+    const [vAlpha, vBeta, vShopB] = await Promise.all([
+      createVendor(
+        shopA.id,
+        "INR",
+        {
+          vendorName: "Alpha Decor",
+          businessName: "",
+          contactNumber: "9000011111",
+          email: null,
+          serviceCategory: "DECORATOR",
+          charges: "20000.00",
+          notes: null,
+        },
+        prisma,
+      ),
+      createVendor(
+        shopA.id,
+        "INR",
+        {
+          vendorName: "Beta Catering",
+          businessName: "",
+          contactNumber: "9000022222",
+          email: null,
+          serviceCategory: "CATERER",
+          charges: "30000.00",
+          notes: null,
+        },
+        prisma,
+      ),
+      createVendor(
+        shopB.id,
+        "USD",
+        {
+          vendorName: "Other Shop Vendor",
+          businessName: "",
+          contactNumber: "5550001111",
+          email: null,
+          serviceCategory: "DJ",
+          charges: "5000.00",
+          notes: null,
+        },
+        prisma,
+      ),
+    ]);
+
+    const eventA = await createEvent(
+      shopA.id,
+      "INR",
+      {
+        customerId: null,
+        customerName: "Sana Rao",
+        customerEmail: "sana@example.com",
+        customerPhone: null,
+        name: "Sana Wedding",
+        eventType: "Wedding",
+        eventDate: new Date("2027-11-01T00:00:00.000Z"),
+        eventLocation: "Delhi",
+        guestCount: 200,
+        packageTitle: null,
+        sellingAmount: "150000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "60000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+    const eventB = await createEvent(
+      shopB.id,
+      "USD",
+      {
+        customerId: null,
+        customerName: "Other User",
+        customerEmail: "other@example.com",
+        customerPhone: null,
+        name: "Other Event",
+        eventType: "Party",
+        eventDate: new Date("2027-11-02T00:00:00.000Z"),
+        eventLocation: "Boston",
+        guestCount: 40,
+        packageTitle: null,
+        sellingAmount: "10000.00",
+        taxAmount: "0.00",
+        estimatedBudget: "5000.00",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      prisma,
+    );
+
+    await assignVendorToEvent(
+      shopA.id,
+      "INR",
+      eventA.id,
+      { vendorId: vAlpha.id, agreedCharge: "20000.00", notes: null },
+      prisma,
+    );
+    await assignVendorToEvent(
+      shopA.id,
+      "INR",
+      eventA.id,
+      { vendorId: vBeta.id, agreedCharge: "30000.00", notes: null },
+      prisma,
+    );
+    await assignVendorToEvent(
+      shopB.id,
+      "USD",
+      eventB.id,
+      { vendorId: vShopB.id, agreedCharge: "5000.00", notes: null },
+      prisma,
+    );
+
+    const [evAlpha, evBeta, evB] = await Promise.all([
+      prisma.eventVendor.findFirstOrThrow({ where: { shopId: shopA.id, vendorId: vAlpha.id } }),
+      prisma.eventVendor.findFirstOrThrow({ where: { shopId: shopA.id, vendorId: vBeta.id } }),
+      prisma.eventVendor.findFirstOrThrow({ where: { shopId: shopB.id, vendorId: vShopB.id } }),
+    ]);
+
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: eventA.id,
+        eventVendorId: evAlpha.id,
+        title: "Alpha advance",
+        category: "DECORATION",
+        amount: "5000.00",
+        expenseDate: new Date("2027-10-01T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: eventA.id,
+        eventVendorId: evAlpha.id,
+        title: "Alpha balance",
+        category: "DECORATION",
+        amount: "10000.00",
+        expenseDate: new Date("2027-10-05T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: eventA.id,
+        eventVendorId: evBeta.id,
+        title: "Beta advance",
+        category: "CATERING",
+        amount: "8000.00",
+        expenseDate: new Date("2027-10-06T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+    await createExpense(
+      shopA.id,
+      "INR",
+      {
+        eventId: eventA.id,
+        eventVendorId: null,
+        title: "Misc supplies",
+        category: "OTHER",
+        amount: "2000.00",
+        expenseDate: new Date("2027-10-07T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+    await createExpense(
+      shopB.id,
+      "USD",
+      {
+        eventId: eventB.id,
+        eventVendorId: evB.id,
+        title: "Shop B expense",
+        category: "OTHER",
+        amount: "9999.00",
+        expenseDate: new Date("2027-10-08T00:00:00.000Z"),
+        description: null,
+      },
+      prisma,
+    );
+
+    const allRes = await expensesLoader({
+      request: new Request("https://app.example/app/expenses"),
+      params: {},
+      context: {},
+    } as never);
+    expect(allRes.filteredTotal).toBe("25000.00");
+    expect(allRes.vendors.map((v) => v.id)).not.toContain(vShopB.id);
+    expect(allRes.perVendorTotals).toEqual([
+      { vendorId: vAlpha.id, vendorName: "Alpha Decor", count: 2, total: "15000.00" },
+      { vendorId: vBeta.id, vendorName: "Beta Catering", count: 1, total: "8000.00" },
+    ]);
+
+    const filteredRes = await expensesLoader({
+      request: new Request(`https://app.example/app/expenses?vendorId=${vAlpha.id}`),
+      params: {},
+      context: {},
+    } as never);
+    expect(filteredRes.expenses).toHaveLength(2);
+    expect(filteredRes.filteredTotal).toBe("15000.00");
+    expect(filteredRes.perVendorTotals).toEqual([
+      { vendorId: vAlpha.id, vendorName: "Alpha Decor", count: 2, total: "15000.00" },
+    ]);
   });
 });
