@@ -5,6 +5,7 @@ import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildShopPlanContext } from "../models/billing.server";
 import { updateShopSettings } from "../models/shop-setup.server";
 import { parseFormWithSchema, shopSettingsSchema } from "../lib/validation.server";
 import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
@@ -14,10 +15,12 @@ interface ActionResponse {
   ok: boolean;
   toast?: string;
   formError?: string;
+  upgradeUrl?: string;
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
   const shopSettings = await prisma.shop.findUnique({
     where: { id: shop.id },
     select: { autoCreateDefaultTasks: true },
@@ -25,16 +28,29 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return {
     shop,
+    planContext,
     autoCreateDefaultTasks: shopSettings?.autoCreateDefaultTasks ?? true,
   };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
   const formData = await request.formData();
   const intent = String(formData.get("intent") ?? "");
 
   if (intent === "updateSettings") {
+    if (!planContext.features.defaultTasks) {
+      return Response.json(
+        {
+          ok: false,
+          formError:
+            "Auto-created event task checklists are available on Growth and Pro plans.",
+          upgradeUrl: "/app/plans",
+        } satisfies ActionResponse,
+        { status: 403 },
+      );
+    }
     const parsed = parseFormWithSchema(formData, shopSettingsSchema);
     if (!parsed.ok) {
       return Response.json(

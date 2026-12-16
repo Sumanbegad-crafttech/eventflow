@@ -3,6 +3,8 @@ import type { Event } from "@prisma/client";
 import type { z } from "zod";
 import prisma from "../db.server";
 import { getUtcDayBounds } from "../lib/format";
+import { hasPlanFeature, resolveEffectivePlanKey } from "../lib/plans";
+import { assertActiveEventLimitTx, PlanLimitError } from "./billing.server";
 import { createDefaultTasksForEventTx } from "./default-tasks.server";
 import type {
   assignVendorSchema,
@@ -35,6 +37,17 @@ export async function createEvent(
   db = prisma,
 ) {
   return db.$transaction(async (tx) => {
+    const limitCheck = await assertActiveEventLimitTx(tx, shopId);
+    if (!limitCheck.allowed) {
+      throw new PlanLimitError(
+        "ACTIVE_EVENTS_LIMIT",
+        limitCheck.planKey,
+        limitCheck.used,
+        limitCheck.limit,
+        limitCheck.message,
+      );
+    }
+
     let resolvedCustomerId = input.customerId;
 
     if (resolvedCustomerId) {
@@ -101,7 +114,10 @@ export async function createEvent(
       where: { id: shopId },
       select: { autoCreateDefaultTasks: true, ianaTimezone: true },
     });
-    if (shopConfig?.autoCreateDefaultTasks !== false) {
+    if (
+      shopConfig?.autoCreateDefaultTasks !== false &&
+      hasPlanFeature(limitCheck.planKey, "defaultTasks")
+    ) {
       await createDefaultTasksForEventTx(tx, {
         shopId,
         eventId: createdEvent.id,
@@ -175,7 +191,8 @@ async function lockVendorRows(
 export type UpdateEventResult =
   | { status: "updated"; event: Event }
   | { status: "not_found" }
-  | { status: "vendor_date_conflict"; conflicts: VendorDateConflict[] };
+  | { status: "vendor_date_conflict"; conflicts: VendorDateConflict[] }
+  | { status: "plan_limit_reached"; message: string; limit: number; used: number };
 
 export async function updateEvent(
   shopId: string,
@@ -188,15 +205,43 @@ export async function updateEvent(
       where: { id: eventId, shopId },
       select: {
         id: true,
+        status: true,
         eventVendors: { select: { vendorId: true } },
+        shop: { select: { subscriptionPlanKey: true, subscriptionStatus: true } },
       },
     });
     if (!existing) {
       return { status: "not_found" };
     }
 
+    const isReopening =
+      (existing.status === "COMPLETED" || existing.status === "CANCELLED") &&
+      input.status !== "COMPLETED" &&
+      input.status !== "CANCELLED";
+
+    let effectivePlanKey = resolveEffectivePlanKey(
+      existing.shop.subscriptionPlanKey,
+      existing.shop.subscriptionStatus,
+    );
+    if (isReopening) {
+      const limitCheck = await assertActiveEventLimitTx(tx, shopId);
+      effectivePlanKey = limitCheck.planKey;
+      if (!limitCheck.allowed) {
+        return {
+          status: "plan_limit_reached",
+          message: limitCheck.message,
+          limit: limitCheck.limit,
+          used: limitCheck.used,
+        };
+      }
+    }
+
     const assignedVendorIds = existing.eventVendors.map((ev) => ev.vendorId);
-    if (input.status !== "CANCELLED" && assignedVendorIds.length > 0) {
+    if (
+      input.status !== "CANCELLED" &&
+      assignedVendorIds.length > 0 &&
+      hasPlanFeature(effectivePlanKey, "vendorAvailability")
+    ) {
       await lockVendorRows(tx, shopId, assignedVendorIds);
       const conflicts = await findVendorDateConflicts(tx, {
         shopId,
@@ -233,7 +278,8 @@ export async function updateEvent(
 export type UpdateEventStatusResult =
   | { status: "updated" }
   | { status: "not_found" }
-  | { status: "vendor_date_conflict"; conflicts: VendorDateConflict[] };
+  | { status: "vendor_date_conflict"; conflicts: VendorDateConflict[] }
+  | { status: "plan_limit_reached"; message: string; limit: number; used: number };
 
 export async function updateEventStatus(
   shopId: string,
@@ -246,16 +292,44 @@ export async function updateEventStatus(
       where: { id: eventId, shopId },
       select: {
         id: true,
+        status: true,
         eventDate: true,
         eventVendors: { select: { vendorId: true } },
+        shop: { select: { subscriptionPlanKey: true, subscriptionStatus: true } },
       },
     });
     if (!existing) {
       return { status: "not_found" };
     }
 
+    const isReopening =
+      (existing.status === "COMPLETED" || existing.status === "CANCELLED") &&
+      status !== "COMPLETED" &&
+      status !== "CANCELLED";
+
+    let effectivePlanKey = resolveEffectivePlanKey(
+      existing.shop.subscriptionPlanKey,
+      existing.shop.subscriptionStatus,
+    );
+    if (isReopening) {
+      const limitCheck = await assertActiveEventLimitTx(tx, shopId);
+      effectivePlanKey = limitCheck.planKey;
+      if (!limitCheck.allowed) {
+        return {
+          status: "plan_limit_reached",
+          message: limitCheck.message,
+          limit: limitCheck.limit,
+          used: limitCheck.used,
+        };
+      }
+    }
+
     const assignedVendorIds = existing.eventVendors.map((ev) => ev.vendorId);
-    if (status !== "CANCELLED" && assignedVendorIds.length > 0) {
+    if (
+      status !== "CANCELLED" &&
+      assignedVendorIds.length > 0 &&
+      hasPlanFeature(effectivePlanKey, "vendorAvailability")
+    ) {
       await lockVendorRows(tx, shopId, assignedVendorIds);
       const conflicts = await findVendorDateConflicts(tx, {
         shopId,
@@ -307,7 +381,12 @@ export async function assignVendorToEvent(
     const [event, vendor] = await Promise.all([
       tx.event.findFirst({
         where: { id: eventId, shopId },
-        select: { id: true, eventDate: true, status: true },
+        select: {
+          id: true,
+          eventDate: true,
+          status: true,
+          shop: { select: { subscriptionPlanKey: true, subscriptionStatus: true } },
+        },
       }),
       tx.vendor.findFirst({
         where: { id: input.vendorId, shopId },
@@ -330,7 +409,14 @@ export async function assignVendorToEvent(
       return { status: "already_assigned" };
     }
 
-    if (event.status !== "CANCELLED") {
+    const effectivePlanKey = resolveEffectivePlanKey(
+      event.shop.subscriptionPlanKey,
+      event.shop.subscriptionStatus,
+    );
+    if (
+      event.status !== "CANCELLED" &&
+      hasPlanFeature(effectivePlanKey, "vendorAvailability")
+    ) {
       const conflicts = await findVendorDateConflicts(tx, {
         shopId,
         vendorIds: [vendor.id],

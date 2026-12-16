@@ -5,6 +5,7 @@ import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildShopPlanContext, getShopActiveUsage } from "../models/billing.server";
 import { convertBookingToEvent, transitionBookingStatus } from "../models/booking.server";
 import { formatDate, formatStartTime } from "../lib/format";
 import { buildWhatsAppUrl } from "../lib/whatsapp";
@@ -25,35 +26,54 @@ interface ActionResponse {
   intent?: string;
   toast?: string;
   formError?: string;
+  upgradeUrl?: string;
 }
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
   const bookingId = params.id;
   if (!bookingId) {
     throw new Response("Booking not found", { status: 404 });
   }
 
-  const booking = await prisma.booking.findFirst({
-    where: { id: bookingId, shopId: shop.id },
-    include: {
-      customer: true,
-      shopifyOrder: true,
-      event: { select: { id: true, name: true, status: true } },
-    },
-  });
+  const [booking, usage] = await Promise.all([
+    prisma.booking.findFirst({
+      where: { id: bookingId, shopId: shop.id },
+      include: {
+        customer: true,
+        shopifyOrder: true,
+        event: { select: { id: true, name: true, status: true } },
+      },
+    }),
+    getShopActiveUsage(shop.id, planContext.planKey, prisma),
+  ]);
 
   if (!booking) {
     throw new Response("Booking not found", { status: 404 });
   }
 
+  const whatsappUrl = planContext.features.whatsapp
+    ? buildWhatsAppUrl({
+        phone: booking.customerPhone,
+        customerName: booking.customerName,
+        eventName: `${booking.eventType} (${booking.packageTitle})`,
+        eventDateFormatted: booking.eventDate
+          ? formatDate(booking.eventDate, shop.ianaTimezone)
+          : null,
+      })
+    : null;
+
   return {
     shop,
+    planContext,
+    activeEventsUsage: usage.activeEventsProgress,
     booking: {
       id: booking.id,
       customerName: booking.customerName,
       customerEmail: booking.customerEmail,
       customerPhone: booking.customerPhone,
+      whatsappUrl,
       eventType: booking.eventType,
       eventDate: booking.eventDate?.toISOString() ?? null,
       startTimeFormatted: formatStartTime(booking.startTime, shop.ianaTimezone),
@@ -134,6 +154,17 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 
     const result = await convertBookingToEvent(shop.id, bookingId, fallbackDate);
     if (!result.ok) {
+      if (result.code === "PLAN_LIMIT_REACHED") {
+        return Response.json(
+          {
+            ok: false,
+            intent,
+            formError: result.message,
+            upgradeUrl: "/app/plans",
+          } satisfies ActionResponse,
+          { status: 403 },
+        );
+      }
       return Response.json(
         { ok: false, intent, formError: result.message } satisfies ActionResponse,
         { status: result.code === "NOT_FOUND" ? 404 : 400 },
@@ -175,7 +206,10 @@ export default function BookingDetailPage() {
   return (
     <s-page heading={`Booking: ${booking.customerName}`} inlineSize="large">
       {fetcher.data && !fetcher.data.ok ? (
-        <FormErrorBanner message={fetcher.data.formError} />
+        <FormErrorBanner
+          message={fetcher.data.formError}
+          actionHref={fetcher.data.upgradeUrl}
+        />
       ) : null}
 
       {booking.hasMissingDetails ? (
@@ -367,26 +401,16 @@ export default function BookingDetailPage() {
                       Call
                     </s-button>
                   ) : null}
-                  {(() => {
-                    const waUrl = buildWhatsAppUrl({
-                      phone: booking.customerPhone,
-                      customerName: booking.customerName,
-                      eventName: `${booking.eventType} (${booking.packageTitle})`,
-                      eventDateFormatted: booking.eventDate
-                        ? formatDate(booking.eventDate, shop.ianaTimezone)
-                        : null,
-                    });
-                    return waUrl ? (
-                      <s-button
-                        variant="secondary"
-                        icon="chat"
-                        href={waUrl}
-                        target="_blank"
-                      >
-                        WhatsApp
-                      </s-button>
-                    ) : null;
-                  })()}
+                  {booking.whatsappUrl ? (
+                    <s-button
+                      variant="secondary"
+                      icon="chat"
+                      href={booking.whatsappUrl}
+                      target="_blank"
+                    >
+                      WhatsApp
+                    </s-button>
+                  ) : null}
                 </s-stack>
               </s-stack>
             </s-stack>

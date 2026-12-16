@@ -136,6 +136,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Phase 9 Store A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -144,6 +146,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Phase 9 Store B",
           currencyCode: "USD",
           ianaTimezone: "America/New_York",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);
@@ -276,6 +280,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Checklist Store A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -284,6 +290,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Checklist Store B",
           currencyCode: "USD",
           ianaTimezone: "America/New_York",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);
@@ -420,6 +428,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Tasks Store A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -428,6 +438,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Tasks Store B",
           currencyCode: "USD",
           ianaTimezone: "America/New_York",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);
@@ -608,6 +620,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Print Export Store A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -616,6 +630,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Print Export Store B",
           currencyCode: "USD",
           ianaTimezone: "America/New_York",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);
@@ -791,11 +807,12 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
       params: { id: eventA.id },
       context: {},
     } as never);
-    expect(printData.event.startTimeFormatted).toBe("7:00 PM");
-    expect(printData.event.customer.phone).toBe("9876543210");
-    expect(printData.event.assignedVendors[0].contactNumber).toBe("9811100000");
-    expect(printData.event.tasks.length).toBeGreaterThanOrEqual(8);
-    expect(printData.event.notes).toBe("Special entry lighting");
+    expect(printData.event).not.toBeNull();
+    expect(printData.event!.startTimeFormatted).toBe("7:00 PM");
+    expect(printData.event!.customer.phone).toBe("9876543210");
+    expect(printData.event!.assignedVendors[0].contactNumber).toBe("9811100000");
+    expect(printData.event!.tasks.length).toBeGreaterThanOrEqual(8);
+    expect(printData.event!.notes).toBe("Special entry lighting");
     const serializedPrint = JSON.stringify(printData);
     expect(serializedPrint).not.toContain("100000.00");
     expect(serializedPrint).not.toContain("22000.00");
@@ -832,6 +849,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Calendar Store A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -840,6 +859,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Calendar Store B",
           currencyCode: "USD",
           ianaTimezone: "America/New_York",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);
@@ -1003,6 +1024,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Strip Store A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -1011,6 +1034,8 @@ describe("Phase 9 Pre-Launch Batches 1-4", () => {
           name: "Strip Store B",
           currencyCode: "USD",
           ianaTimezone: "America/New_York",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);

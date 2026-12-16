@@ -279,6 +279,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
         name: "Tax Store",
         currencyCode: "INR",
         ianaTimezone: "Asia/Kolkata",
+        subscriptionPlanKey: "pro",
+        subscriptionStatus: "ACTIVE",
       },
     });
 
@@ -415,6 +417,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
         name: "Loader Profit Store",
         currencyCode: "INR",
         ianaTimezone: "Asia/Kolkata",
+        subscriptionPlanKey: "pro",
+        subscriptionStatus: "ACTIVE",
       },
     });
     mockState.shop = shop;
@@ -483,6 +487,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
           name: "Vendor Store A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -491,6 +497,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
           name: "Vendor Store B",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);
@@ -688,6 +696,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
         name: "Events List Store",
         currencyCode: "INR",
         ianaTimezone: "Asia/Kolkata",
+        subscriptionPlanKey: "pro",
+        subscriptionStatus: "ACTIVE",
       },
     });
     mockState.shop = shopA;
@@ -812,6 +822,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
         name: "Notice Store",
         currencyCode: "INR",
         ianaTimezone: "Asia/Kolkata",
+        subscriptionPlanKey: "pro",
+        subscriptionStatus: "ACTIVE",
       },
     });
     mockState.shop = shopA;
@@ -930,6 +942,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
           name: "Dash Store A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -938,6 +952,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
           name: "Dash Store B",
           currencyCode: "USD",
           ianaTimezone: "America/New_York",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);
@@ -1173,9 +1189,9 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
     expect(revealed.profitStats?.actualProfit).toBe("83000.00");
     expect(revealed.profitStats?.projectedProfit).toBe("55000.00");
     expect(revealed.profitStats?.eventsAtRisk).toHaveLength(1);
-    expect(revealed.profitStats?.eventsAtRisk[0].eventId).toBe(riskEvent.id);
-    expect(revealed.profitStats?.eventsAtRisk[0].isOverBudget).toBe(true);
-    expect(revealed.profitStats?.eventsAtRisk[0].reasons.length).toBeGreaterThanOrEqual(2);
+    expect(revealed.profitStats?.eventsAtRisk?.[0].eventId).toBe(riskEvent.id);
+    expect(revealed.profitStats?.eventsAtRisk?.[0].isOverBudget).toBe(true);
+    expect(revealed.profitStats?.eventsAtRisk?.[0].reasons.length).toBeGreaterThanOrEqual(2);
   });
 
   it("Vendors loader ?status=PENDING_PAYMENTS filters exclusively to shop vendors with unpaid non-cancelled assignments", async () => {
@@ -1186,6 +1202,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
           name: "Vendor Pending A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -1194,6 +1212,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
           name: "Vendor Pending B",
           currencyCode: "USD",
           ianaTimezone: "America/New_York",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);
@@ -1410,6 +1430,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
           name: "Expense Vendor A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -1418,6 +1440,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
           name: "Expense Vendor B",
           currencyCode: "USD",
           ianaTimezone: "America/New_York",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);
@@ -1678,6 +1702,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
           name: "Pay Store A",
           currencyCode: "INR",
           ianaTimezone: "Asia/Kolkata",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
       prisma.shop.create({
@@ -1686,6 +1712,8 @@ describe("Phase 8 Shared Finance Definitions, Tax Flow, Budget Rule & ?profit=1 
           name: "Pay Store B",
           currencyCode: "USD",
           ianaTimezone: "America/New_York",
+          subscriptionPlanKey: "pro",
+          subscriptionStatus: "ACTIVE",
         },
       }),
     ]);

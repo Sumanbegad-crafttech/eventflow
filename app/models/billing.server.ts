@@ -1,6 +1,8 @@
+import type { Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import {
   FOUNDING_DISCOUNT,
+  getPlanFeatureFlags,
   getSubscriptionDisplayName,
   getUsageProgress,
   inferPlanKeyFromSubscriptionName,
@@ -10,6 +12,7 @@ import {
   getPlanDefinition,
   getPlanPriceUsd,
   type BillingInterval,
+  type PlanFeatureFlags,
   type PlanKey,
   type UsageProgress,
 } from "../lib/plans";
@@ -786,4 +789,144 @@ export async function handleSubscriptionUpdateWebhook(params: {
       subscriptionStatus: normalizedStatus,
     };
   });
+}
+
+export type PlanLimitCode = "ACTIVE_EVENTS_LIMIT" | "VENDORS_LIMIT";
+
+/**
+ * Thrown by server models when a shop attempts to create or reopen a resource
+ * past its current plan allowance.
+ */
+export class PlanLimitError extends Error {
+  readonly code: PlanLimitCode;
+  readonly planKey: PlanKey;
+  readonly used: number;
+  readonly limit: number;
+  readonly upgradeUrl = "/app/plans";
+
+  constructor(
+    code: PlanLimitCode,
+    planKey: PlanKey,
+    used: number,
+    limit: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "PlanLimitError";
+    this.code = code;
+    this.planKey = planKey;
+    this.used = used;
+    this.limit = limit;
+  }
+}
+
+export type PlanLimitCheckResult =
+  | { allowed: true; planKey: PlanKey; used: number; limit: number | null }
+  | {
+      allowed: false;
+      planKey: PlanKey;
+      used: number;
+      limit: number;
+      message: string;
+    };
+
+async function lockShopForLimitCheck(
+  tx: Prisma.TransactionClient,
+  shopId: string,
+): Promise<PlanKey> {
+  await tx.$queryRaw`SELECT id FROM "Shop" WHERE id = ${shopId} FOR UPDATE`;
+  const shop = await tx.shop.findUnique({
+    where: { id: shopId },
+    select: {
+      subscriptionPlanKey: true,
+      subscriptionStatus: true,
+    },
+  });
+  return resolveEffectivePlanKey(
+    shop?.subscriptionPlanKey,
+    shop?.subscriptionStatus,
+  );
+}
+
+/**
+ * Transaction-safe check for active events (not COMPLETED and not CANCELLED).
+ */
+export async function assertActiveEventLimitTx(
+  tx: Prisma.TransactionClient,
+  shopId: string,
+): Promise<PlanLimitCheckResult> {
+  const planKey = await lockShopForLimitCheck(tx, shopId);
+  const planDef = getPlanDefinition(planKey);
+  const limit = planDef.limits.activeEvents;
+  const used = await tx.event.count({
+    where: {
+      shopId,
+      status: { notIn: ["COMPLETED", "CANCELLED"] },
+    },
+  });
+
+  if (limit !== null && used >= limit) {
+    const nextPlan = planKey === "free" ? "Growth or Pro" : "Pro";
+    return {
+      allowed: false,
+      planKey,
+      used,
+      limit,
+      message: `Active event limit reached (${used} of ${limit} active events on the ${planDef.name} plan). Complete or cancel an existing event, or upgrade to ${nextPlan} to create more events.`,
+    };
+  }
+
+  return { allowed: true, planKey, used, limit };
+}
+
+/**
+ * Transaction-safe check for total vendors in a shop.
+ */
+export async function assertVendorLimitTx(
+  tx: Prisma.TransactionClient,
+  shopId: string,
+): Promise<PlanLimitCheckResult> {
+  const planKey = await lockShopForLimitCheck(tx, shopId);
+  const planDef = getPlanDefinition(planKey);
+  const limit = planDef.limits.vendors;
+  const used = await tx.vendor.count({ where: { shopId } });
+
+  if (limit !== null && used >= limit) {
+    return {
+      allowed: false,
+      planKey,
+      used,
+      limit,
+      message: `Vendor limit reached (${used} of ${limit} vendors on the ${planDef.name} plan). Upgrade to Growth or Pro to add unlimited vendors.`,
+    };
+  }
+
+  return { allowed: true, planKey, used, limit };
+}
+
+export interface ShopPlanContext {
+  planKey: PlanKey;
+  planName: string;
+  features: PlanFeatureFlags;
+  limits: {
+    activeEvents: number | null;
+    vendors: number | null;
+  };
+}
+
+export function buildShopPlanContext(shop: {
+  planKey?: PlanKey | null;
+  subscriptionPlanKey?: string | null;
+  subscriptionStatus?: string | null;
+}): ShopPlanContext {
+  const planKey = shop.planKey
+    ? shop.planKey
+    : resolveEffectivePlanKey(shop.subscriptionPlanKey, shop.subscriptionStatus);
+  const planDef = getPlanDefinition(planKey);
+  return {
+    planKey,
+    planName: planDef.name,
+    features: getPlanFeatureFlags(planKey),
+    limits: planDef.limits,
+  };
 }

@@ -1,6 +1,11 @@
 import prisma from "../db.server";
 import { getDaysUntilLabel, getGreeting } from "../lib/display-helpers";
-import { getPlanDefinition, getUsageProgress, resolveEffectivePlanKey } from "../lib/plans";
+import {
+  getPlanDefinition,
+  getPlanFeatureFlags,
+  getUsageProgress,
+  resolveEffectivePlanKey,
+} from "../lib/plans";
 import { buildSetupChecklist } from "./shop-setup.server";
 import {
   calculateDashboardProfitSummary,
@@ -267,7 +272,7 @@ export async function getDashboardData(
   }));
 
   const publicFinance = calculateDashboardPublicFinanceSummary(financeInputs);
-  const profitStats = includeProfit ? calculateDashboardProfitSummary(financeInputs) : null;
+  const rawProfitStats = includeProfit ? calculateDashboardProfitSummary(financeInputs) : null;
 
   const monthCountMap = new Map<string, number>();
   for (const b of bookingsLast6Months) {
@@ -323,6 +328,16 @@ export async function getDashboardData(
     shopRow?.subscriptionStatus,
   );
   const planDef = getPlanDefinition(effectivePlanKey);
+  const features = getPlanFeatureFlags(effectivePlanKey);
+
+  const profitStats =
+    rawProfitStats !== null
+      ? {
+          actualProfit: rawProfitStats.actualProfit,
+          projectedProfit: features.advancedMoney ? rawProfitStats.projectedProfit : null,
+          eventsAtRisk: features.advancedMoney ? rawProfitStats.eventsAtRisk : null,
+        }
+      : null;
 
   return {
     todayIso: todayStart.toISOString(),
@@ -334,6 +349,7 @@ export async function getDashboardData(
       subscriptionStatus: shopRow?.subscriptionStatus ?? "FREE",
       subscriptionTrialEndsAt:
         shopRow?.subscriptionTrialEndsAt?.toISOString() ?? null,
+      features,
       activeEvents: getUsageProgress(
         activeEventsUsageCount,
         planDef.limits.activeEvents,
@@ -361,9 +377,13 @@ export async function getDashboardData(
       totalVendors,
       revenue: publicFinance.totalRevenue,
       totalExpensesPaid: publicFinance.totalExpensesPaid,
-      pendingVendorPayments: publicFinance.pendingVendorPayments,
-      pendingVendorsCount: publicFinance.pendingVendorsCount,
-      balanceDue: publicFinance.balanceDue,
+      pendingVendorPayments: features.advancedMoney
+        ? publicFinance.pendingVendorPayments
+        : null,
+      pendingVendorsCount: features.advancedMoney
+        ? publicFinance.pendingVendorsCount
+        : null,
+      balanceDue: features.customerPayments ? publicFinance.balanceDue : null,
     },
     profitStats,
     recentBookings: recentBookings.map((b) => ({

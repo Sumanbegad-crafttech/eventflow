@@ -4,6 +4,11 @@ import { useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import {
+  buildShopPlanContext,
+  getShopActiveUsage,
+  PlanLimitError,
+} from "../models/billing.server";
 import { createEvent } from "../models/event.server";
 import { createEventSchema, parseFormWithSchema } from "../lib/validation.server";
 import {
@@ -18,16 +23,26 @@ interface ActionResponse {
   ok: false;
   formError: string;
   fieldErrors?: Record<string, string>;
+  upgradeUrl?: string;
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
-  const customers = await prisma.customer.findMany({
-    where: { shopId: shop.id },
-    orderBy: { fullName: "asc" },
-    select: { id: true, fullName: true, email: true },
-  });
-  return { shop, customers };
+  const planContext = buildShopPlanContext(shop);
+  const [customers, usage] = await Promise.all([
+    prisma.customer.findMany({
+      where: { shopId: shop.id },
+      orderBy: { fullName: "asc" },
+      select: { id: true, fullName: true, email: true },
+    }),
+    getShopActiveUsage(shop.id, planContext.planKey, prisma),
+  ]);
+  return {
+    shop,
+    customers,
+    planContext,
+    activeEventsUsage: usage.activeEventsProgress,
+  };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -55,8 +70,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  const created = await createEvent(shop.id, shop.currencyCode, parsed.data);
-  return redirect(`/app/events/${created.id}`);
+  try {
+    const created = await createEvent(shop.id, shop.currencyCode, parsed.data);
+    return redirect(`/app/events/${created.id}`);
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return Response.json(
+        {
+          ok: false,
+          formError: error.message,
+          upgradeUrl: error.upgradeUrl,
+        } satisfies ActionResponse,
+        { status: 403 },
+      );
+    }
+    throw error;
+  }
 };
 
 export default function NewEventPage() {
@@ -117,7 +146,10 @@ export default function NewEventPage() {
       {clientBudgetError ? (
         <FormErrorBanner message={clientBudgetError} />
       ) : fetcher.data && !fetcher.data.ok ? (
-        <FormErrorBanner message={fetcher.data.formError} />
+        <FormErrorBanner
+          message={fetcher.data.formError}
+          actionHref={fetcher.data.upgradeUrl}
+        />
       ) : null}
 
       <s-stack direction="block" gap="base">

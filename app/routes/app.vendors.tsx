@@ -6,6 +6,11 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { Prisma, VendorCategory } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import {
+  buildShopPlanContext,
+  getShopActiveUsage,
+  PlanLimitError,
+} from "../models/billing.server";
 import { buildVendorsOrderBy } from "../models/list-queries.server";
 import { createVendor, deleteVendor, updateVendor } from "../models/vendor.server";
 import { parseFormWithSchema, vendorFormSchema } from "../lib/validation.server";
@@ -48,14 +53,25 @@ interface ActionResponse {
   toast?: string;
   formError?: string;
   fieldErrors?: Record<string, string>;
+  upgradeUrl?: string;
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
+  const canUseAvailability = planContext.features.vendorAvailability;
+  const canUseAdvancedMoney = planContext.features.advancedMoney;
+
   const url = new URL(request.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
   const categoryParam = url.searchParams.get("category")?.trim() ?? "";
-  const statusParam = url.searchParams.get("status")?.trim() ?? "";
+  const rawStatusParam = url.searchParams.get("status")?.trim() ?? "";
+  const statusParam =
+    (rawStatusParam === "FREE" || rawStatusParam === "BOOKED") && !canUseAvailability
+      ? ""
+      : rawStatusParam === "PENDING_PAYMENTS" && !canUseAdvancedMoney
+        ? ""
+        : rawStatusParam;
   const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
 
   const where: Prisma.VendorWhereInput = { shopId: shop.id };
@@ -115,32 +131,40 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       ]);
 
   const mappedVendors = rawVendors.map((v) => {
-    const bookedEvents = v.eventVendors
-      .filter((ev) => ev.event.status !== "CANCELLED")
-      .map((ev) => ({
-        id: ev.event.id,
-        name: ev.event.name,
-        eventDate: ev.event.eventDate.toISOString(),
-        status: ev.event.status,
-      }));
-    const cancelledEvents = v.eventVendors
-      .filter((ev) => ev.event.status === "CANCELLED")
-      .map((ev) => ({
-        id: ev.event.id,
-        name: ev.event.name,
-        eventDate: ev.event.eventDate.toISOString(),
-      }));
-    const isBooked = bookedEvents.some((ev) => ev.status !== "COMPLETED");
+    const bookedEvents = canUseAvailability
+      ? v.eventVendors
+          .filter((ev) => ev.event.status !== "CANCELLED")
+          .map((ev) => ({
+            id: ev.event.id,
+            name: ev.event.name,
+            eventDate: ev.event.eventDate.toISOString(),
+            status: ev.event.status,
+          }))
+      : [];
+    const cancelledEvents = canUseAvailability
+      ? v.eventVendors
+          .filter((ev) => ev.event.status === "CANCELLED")
+          .map((ev) => ({
+            id: ev.event.id,
+            name: ev.event.name,
+            eventDate: ev.event.eventDate.toISOString(),
+          }))
+      : [];
+    const isBooked = canUseAvailability
+      ? bookedEvents.some((ev) => ev.status !== "COMPLETED")
+      : false;
 
-    const { pendingAmount, hasPendingPayment } = calculateVendorPendingSummary(
-      v.eventVendors
-        .filter((ev) => ev.event.status !== "CANCELLED")
-        .map((ev) => ({
-          agreedCharge: ev.agreedCharge,
-          vendorCharges: v.charges,
-          expenseAmounts: ev.expenses.map((ex) => ex.amount),
-        })),
-    );
+    const pendingSummary = canUseAdvancedMoney
+      ? calculateVendorPendingSummary(
+          v.eventVendors
+            .filter((ev) => ev.event.status !== "CANCELLED")
+            .map((ev) => ({
+              agreedCharge: ev.agreedCharge,
+              vendorCharges: v.charges,
+              expenseAmounts: ev.expenses.map((ex) => ex.amount),
+            })),
+        )
+      : { pendingAmount: null as string | null, hasPendingPayment: false };
 
     return {
       id: v.id,
@@ -153,8 +177,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       currencyCode: v.currencyCode,
       notes: v.notes ?? "",
       isBooked,
-      pendingAmount,
-      hasPendingPayment,
+      pendingAmount: pendingSummary.pendingAmount,
+      hasPendingPayment: pendingSummary.hasPendingPayment,
       bookedEvents,
       cancelledEvents,
     };
@@ -167,9 +191,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const vendors = isPendingPaymentsFilter
     ? filteredVendors.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
     : filteredVendors;
+  const usage = await getShopActiveUsage(shop.id, planContext.planKey, prisma);
 
   return {
     shop,
+    planContext,
+    vendorsUsage: usage.vendorsProgress,
     pageSize: PAGE_SIZE,
     filters: { q, category: categoryParam, status: statusParam, page },
     totalCount,
@@ -240,12 +267,27 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { status: 400 },
       );
     }
-    await createVendor(shop.id, shop.currencyCode, parsed.data);
-    return Response.json({
-      ok: true,
-      intent,
-      toast: "Vendor added.",
-    } satisfies ActionResponse);
+    try {
+      await createVendor(shop.id, shop.currencyCode, parsed.data);
+      return Response.json({
+        ok: true,
+        intent,
+        toast: "Vendor added.",
+      } satisfies ActionResponse);
+    } catch (error) {
+      if (error instanceof PlanLimitError) {
+        return Response.json(
+          {
+            ok: false,
+            intent,
+            formError: error.message,
+            upgradeUrl: error.upgradeUrl,
+          } satisfies ActionResponse,
+          { status: 403 },
+        );
+      }
+      throw error;
+    }
   }
 
   if (intent === "update") {
@@ -417,7 +459,10 @@ export default function VendorsPage() {
   return (
     <s-page heading="Vendors" inlineSize="large">
       {fetcher.data && !fetcher.data.ok ? (
-        <FormErrorBanner message={fetcher.data.formError} />
+        <FormErrorBanner
+          message={fetcher.data.formError}
+          actionHref={fetcher.data.upgradeUrl}
+        />
       ) : null}
 
       <s-stack direction="block" gap="base">
@@ -663,7 +708,7 @@ export default function VendorsPage() {
                             currencyCode={v.currencyCode}
                             emphasis="strong"
                           />
-                          {v.hasPendingPayment ? (
+                          {v.hasPendingPayment && v.pendingAmount !== null ? (
                             <s-badge tone="warning" icon="clock">
                               Pending {formatMoney(v.pendingAmount, v.currencyCode)}
                             </s-badge>

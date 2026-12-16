@@ -6,6 +6,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { EventStatus, TaskStatus } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildShopPlanContext, getShopActiveUsage } from "../models/billing.server";
 import { sortTasksPendingFirst } from "../models/list-queries.server";
 import {
   assignVendorToEvent,
@@ -89,16 +90,19 @@ interface ActionResponse {
   toast?: string;
   formError?: string;
   fieldErrors?: Record<string, string>;
+  upgradeUrl?: string;
 }
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
+  const { features } = planContext;
   const eventId = params.id;
   if (!eventId) {
     throw new Response("Event not found", { status: 404 });
   }
 
-  const [event, shopVendors] = await Promise.all([
+  const [event, shopVendors, usage] = await Promise.all([
     prisma.event.findFirst({
       where: { id: eventId, shopId: shop.id },
       include: {
@@ -130,9 +134,13 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           },
           orderBy: { expenseDate: "desc" },
         },
-        eventPayments: {
-          orderBy: [{ receivedDate: "desc" }, { createdAt: "desc" }],
-        },
+        ...(features.customerPayments
+          ? {
+              eventPayments: {
+                orderBy: [{ receivedDate: "desc" }, { createdAt: "desc" }],
+              },
+            }
+          : {}),
       },
     }),
     prisma.vendor.findMany({
@@ -148,6 +156,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         currencyCode: true,
       },
     }),
+    getShopActiveUsage(shop.id, planContext.planKey, prisma),
   ]);
 
   if (!event) {
@@ -156,7 +165,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 
   const { dayStart, dayEnd } = getUtcDayBounds(event.eventDate);
   const sameDateAssignments =
-    event.status !== "CANCELLED"
+    features.vendorAvailability && event.status !== "CANCELLED"
       ? await prisma.eventVendor.findMany({
           where: {
             shopId: shop.id,
@@ -187,7 +196,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 
   const todayStart = getShopTodayStartUtc(shop.ianaTimezone);
   const includeProfit = shouldRevealProfit(request);
-  const financials = calculateEventMetrics({
+  const rawFinancials = calculateEventMetrics({
     sellingAmount: event.sellingAmount,
     taxAmount: event.taxAmount,
     estimatedBudget: event.estimatedBudget,
@@ -201,13 +210,56 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       eventVendorId: ex.eventVendorId,
     })),
   });
-  const profitFinancials = includeProfit
-    ? calculateEventProfitMetrics(financials, event.status)
+  const rawProfitFinancials = includeProfit
+    ? calculateEventProfitMetrics(rawFinancials, event.status)
     : null;
-  const paymentSummary = calculateCustomerPaymentsSummary(
-    event.sellingAmount,
-    event.eventPayments.map((p) => p.amount),
-  );
+  const eventPaymentsList =
+    features.customerPayments && "eventPayments" in event && Array.isArray(event.eventPayments)
+      ? (event.eventPayments as Array<{
+          id: string;
+          amount: { toFixed(n: number): string };
+          receivedDate: Date;
+          note: string | null;
+        }>)
+      : [];
+  const paymentSummary = features.customerPayments
+    ? calculateCustomerPaymentsSummary(
+        event.sellingAmount,
+        eventPaymentsList.map((p) => p.amount as never),
+      )
+    : null;
+
+  const financials = {
+    ...rawFinancials,
+    pendingVendorPayments: features.advancedMoney
+      ? rawFinancials.pendingVendorPayments
+      : null,
+  };
+  const profitFinancials = rawProfitFinancials
+    ? {
+        ...rawProfitFinancials,
+        projectedProfit: features.advancedMoney
+          ? rawProfitFinancials.projectedProfit
+          : null,
+        projectedProfitLabel: features.advancedMoney
+          ? rawProfitFinancials.projectedProfitLabel
+          : null,
+        projectedMarginPct: features.advancedMoney
+          ? rawProfitFinancials.projectedMarginPct
+          : null,
+        isNegativeProjectedProfit: features.advancedMoney
+          ? rawProfitFinancials.isNegativeProjectedProfit
+          : false,
+      }
+    : null;
+  const whatsappUrl = features.whatsapp
+    ? buildWhatsAppUrl({
+        phone: event.customer.phone,
+        customerName: event.customer.fullName,
+        eventName: event.name,
+        eventDateFormatted: formatDate(event.eventDate, shop.ianaTimezone),
+      })
+    : null;
 
   const expenseTotalsByCategory = new Map<string, number>();
   for (const ex of event.expenses) {
@@ -232,7 +284,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   );
 
   const vendorBreakdownMap = new Map(
-    financials.vendorBreakdowns.map((vb) => [vb.eventVendorId, vb]),
+    rawFinancials.vendorBreakdowns.map((vb) => [vb.eventVendorId, vb]),
   );
 
   const shopifyOrder = event.booking?.shopifyOrder;
@@ -250,6 +302,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 
   return {
     shop,
+    planContext,
+    activeEventsUsage: usage.activeEventsProgress,
     todayYmd: todayStart.toISOString().slice(0, 10),
     shopVendors: shopVendors.map((v) => ({
       id: v.id,
@@ -282,6 +336,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         fullName: event.customer.fullName,
         email: event.customer.email,
         phone: event.customer.phone,
+        whatsappUrl,
       },
       assignedVendors: event.eventVendors.map((ev) => {
         const vb = vendorBreakdownMap.get(ev.id);
@@ -294,9 +349,11 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           serviceCategory: ev.vendor.serviceCategory,
           agreedCharge: vb?.agreedCharge ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
           paidSoFar: vb?.paidSoFar ?? "0.00",
-          pendingAmount: vb?.pendingAmount ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
+          pendingAmount: features.advancedMoney
+            ? (vb?.pendingAmount ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2))
+            : null,
           linkedExpensesCount: vb?.linkedExpensesCount ?? 0,
-          isFullyPaid: vb?.isFullyPaid ?? false,
+          isFullyPaid: features.advancedMoney ? (vb?.isFullyPaid ?? false) : false,
           currencyCode: ev.currencyCode,
           notes: ev.notes ?? "",
         };
@@ -328,7 +385,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       financials,
       profitFinancials,
       paymentSummary,
-      payments: event.eventPayments.map((p) => ({
+      payments: eventPaymentsList.map((p) => ({
         id: p.id,
         amount: p.amount.toFixed(2),
         receivedDate: p.receivedDate.toISOString(),
@@ -341,6 +398,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   const { shop, redirect } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
   const eventId = params.id;
   if (!eventId) {
     throw new Response("Event not found", { status: 404 });
@@ -366,6 +424,17 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     const statusResult = await updateEventStatus(shop.id, eventId, parsed.data as EventStatus);
     if (statusResult.status === "not_found") {
       throw new Response("Event not found", { status: 404 });
+    }
+    if (statusResult.status === "plan_limit_reached") {
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError: statusResult.message,
+          upgradeUrl: "/app/plans",
+        } satisfies ActionResponse,
+        { status: 403 },
+      );
     }
     if (statusResult.status === "vendor_date_conflict") {
       const conflictSummary = statusResult.conflicts
@@ -595,6 +664,17 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   }
 
   if (intent === "createPayment") {
+    if (!planContext.features.customerPayments) {
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError: "Customer payments & balance due tracking is available on the Pro plan.",
+          upgradeUrl: "/app/plans",
+        } satisfies ActionResponse,
+        { status: 403 },
+      );
+    }
     formData.set("eventId", eventId);
     const parsed = parseFormWithSchema(formData, eventPaymentFormSchema);
     if (!parsed.ok) {
@@ -614,6 +694,17 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   }
 
   if (intent === "deletePayment") {
+    if (!planContext.features.customerPayments) {
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError: "Customer payments & balance due tracking is available on the Pro plan.",
+          upgradeUrl: "/app/plans",
+        } satisfies ActionResponse,
+        { status: 403 },
+      );
+    }
     const paymentId = String(formData.get("paymentId") ?? "").trim();
     const ok = await deleteEventPayment(shop.id, paymentId, eventId);
     if (!ok) {
@@ -626,7 +717,8 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 };
 
 export default function EventDetailPage() {
-  const { shop, todayYmd, shopVendors, event } = useLoaderData<typeof loader>();
+  const { shop, planContext, todayYmd, shopVendors, event } =
+    useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
 
@@ -754,7 +846,10 @@ export default function EventDetailPage() {
   return (
     <s-page heading={event.name} inlineSize="large">
       {fetcher.data && !fetcher.data.ok ? (
-        <FormErrorBanner message={fetcher.data.formError} />
+        <FormErrorBanner
+          message={fetcher.data.formError}
+          actionHref={fetcher.data.upgradeUrl}
+        />
       ) : null}
 
       {/* Hero Header Band */}
@@ -921,14 +1016,18 @@ export default function EventDetailPage() {
                 </s-banner>
               ) : null}
 
-              {event.status === "COMPLETED" && Number(financials.pendingVendorPayments) > 0 ? (
+              {event.status === "COMPLETED" &&
+              financials.pendingVendorPayments !== null &&
+              Number(financials.pendingVendorPayments) > 0 ? (
                 <s-banner tone="warning" heading="Pending vendor payments">
                   {formatMoney(financials.pendingVendorPayments, event.currencyCode)} is still unpaid to vendors, final profit may change.
                 </s-banner>
               ) : null}
 
               {profitFinancials &&
-              (profitFinancials.isNegativeProfit || profitFinancials.isNegativeProjectedProfit) ? (
+              (profitFinancials.isNegativeProfit ||
+                (profitFinancials.isNegativeProjectedProfit &&
+                  profitFinancials.projectedProfit !== null)) ? (
                 <div
                   className="ef-list-card ef-list-card--overdue"
                   role="alert"
@@ -938,7 +1037,7 @@ export default function EventDetailPage() {
                     <s-icon type="alert-triangle" tone="critical" />
                     <span className="ef-money-negative">
                       Negative profit alert:{" "}
-                      {profitFinancials.isNegativeProfit
+                      {profitFinancials.isNegativeProfit || profitFinancials.projectedProfit === null
                         ? `${profitFinancials.profitLabel} is ${formatMoney(profitFinancials.profitSoFar, event.currencyCode)}`
                         : `Projected profit is ${formatMoney(profitFinancials.projectedProfit, event.currencyCode)}`}
                       .
@@ -1066,57 +1165,63 @@ export default function EventDetailPage() {
                     <span className="ef-kpi-sub">Sum of recorded expenses</span>
                   </div>
 
-                  <div className="ef-kpi-card" style={{ padding: "16px" }}>
-                    <div className="ef-kpi-header">
-                      <span className="ef-kpi-label">Pending vendor payments</span>
-                      <s-badge tone={Number(financials.pendingVendorPayments) > 0 ? "warning" : "success"} icon="clock">
-                        {Number(financials.pendingVendorPayments) > 0 ? "Unpaid" : "Settled"}
-                      </s-badge>
+                  {financials.pendingVendorPayments !== null ? (
+                    <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">Pending vendor payments</span>
+                        <s-badge tone={Number(financials.pendingVendorPayments) > 0 ? "warning" : "success"} icon="clock">
+                          {Number(financials.pendingVendorPayments) > 0 ? "Unpaid" : "Settled"}
+                        </s-badge>
+                      </div>
+                      <div className="ef-kpi-value">
+                        <MoneyDisplay
+                          amount={financials.pendingVendorPayments}
+                          currencyCode={event.currencyCode}
+                          emphasis="strong"
+                        />
+                      </div>
+                      <span className="ef-kpi-sub">Agreed vendor cost − linked paid</span>
                     </div>
-                    <div className="ef-kpi-value">
-                      <MoneyDisplay
-                        amount={financials.pendingVendorPayments}
-                        currencyCode={event.currencyCode}
-                        emphasis="strong"
-                      />
-                    </div>
-                    <span className="ef-kpi-sub">Agreed vendor cost − linked paid</span>
-                  </div>
+                  ) : null}
 
-                  <div className="ef-kpi-card" style={{ padding: "16px" }}>
-                    <div className="ef-kpi-header">
-                      <span className="ef-kpi-label">Received</span>
-                      <s-badge tone="success" icon="check-circle">Customer</s-badge>
-                    </div>
-                    <div className="ef-kpi-value">
-                      <MoneyDisplay
-                        amount={event.paymentSummary.receivedAmount}
-                        currencyCode={event.currencyCode}
-                        emphasis="strong"
-                      />
-                    </div>
-                    <span className="ef-kpi-sub">Customer payments received</span>
-                  </div>
+                  {event.paymentSummary ? (
+                    <>
+                      <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                        <div className="ef-kpi-header">
+                          <span className="ef-kpi-label">Received</span>
+                          <s-badge tone="success" icon="check-circle">Customer</s-badge>
+                        </div>
+                        <div className="ef-kpi-value">
+                          <MoneyDisplay
+                            amount={event.paymentSummary.receivedAmount}
+                            currencyCode={event.currencyCode}
+                            emphasis="strong"
+                          />
+                        </div>
+                        <span className="ef-kpi-sub">Customer payments received</span>
+                      </div>
 
-                  <div className="ef-kpi-card" style={{ padding: "16px" }}>
-                    <div className="ef-kpi-header">
-                      <span className="ef-kpi-label">Balance due</span>
-                      <s-badge
-                        tone={Number(event.paymentSummary.balanceDue) > 0 ? "warning" : "success"}
-                        icon={Number(event.paymentSummary.balanceDue) > 0 ? "clock" : "check-circle"}
-                      >
-                        {Number(event.paymentSummary.balanceDue) > 0 ? "Due" : "Settled"}
-                      </s-badge>
-                    </div>
-                    <div className="ef-kpi-value">
-                      <MoneyDisplay
-                        amount={event.paymentSummary.balanceDue}
-                        currencyCode={event.currencyCode}
-                        emphasis="strong"
-                      />
-                    </div>
-                    <span className="ef-kpi-sub">Gross selling amount − Received</span>
-                  </div>
+                      <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                        <div className="ef-kpi-header">
+                          <span className="ef-kpi-label">Balance due</span>
+                          <s-badge
+                            tone={Number(event.paymentSummary.balanceDue) > 0 ? "warning" : "success"}
+                            icon={Number(event.paymentSummary.balanceDue) > 0 ? "clock" : "check-circle"}
+                          >
+                            {Number(event.paymentSummary.balanceDue) > 0 ? "Due" : "Settled"}
+                          </s-badge>
+                        </div>
+                        <div className="ef-kpi-value">
+                          <MoneyDisplay
+                            amount={event.paymentSummary.balanceDue}
+                            currencyCode={event.currencyCode}
+                            emphasis="strong"
+                          />
+                        </div>
+                        <span className="ef-kpi-sub">Gross selling amount − Received</span>
+                      </div>
+                    </>
+                  ) : null}
 
                   {profitFinancials ? (
                     <div className="ef-kpi-card" style={{ padding: "16px" }}>
@@ -1163,46 +1268,50 @@ export default function EventDetailPage() {
                 </s-grid>
               </s-stack>
 
-              <s-stack direction="block" gap="small-200">
-                <s-text color="subdued">Forecast</s-text>
-                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
-                  {profitFinancials ? (
-                    <div className="ef-kpi-card" style={{ padding: "16px" }}>
-                      <div className="ef-kpi-header">
-                        <span className="ef-kpi-label">{profitFinancials.projectedProfitLabel}</span>
-                        <s-badge
-                          tone={projectedProfitNum >= 0 ? "success" : "critical"}
-                          icon={projectedProfitNum >= 0 ? "info" : "alert-triangle"}
-                        >
-                          {profitFinancials.projectedMarginPct !== null
-                            ? `${profitFinancials.projectedMarginPct}% margin`
-                            : "Forecast"}
-                        </s-badge>
+              {planContext.features.advancedMoney ? (
+                <s-stack direction="block" gap="small-200">
+                  <s-text color="subdued">Forecast</s-text>
+                  <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                    {profitFinancials && profitFinancials.projectedProfit !== null ? (
+                      <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                        <div className="ef-kpi-header">
+                          <span className="ef-kpi-label">
+                            {profitFinancials.projectedProfitLabel ?? "Projected profit"}
+                          </span>
+                          <s-badge
+                            tone={projectedProfitNum >= 0 ? "success" : "critical"}
+                            icon={projectedProfitNum >= 0 ? "info" : "alert-triangle"}
+                          >
+                            {profitFinancials.projectedMarginPct !== null
+                              ? `${profitFinancials.projectedMarginPct}% margin`
+                              : "Forecast"}
+                          </s-badge>
+                        </div>
+                        <div className="ef-kpi-value">
+                          <MoneyDisplay
+                            amount={profitFinancials.projectedProfit}
+                            currencyCode={event.currencyCode}
+                            emphasis={projectedProfitNum >= 0 ? "positive" : "negative"}
+                          />
+                        </div>
+                        <span className="ef-kpi-sub">
+                          Revenue − max(Effective budget, Paid + Pending)
+                        </span>
                       </div>
-                      <div className="ef-kpi-value">
-                        <MoneyDisplay
-                          amount={profitFinancials.projectedProfit}
-                          currencyCode={event.currencyCode}
-                          emphasis={projectedProfitNum >= 0 ? "positive" : "negative"}
-                        />
+                    ) : (
+                      <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                        <div className="ef-kpi-header">
+                          <span className="ef-kpi-label">Projected profit</span>
+                          <s-badge tone="neutral" icon="info">Hidden</s-badge>
+                        </div>
+                        <span className="ef-kpi-sub">
+                          Click &ldquo;Calculate profit&rdquo; above to compute Forecast profit and margin %.
+                        </span>
                       </div>
-                      <span className="ef-kpi-sub">
-                        Revenue − max(Effective budget, Paid + Pending)
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="ef-kpi-card" style={{ padding: "16px" }}>
-                      <div className="ef-kpi-header">
-                        <span className="ef-kpi-label">Projected profit</span>
-                        <s-badge tone="neutral" icon="info">Hidden</s-badge>
-                      </div>
-                      <span className="ef-kpi-sub">
-                        Click &ldquo;Calculate profit&rdquo; above to compute Forecast profit and margin %.
-                      </span>
-                    </div>
-                  )}
-                </s-grid>
-              </s-stack>
+                    )}
+                  </s-grid>
+                </s-stack>
+              ) : null}
 
               <ProgressBar
                 value={paidSoFarNum}
@@ -1334,24 +1443,16 @@ export default function EventDetailPage() {
                         Call
                       </s-button>
                     ) : null}
-                    {(() => {
-                      const waUrl = buildWhatsAppUrl({
-                        phone: event.customer.phone,
-                        customerName: event.customer.fullName,
-                        eventName: event.name,
-                        eventDateFormatted: formatDate(event.eventDate, shop.ianaTimezone),
-                      });
-                      return waUrl ? (
-                        <s-button
-                          variant="secondary"
-                          icon="chat"
-                          href={waUrl}
-                          target="_blank"
-                        >
-                          WhatsApp
-                        </s-button>
-                      ) : null;
-                    })()}
+                    {event.customer.whatsappUrl ? (
+                      <s-button
+                        variant="secondary"
+                        icon="chat"
+                        href={event.customer.whatsappUrl}
+                        target="_blank"
+                      >
+                        WhatsApp
+                      </s-button>
+                    ) : null}
                   </s-stack>
                 ) : null}
               </s-stack>
@@ -1359,7 +1460,7 @@ export default function EventDetailPage() {
           </div>
       ) : null}
 
-      {showPayments ? (
+      {showPayments && event.paymentSummary ? (
         <div className="ef-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
@@ -1373,7 +1474,7 @@ export default function EventDetailPage() {
                 icon="plus"
                 onClick={() => {
                   setPaymentAmount(
-                    Number(event.paymentSummary.balanceDue) > 0
+                    event.paymentSummary && Number(event.paymentSummary.balanceDue) > 0
                       ? event.paymentSummary.balanceDue
                       : "",
                   );
@@ -1447,7 +1548,7 @@ export default function EventDetailPage() {
                 tone="info"
                 onAction={() => {
                   setPaymentAmount(
-                    Number(event.paymentSummary.balanceDue) > 0
+                    event.paymentSummary && Number(event.paymentSummary.balanceDue) > 0
                       ? event.paymentSummary.balanceDue
                       : "",
                   );
@@ -1699,14 +1800,16 @@ export default function EventDetailPage() {
                           currencyCode={v.currencyCode}
                         />
                       </s-stack>
-                      <s-stack direction="block" gap="small-100">
-                        <s-text color="subdued">Pending</s-text>
-                        <MoneyDisplay
-                          amount={v.pendingAmount}
-                          currencyCode={v.currencyCode}
-                          emphasis={v.isFullyPaid ? "positive" : "strong"}
-                        />
-                      </s-stack>
+                      {v.pendingAmount !== null ? (
+                        <s-stack direction="block" gap="small-100">
+                          <s-text color="subdued">Pending</s-text>
+                          <MoneyDisplay
+                            amount={v.pendingAmount}
+                            currencyCode={v.currencyCode}
+                            emphasis={v.isFullyPaid ? "positive" : "strong"}
+                          />
+                        </s-stack>
+                      ) : null}
                     </s-grid>
 
                     {v.notes ? (
@@ -1726,7 +1829,11 @@ export default function EventDetailPage() {
                             `${v.vendorName} - ${VENDOR_CATEGORY_LABELS[v.serviceCategory] ?? v.serviceCategory}`,
                           );
                           setExpenseCategory(mapVendorCategoryToExpenseCategory(v.serviceCategory));
-                          setExpenseAmount(Number(v.pendingAmount) > 0 ? v.pendingAmount : "");
+                          setExpenseAmount(
+                            v.pendingAmount !== null && Number(v.pendingAmount) > 0
+                              ? v.pendingAmount
+                              : "",
+                          );
                           setExpenseDate(todayYmd);
                           setExpenseDescription("");
                           setShowExpenseForm(true);

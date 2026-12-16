@@ -251,6 +251,37 @@ export function hasPlanFeature(
   return Boolean(getPlanDefinition(planKey).features[feature]);
 }
 
+export type PlanFeatureFlags = Record<PlanFeatureKey, boolean>;
+
+export function getPlanFeatureFlags(planKey: PlanKey): PlanFeatureFlags {
+  return {
+    vendorAvailability: hasPlanFeature(planKey, "vendorAvailability"),
+    defaultTasks: hasPlanFeature(planKey, "defaultTasks"),
+    whatsapp: hasPlanFeature(planKey, "whatsapp"),
+    hideBadge: hasPlanFeature(planKey, "hideBadge"),
+    advancedMoney: hasPlanFeature(planKey, "advancedMoney"),
+    customerPayments: hasPlanFeature(planKey, "customerPayments"),
+    calendar: hasPlanFeature(planKey, "calendar"),
+    printableSummary: hasPlanFeature(planKey, "printableSummary"),
+    csvExport: hasPlanFeature(planKey, "csvExport"),
+    customTemplates: hasPlanFeature(planKey, "customTemplates"),
+  };
+}
+
+/**
+ * Resolves the effective PlanKey from an authenticated Shop context or raw Shop DB row.
+ */
+export function getShopPlanKey(shop: {
+  planKey?: PlanKey | null;
+  subscriptionPlanKey?: string | null;
+  subscriptionStatus?: string | null;
+}): PlanKey {
+  if (shop.planKey) {
+    return shop.planKey;
+  }
+  return resolveEffectivePlanKey(shop.subscriptionPlanKey, shop.subscriptionStatus);
+}
+
 /**
  * Defaults to test charges unless BILLING_TEST_MODE is explicitly set to "false".
  */

@@ -401,14 +401,16 @@ export default function DashboardPage() {
               icon="money"
               tone="accent"
             />
-            <SummaryCard
-              label="Balance due"
-              value={formatMoney(stats.balanceDue, shop.currencyCode)}
-              subtitle="Gross selling − received (non-cancelled)"
-              href="/app/events"
-              icon="money"
-              tone={Number(stats.balanceDue) > 0 ? "customer" : "profit"}
-            />
+            {stats.balanceDue !== null ? (
+              <SummaryCard
+                label="Balance due"
+                value={formatMoney(stats.balanceDue, shop.currencyCode)}
+                subtitle="Gross selling − received (non-cancelled)"
+                href="/app/events"
+                icon="money"
+                tone={Number(stats.balanceDue) > 0 ? "customer" : "profit"}
+              />
+            ) : null}
             <SummaryCard
               label="Total Expenses"
               value={formatMoney(stats.totalExpensesPaid, shop.currencyCode)}
@@ -417,14 +419,16 @@ export default function DashboardPage() {
               icon="receipt-rupee"
               tone="expenses"
             />
-            <SummaryCard
-              label="Pending Vendor Payments"
-              value={formatMoney(stats.pendingVendorPayments, shop.currencyCode)}
-              subtitle={`${stats.pendingVendorsCount} vendor${stats.pendingVendorsCount === 1 ? "" : "s"} pending`}
-              href="/app/vendors?status=PENDING_PAYMENTS"
-              icon="clock"
-              tone="vendors"
-            />
+            {stats.pendingVendorPayments !== null ? (
+              <SummaryCard
+                label="Pending Vendor Payments"
+                value={formatMoney(stats.pendingVendorPayments, shop.currencyCode)}
+                subtitle={`${stats.pendingVendorsCount ?? 0} vendor${stats.pendingVendorsCount === 1 ? "" : "s"} pending`}
+                href="/app/vendors?status=PENDING_PAYMENTS"
+                icon="clock"
+                tone="vendors"
+              />
+            ) : null}
             {includeProfit && profitStats ? (
               <SummaryCard
                 label="Actual Profit"
@@ -451,36 +455,39 @@ export default function DashboardPage() {
                 </s-box>
               </div>
             )}
-            {includeProfit && profitStats ? (
-              <SummaryCard
-                label="Projected Profit"
-                value={formatMoney(profitStats.projectedProfit, shop.currencyCode)}
-                subtitle="After committed & budget"
-                href="/app/events?profit=1"
-                icon="money"
-                tone={Number(profitStats.projectedProfit) >= 0 ? "profit" : "critical"}
-              />
-            ) : (
-              <div className="ef-kpi-card">
-                <s-box padding="base" borderRadius="base">
-                  <s-stack direction="block" gap="small-200">
-                    <div className="ef-kpi-header">
-                      <span className="ef-kpi-label">Projected Profit</span>
-                    </div>
-                    <span className="ef-kpi-sub">Hidden until calculated</span>
-                    <div>
-                      <s-button variant="primary" icon="money" href="/app?profit=1">
-                        Calculate profit
-                      </s-button>
-                    </div>
-                  </s-stack>
-                </s-box>
-              </div>
-            )}
+            {planUsage.features.advancedMoney ? (
+              includeProfit && profitStats && profitStats.projectedProfit !== null ? (
+                <SummaryCard
+                  label="Projected Profit"
+                  value={formatMoney(profitStats.projectedProfit, shop.currencyCode)}
+                  subtitle="After committed & budget"
+                  href="/app/events?profit=1"
+                  icon="money"
+                  tone={Number(profitStats.projectedProfit) >= 0 ? "profit" : "critical"}
+                />
+              ) : (
+                <div className="ef-kpi-card">
+                  <s-box padding="base" borderRadius="base">
+                    <s-stack direction="block" gap="small-200">
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">Projected Profit</span>
+                      </div>
+                      <span className="ef-kpi-sub">Hidden until calculated</span>
+                      <div>
+                        <s-button variant="primary" icon="money" href="/app?profit=1">
+                          Calculate profit
+                        </s-button>
+                      </div>
+                    </s-stack>
+                  </s-box>
+                </div>
+              )
+            ) : null}
           </s-grid>
         </s-stack>
       </section>
 
+      {planUsage.features.advancedMoney ? (
       <section className="ef-card">
         <s-stack direction="block" gap="base">
           <SectionHeader
@@ -490,7 +497,7 @@ export default function DashboardPage() {
             actionHref="/app/events?profit=1"
             actionLabel={includeProfit ? "View Events with Profit" : undefined}
           />
-          {!includeProfit || !profitStats ? (
+          {!includeProfit || !profitStats || !profitStats.eventsAtRisk ? (
             <div className="ef-muted-panel">
               <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
                 <s-text color="subdued">
@@ -576,6 +583,7 @@ export default function DashboardPage() {
           )}
         </s-stack>
       </section>
+      ) : null}
 
       <section className="ef-card">
         <s-stack direction="block" gap="base">

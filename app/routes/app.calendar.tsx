@@ -4,6 +4,7 @@ import { useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildShopPlanContext } from "../models/billing.server";
 import { buildCalendarMonthMeta } from "../lib/calendar";
 import { EVENT_STATUS_LABELS, formatDate, formatStartTime } from "../lib/format";
 import { EventStatusBadge } from "../components/StatusBadge";
@@ -24,11 +25,23 @@ const MAX_CELL_EVENTS = 2;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
   const url = new URL(request.url);
   const monthParam = url.searchParams.get("month");
   const includeCancelled = url.searchParams.get("includeCancelled") === "1";
 
   const calendar = buildCalendarMonthMeta(monthParam, shop.ianaTimezone);
+
+  if (!planContext.features.calendar) {
+    return {
+      shop,
+      planContext,
+      locked: true as const,
+      includeCancelled: false,
+      calendar,
+      events: [],
+    };
+  }
 
   // Strictly exclude profit/margin/money metrics from Calendar View.
   const events = await prisma.event.findMany({
@@ -56,6 +69,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return {
     shop,
+    planContext,
+    locked: false as const,
     includeCancelled,
     calendar,
     events: events.map((ev) => ({
@@ -76,12 +91,45 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export default function CalendarPage() {
-  const { shop, includeCancelled, calendar, events } = useLoaderData<typeof loader>();
+  const { shop, locked, includeCancelled, calendar, events } =
+    useLoaderData<typeof loader>();
   const [selectedYmd, setSelectedYmd] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedYmd(null);
   }, [calendar.monthKey]);
+
+  if (locked) {
+    return (
+      <s-page heading="Calendar" inlineSize="large">
+        <s-stack direction="block" gap="base">
+          <PageHeaderBand
+            eyebrow="Schedule"
+            title="Events Calendar"
+            subtitle="Month Calendar view is available on the Pro plan"
+            secondaryActions={[
+              { label: "Events List", href: "/app/events", icon: "list-bulleted" },
+            ]}
+          />
+          <section className="ef-card">
+            <s-stack direction="block" gap="base">
+              <s-badge tone="info">Available on Pro</s-badge>
+              <s-heading>Month Calendar view is locked on your current plan</s-heading>
+              <s-text color="subdued">
+                Upgrade to Pro to view all your events on a monthly calendar with quick day
+                drawers and schedule navigation.
+              </s-text>
+              <div>
+                <s-button variant="primary" href="/app/plans">
+                  Upgrade to Pro
+                </s-button>
+              </div>
+            </s-stack>
+          </section>
+        </s-stack>
+      </s-page>
+    );
+  }
 
   const eventsByYmd = new Map<string, typeof events>();
   for (const ev of events) {

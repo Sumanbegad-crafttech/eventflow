@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import type { z } from "zod";
 import type { vendorFormSchema } from "../lib/validation.server";
+import { assertVendorLimitTx, PlanLimitError } from "./billing.server";
 
 export type VendorInput = z.infer<typeof vendorFormSchema>;
 
@@ -11,18 +12,31 @@ export async function createVendor(
   input: VendorInput,
   db = prisma,
 ) {
-  return db.vendor.create({
-    data: {
-      shopId,
-      vendorName: input.vendorName,
-      businessName: input.businessName,
-      contactNumber: input.contactNumber,
-      email: input.email,
-      serviceCategory: input.serviceCategory,
-      charges: new Prisma.Decimal(input.charges),
-      currencyCode,
-      notes: input.notes,
-    },
+  return db.$transaction(async (tx) => {
+    const limitCheck = await assertVendorLimitTx(tx, shopId);
+    if (!limitCheck.allowed) {
+      throw new PlanLimitError(
+        "VENDORS_LIMIT",
+        limitCheck.planKey,
+        limitCheck.used,
+        limitCheck.limit,
+        limitCheck.message,
+      );
+    }
+
+    return tx.vendor.create({
+      data: {
+        shopId,
+        vendorName: input.vendorName,
+        businessName: input.businessName,
+        contactNumber: input.contactNumber,
+        email: input.email,
+        serviceCategory: input.serviceCategory,
+        charges: new Prisma.Decimal(input.charges),
+        currencyCode,
+        notes: input.notes,
+      },
+    });
   });
 }
 

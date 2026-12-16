@@ -4,6 +4,7 @@ import { useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildShopPlanContext } from "../models/billing.server";
 import { sortTasksPendingFirst } from "../models/list-queries.server";
 import {
   EVENT_STATUS_LABELS,
@@ -16,9 +17,29 @@ import {
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
   const eventId = params.id;
   if (!eventId) {
     throw new Response("Event not found", { status: 404 });
+  }
+
+  if (!planContext.features.printableSummary) {
+    const ownedEvent = await prisma.event.findFirst({
+      where: { id: eventId, shopId: shop.id },
+      select: { id: true, name: true },
+    });
+    if (!ownedEvent) {
+      throw new Response("Event not found", { status: 404 });
+    }
+    return {
+      locked: true as const,
+      planContext,
+      shopName: shop.name || shop.shopDomain,
+      ianaTimezone: shop.ianaTimezone,
+      eventId: ownedEvent.id,
+      eventName: ownedEvent.name,
+      event: null,
+    };
   }
 
   // Strictly exclude all money, budget, payment, and profit fields from Printable Summary.
@@ -77,8 +98,12 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   }
 
   return {
+    locked: false as const,
+    planContext,
     shopName: shop.name || shop.shopDomain,
     ianaTimezone: shop.ianaTimezone,
+    eventId: event.id,
+    eventName: event.name,
     event: {
       id: event.id,
       name: event.name,
@@ -115,8 +140,33 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 };
 
 export default function EventPrintSummaryPage() {
-  const { shopName, event } = useLoaderData<typeof loader>();
+  const { locked, shopName, eventId, eventName, event } =
+    useLoaderData<typeof loader>();
   const [printNote, setPrintNote] = useState<string | null>(null);
+
+  if (locked || !event) {
+    return (
+      <div className="ef-print-page">
+        <section className="ef-card" style={{ maxWidth: "640px", margin: "24px auto" }}>
+          <s-stack direction="block" gap="base">
+            <s-badge tone="info">Available on Pro</s-badge>
+            <s-heading>Printable event summary requires Pro</s-heading>
+            <s-text color="subdued">
+              Upgrade to Pro to print clean staff and vendor run sheets for {eventName}.
+            </s-text>
+            <s-stack direction="inline" gap="small-200">
+              <s-button variant="primary" href="/app/plans">
+                Upgrade to Pro
+              </s-button>
+              <s-button variant="secondary" href={`/app/events/${eventId}`}>
+                Back to Event
+              </s-button>
+            </s-stack>
+          </s-stack>
+        </section>
+      </div>
+    );
+  }
 
   const handlePrint = () => {
     try {

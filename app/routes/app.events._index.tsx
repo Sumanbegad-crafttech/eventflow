@@ -5,6 +5,7 @@ import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildShopPlanContext, getShopActiveUsage } from "../models/billing.server";
 import { buildEventsListQuery } from "../models/list-queries.server";
 import {
   calculateEventMetrics,
@@ -44,6 +45,7 @@ const EVENT_TABS: StatusTabItem[] = [
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
   const url = new URL(request.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
   const statusParam = url.searchParams.get("status")?.trim() ?? "";
@@ -65,7 +67,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     to,
   });
 
-  const [totalCount, events] = await Promise.all([
+  const [totalCount, events, usage] = await Promise.all([
     prisma.event.count({ where }),
     prisma.event.findMany({
       where,
@@ -88,10 +90,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           : {}),
       },
     }),
+    getShopActiveUsage(shop.id, planContext.planKey, prisma),
   ]);
 
   return {
     shop,
+    planContext,
+    activeEventsUsage: usage.activeEventsProgress,
     includeProfit,
     pageSize: PAGE_SIZE,
     filters: {

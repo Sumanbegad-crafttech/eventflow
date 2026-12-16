@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildShopPlanContext } from "../models/billing.server";
 import {
   buildExpensesListWhere,
   buildExpensesOrderBy,
@@ -18,6 +19,17 @@ import {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
+  if (!planContext.features.csvExport) {
+    return Response.json(
+      {
+        ok: false,
+        error: "CSV export is available on the Pro plan. Upgrade at /app/plans.",
+        upgradeUrl: "/app/plans",
+      },
+      { status: 403 },
+    );
+  }
   const url = new URL(request.url);
 
   const where = buildExpensesListWhere({

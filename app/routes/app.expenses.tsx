@@ -6,6 +6,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildShopPlanContext } from "../models/billing.server";
 import {
   buildExpensesListWhere,
   buildExpensesOrderBy,
@@ -54,6 +55,7 @@ interface ActionResponse {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
   const url = new URL(request.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
   const categoryParam = url.searchParams.get("category")?.trim() ?? "";
@@ -156,6 +158,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return {
     shop,
+    planContext,
     events,
     vendors,
     filters: { q, category: categoryParam, eventId: eventIdParam, vendorId: vendorIdParam, from, to },

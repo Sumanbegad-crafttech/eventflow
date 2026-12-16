@@ -4,6 +4,7 @@ import { useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { buildShopPlanContext, getShopActiveUsage } from "../models/billing.server";
 import { deleteEvent, updateEvent } from "../models/event.server";
 import { parseUpdateEventWithSavedBudget } from "../lib/validation.server";
 import {
@@ -19,24 +20,31 @@ interface ActionResponse {
   ok: false;
   formError: string;
   fieldErrors?: Record<string, string>;
+  upgradeUrl?: string;
 }
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
+  const planContext = buildShopPlanContext(shop);
   const eventId = params.id;
   if (!eventId) {
     throw new Response("Event not found", { status: 404 });
   }
 
-  const event = await prisma.event.findFirst({
-    where: { id: eventId, shopId: shop.id },
-  });
+  const [event, usage] = await Promise.all([
+    prisma.event.findFirst({
+      where: { id: eventId, shopId: shop.id },
+    }),
+    getShopActiveUsage(shop.id, planContext.planKey, prisma),
+  ]);
   if (!event) {
     throw new Response("Event not found", { status: 404 });
   }
 
   return {
     shop,
+    planContext,
+    activeEventsUsage: usage.activeEventsProgress,
     event: {
       id: event.id,
       name: event.name,
@@ -100,6 +108,16 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   const result = await updateEvent(shop.id, eventId, parsed.data);
   if (result.status === "not_found") {
     throw new Response("Event not found", { status: 404 });
+  }
+  if (result.status === "plan_limit_reached") {
+    return Response.json(
+      {
+        ok: false,
+        formError: result.message,
+        upgradeUrl: "/app/plans",
+      } satisfies ActionResponse,
+      { status: 403 },
+    );
   }
   if (result.status === "vendor_date_conflict") {
     const targetDateLabel = formatDate(parsed.data.eventDate, shop.ianaTimezone);
@@ -185,7 +203,10 @@ export default function EditEventPage() {
       {clientBudgetError ? (
         <FormErrorBanner message={clientBudgetError} />
       ) : fetcher.data && !fetcher.data.ok ? (
-        <FormErrorBanner message={fetcher.data.formError} />
+        <FormErrorBanner
+          message={fetcher.data.formError}
+          actionHref={fetcher.data.upgradeUrl}
+        />
       ) : null}
 
       <s-stack direction="block" gap="base">

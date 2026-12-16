@@ -5,6 +5,17 @@ export async function downloadProtectedCsv(
   try {
     const response = await fetch(url, { method: "GET" });
     if (!response.ok) {
+      const contentType = response.headers.get("Content-Type") ?? "";
+      if (contentType.includes("application/json")) {
+        try {
+          const payload = (await response.json()) as { error?: string };
+          if (payload?.error) {
+            return { ok: false, error: payload.error };
+          }
+        } catch {
+          // Fall back to status message
+        }
+      }
       return { ok: false, error: `Export failed (${response.status}). Please try again.` };
     }
 

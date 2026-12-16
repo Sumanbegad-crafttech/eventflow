@@ -38,6 +38,8 @@ async function seedShopAndCustomer(shopDomain: string, fullName: string) {
       name: shopDomain,
       currencyCode: "INR",
       ianaTimezone: "Asia/Kolkata",
+      subscriptionPlanKey: "growth",
+      subscriptionStatus: "ACTIVE",
     },
   });
   const customer = await prisma.customer.create({

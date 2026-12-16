@@ -1,5 +1,7 @@
 import { BookingStatus, Prisma } from "@prisma/client";
 import prisma from "../db.server";
+import { hasPlanFeature } from "../lib/plans";
+import { assertActiveEventLimitTx } from "./billing.server";
 import { createDefaultTasksForEventTx } from "./default-tasks.server";
 
 const ALLOWED_BOOKING_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
@@ -52,8 +54,15 @@ export type ConvertBookingResult =
   | { ok: true; eventId: string }
   | {
       ok: false;
-      code: "NOT_FOUND" | "NOT_CONFIRMED" | "ALREADY_CONVERTED" | "MISSING_EVENT_DATE";
+      code:
+        | "NOT_FOUND"
+        | "NOT_CONFIRMED"
+        | "ALREADY_CONVERTED"
+        | "MISSING_EVENT_DATE"
+        | "PLAN_LIMIT_REACHED";
       message: string;
+      limit?: number;
+      used?: number;
     };
 
 /**
@@ -105,6 +114,17 @@ export async function convertBookingToEvent(
       };
     }
 
+    const limitCheck = await assertActiveEventLimitTx(tx, shopId);
+    if (!limitCheck.allowed) {
+      return {
+        ok: false,
+        code: "PLAN_LIMIT_REACHED",
+        message: limitCheck.message,
+        limit: limitCheck.limit,
+        used: limitCheck.used,
+      };
+    }
+
     const event = await tx.event.create({
       data: {
         shopId,
@@ -148,7 +168,10 @@ export async function convertBookingToEvent(
       }
     }
 
-    if (booking.shop.autoCreateDefaultTasks) {
+    if (
+      booking.shop.autoCreateDefaultTasks &&
+      hasPlanFeature(limitCheck.planKey, "defaultTasks")
+    ) {
       await createDefaultTasksForEventTx(tx, {
         shopId,
         eventId: event.id,

@@ -1,11 +1,11 @@
 # EventFlow — Project Progress
 
 > **Current State and Next Step**
-> - **Current State:** **Phase 11 (Billing & Plan Limits) Batches 1 & 2 COMPLETE (2026-12-15)** on local `main` (not pushed; dev & test DBs only; test billing charges only via `BILLING_TEST_MODE=true`). Completed `app/lib/plans.ts`, additive `Shop` subscription cache migration (`20261215115746_phase11_batch1_billing_subscription`), GraphQL `activeSubscriptions` / `appSubscriptionCreate` / `appSubscriptionCancel` sync (`app/models/billing.server.ts`), `app_subscriptions/update` webhook + TOML registration (not deployed), `/app/plans` page + navigation link, and Dashboard usage bar with 80% nudge.
-> - **Next Step:** Owner review of Phase 11 Batch 1 & 2 summary (including `/app/plans` & Dashboard usage meter) before continuing to **Batch 3** (server-side limit & feature enforcement) and **Batches 4–6** (locked UI, storefront badge, tests). Do not `git push` or `shopify app deploy` until the full Phase 11 round is reviewed.
+> - **Current State:** **Phase 11 (Billing & Plan Limits) Batches 1–3 COMPLETE (2026-12-16)** on local `main` (not pushed; dev & test DBs only; test billing charges only via `BILLING_TEST_MODE=true`). Batch 3 adds transaction-locked server-side plan limits (`activeEvents`: 2/15/unlimited, `vendors`: 5/unlimited) and loader/action feature gates (`advancedMoney`, `customerPayments`, `calendar`, `printableSummary`, `csvExport`, `vendorAvailability`, `defaultTasks`, `whatsapp`) while keeping webhooks/sync unblocked, downgraded data editable, and the `?profit=1` gate intact.
+> - **Next Step:** Implement **Batch 4** (locked-feature UI cues with `"Available on Growth/Pro"` labels and `/app/plans` links) and provide the page-by-page Free plan summary for owner review before Batches 5–6. Do not `git push` or `shopify app deploy` until reviewed.
 
 **Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
-**Overall Status:** Phase 11 Batches 1–2 Complete on Local `main` (2026-12-15).
+**Overall Status:** Phase 11 Batches 1–3 Complete on Local `main` (2026-12-16).
 
 ---
 
@@ -129,10 +129,11 @@
 - **Phase 11 — Billing & Plan Limits (In Progress, Batches 1–2 Complete, 2026-12-15):**
   - **Step 0 Decision:** Chose Shopify GraphQL Billing API (`appSubscriptionCreate`) over Partner-Dashboard Managed App Pricing so `Free / Growth ($19/mo, $190/yr) / Pro ($39/mo, $390/yr)`, 14-day trials, monthly/yearly switching (`APPLY_IMMEDIATELY`), `BILLING_TEST_MODE` test charges, and the programmatic **30% Founding Merchant discount for the first 50 merchants (12 months)** all work cleanly with zero extra scopes.
   - **Batch 1 (`4ccbb9d`):** Added `app/lib/plans.ts` (`free`, `growth`, `pro`, feature flags including `customTemplates` coming-soon gate), additive `Shop` billing columns (`20261215115746_phase11_batch1_billing_subscription`), `app/models/billing.server.ts` (`syncShopSubscriptionState`, `createPlanSubscription`, `cancelToFreePlan`, `handleSubscriptionUpdateWebhook`, `isFoundingDiscountEligible`, `getShopActiveUsage`), `app/routes/webhooks.app_subscriptions.update.tsx`, TOML webhook subscriptions (`shopify.app.toml`, `shopify.app.production.toml`), `BILLING_TEST_MODE` env documentation, and `tests/phase11-billing.test.ts`.
-  - **Batch 2 (current commit):** Added `<s-link href="/app/plans">Plans</s-link>` in `app/routes/app.tsx`, created `app/routes/app.plans.tsx` (current plan/usage meters, Monthly/Yearly toggle, plan cards with Founding discount pricing, comparison table with `Coming soon` for `customTemplates`, Upgrade/Downgrade top-level redirect + Cancel-to-Free confirmation modal), and added the compact Dashboard plan usage strip with an 80% upgrade nudge (`app/models/dashboard.server.ts`, `app/routes/app._index.tsx`).
+  - **Batch 2 (`6e6ec45` + `0dc156e`):** Added `<s-link href="/app/plans">Plans</s-link>` in `app/routes/app.tsx`, created `app/routes/app.plans.tsx` (current plan/usage meters, Monthly/Yearly toggle, plan cards with Founding discount pricing, comparison table with `Coming soon` for `customTemplates`, Upgrade/Downgrade top-level redirect + Cancel-to-Free confirmation modal), and added the compact Dashboard plan usage strip with an 80% upgrade nudge (`app/models/dashboard.server.ts`, `app/routes/app._index.tsx`).
+  - **Batch 3 (current commit):** Added server-side enforcement across `app/models/billing.server.ts`, `event.server.ts`, `booking.server.ts`, `vendor.server.ts`, `dashboard.server.ts`, and all Admin route loaders/actions (`typecheck`, `lint`, `react-router build`, and `18` test files / `85` tests passing via `tests/phase11-enforcement.test.ts`).
 
 ---
 
 ## Current Status
 
-**Phase 11 Batches 1–2 Complete on Local `main` (2026-12-15):** Ready for owner review before Batch 3 server-side limit & feature enforcement.
+**Phase 11 Batches 1–3 Complete on Local `main` (2026-12-16):** Server-side limits and feature gates verified; proceeding to Batch 4 locked-feature UI.

@@ -317,6 +317,8 @@ describe("Phase 6 Timezone Edge Cases, Webhook HMAC Auth, Order Preservation & D
         name: "Shop A",
         currencyCode: "INR",
         ianaTimezone: "Asia/Kolkata",
+        subscriptionPlanKey: "pro",
+        subscriptionStatus: "ACTIVE",
       },
     });
     const shopB = await prisma.shop.create({
@@ -573,7 +575,7 @@ describe("Phase 6 Timezone Edge Cases, Webhook HMAC Auth, Order Preservation & D
       "₹125,000.00",
     );
     expect(dashRevealed.profitStats?.projectedProfit).toBe("90000.00");
-    expect(formatMoney(dashRevealed.profitStats!.projectedProfit, shopA.currencyCode)).toBe(
+    expect(formatMoney(dashRevealed.profitStats!.projectedProfit!, shopA.currencyCode)).toBe(
       "₹90,000.00",
     );
   });
