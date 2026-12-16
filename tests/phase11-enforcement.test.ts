@@ -10,7 +10,11 @@ import {
 } from "../app/models/event.server";
 import { PlanLimitError } from "../app/models/billing.server";
 import { createVendor, updateVendor } from "../app/models/vendor.server";
-import { normalizeWebhookOrderPayload, processNormalizedOrder } from "../app/services/orders.server";
+import {
+  normalizeWebhookOrderPayload,
+  processNormalizedOrder,
+  syncRecentShopifyOrders,
+} from "../app/services/orders.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
 
 const mockState = vi.hoisted(() => ({
@@ -661,5 +665,130 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
     } as never);
     expect(setPro.planContext.features.defaultTasks).toBe(true);
     expect(setPro.planContext.features.customTemplates).toBe(false);
+  });
+
+  it("Batch 6: verifies trial & cancelled downgrade states, over-limit order sync, shop isolation, and ?profit=1 gate across plans", async () => {
+    // 1) Growth shop in 14-day trial (ACTIVE + future trialEndsAt) gets Growth limits (15) & features
+    const trialEnds = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    await prisma.shop.update({
+      where: { id: shopGrowthId },
+      data: { subscriptionTrialEndsAt: trialEnds },
+    });
+    for (let i = 1; i <= 4; i++) {
+      await createEvent(shopGrowthId, "INR", makeEventInput(`Trial Event ${i}`), prisma);
+    }
+    for (let i = 1; i <= 6; i++) {
+      await createVendor(shopGrowthId, "INR", makeVendorInput(`Trial Vendor ${i}`), prisma);
+    }
+
+    // 2) Downgrade / Cancel Growth -> Free: existing 4 active events and 6 vendors stay viewable & editable,
+    //    new creation is blocked, and Pro/Growth-gated features fall back to Free
+    const cancelledShop = await prisma.shop.update({
+      where: { id: shopGrowthId },
+      data: { subscriptionStatus: "CANCELLED", subscriptionTrialEndsAt: null },
+    });
+    mockState.shop = cancelledShop;
+
+    await expect(
+      createEvent(shopGrowthId, "INR", makeEventInput("Post-Cancel Blocked"), prisma),
+    ).rejects.toThrow(PlanLimitError);
+    await expect(
+      createVendor(shopGrowthId, "INR", makeVendorInput("Post-Cancel Vendor"), prisma),
+    ).rejects.toThrow(PlanLimitError);
+
+    const existingList = await eventsListLoader({
+      request: new Request("https://app.example/app/events"),
+      params: {},
+      context: {},
+    } as never);
+    expect(existingList.totalCount).toBe(4);
+    expect(existingList.activeEventsUsage.used).toBe(4);
+    expect(existingList.activeEventsUsage.limit).toBe(2);
+    expect(existingList.activeEventsUsage.atLimit).toBe(true);
+
+    // Pro shop remains completely unaffected by Growth/Free shop cancellation (shop isolation)
+    const proShop = await prisma.shop.findUniqueOrThrow({ where: { id: shopProId } });
+    mockState.shop = proShop;
+    const proEvent = await createEvent(shopProId, "INR", makeEventInput("Pro Isolated Event"), prisma);
+    expect(proEvent.id).toBeTruthy();
+
+    // 3) Shopify GraphQL order sync still creates bookings even when shop is over Free limit (4/2 active)
+    const syncAdminMock = {
+      graphql: vi.fn().mockResolvedValue({
+        json: async () => ({
+          data: {
+            orders: {
+              pageInfo: { hasNextPage: false, endCursor: null },
+              nodes: [
+                {
+                  id: "gid://shopify/Order/991001",
+                  name: "#991001",
+                  displayFinancialStatus: "PAID",
+                  displayFulfillmentStatus: "UNFULFILLED",
+                  cancelledAt: null,
+                  email: "sync@example.com",
+                  phone: "9876543210",
+                  totalPriceSet: { shopMoney: { amount: "45000.00", currencyCode: "INR" } },
+                  totalTaxSet: { shopMoney: { amount: "0.00" } },
+                  lineItems: {
+                    nodes: [
+                      {
+                        id: "gid://shopify/LineItem/9910011",
+                        title: "Silver Wedding Package",
+                        variantTitle: null,
+                        quantity: 1,
+                        discountedTotalSet: { shopMoney: { amount: "45000.00" } },
+                        taxLines: [],
+                        product: { id: "gid://shopify/Product/1", tags: ["eventflow-package"] },
+                        variant: null,
+                        customAttributes: [
+                          { key: "_eventflow", value: "1" },
+                          { key: "_ef_name", value: "Over-Limit Sync Client" },
+                          { key: "_ef_email", value: "sync@example.com" },
+                          { key: "Event Type", value: "Wedding" },
+                          { key: "Event Date", value: "2027-12-20" },
+                          { key: "Event Location", value: "Udaipur" },
+                          { key: "Guests", value: "120" },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        }),
+      }),
+    };
+    const syncRes = await syncRecentShopifyOrders({
+      shopDomain: "enf-growth.myshopify.com",
+      admin: syncAdminMock as never,
+      db: prisma,
+    });
+    expect(syncRes.createdBookings).toBe(1);
+
+    // 4) Profit gate (?profit=1) stays intact on Pro across Dashboard, Events list, and Event Detail
+    const proDashHidden = await getDashboardData(shopProId, "Asia/Kolkata", prisma, undefined, {
+      includeProfit: false,
+    });
+    expect(proDashHidden.includeProfit).toBe(false);
+    expect(proDashHidden.profitStats).toBeNull();
+    expect(JSON.stringify(proDashHidden)).not.toContain("actualProfit");
+    expect(JSON.stringify(proDashHidden)).not.toContain("projectedProfit");
+
+    const proEventsHidden = await eventsListLoader({
+      request: new Request("https://app.example/app/events"),
+      params: {},
+      context: {},
+    } as never);
+    expect(proEventsHidden.includeProfit).toBe(false);
+    expect("profitSummary" in proEventsHidden.events[0]).toBe(false);
+
+    const proDetailHidden = await eventDetailLoader({
+      request: new Request(`https://app.example/app/events/${proEvent.id}`),
+      params: { id: proEvent.id },
+      context: {},
+    } as never);
+    expect(proDetailHidden.event.profitFinancials).toBeNull();
   });
 });

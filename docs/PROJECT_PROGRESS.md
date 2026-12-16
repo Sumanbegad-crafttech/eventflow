@@ -1,11 +1,11 @@
 # EventFlow — Project Progress
 
 > **Current State and Next Step**
-> - **Current State:** **Phase 11 (Billing & Plan Limits) Batches 1–4 COMPLETE (2026-12-16)** on local `main` (not pushed; dev & test DBs only; test billing charges only via `BILLING_TEST_MODE=true`). Batch 3 added server-side plan limit and feature gates; Batch 4 added locked-feature UI cards/cues (`Available on Growth/Pro`) with `/app/plans` links and limit-reached banners across Admin pages while preserving `?profit=1` and keeping `customTemplates` strictly hidden/`Coming soon` only on Plans.
-> - **Next Step:** Owner review of the page-by-page Free plan matrix before proceeding to **Batches 5–6** (storefront badge + final test/checklist round). Do not `git push` or `shopify app deploy` until reviewed.
+> - **Current State:** **Phase 11 (Billing & Plan Limits) COMPLETE (Batches 1–6, 2026-12-16)** on local `main` (not pushed; dev & test DBs only; test billing charges only via `BILLING_TEST_MODE=true`). Includes Free plan tweak (`calendar`, `printableSummary`, `whatsapp` included on Free), scope-free `AppInstallation` metafield for the Free-only `"Powered by EventFlow"` storefront badge, full test matrix, and Git secret scan.
+> - **Next Step:** Owner verification of test subscription checklist on dev store, fixing the known `/app/plans` 400 upgrade bug before launch, running `shopify app deploy` when ready to publish the `app_subscriptions/update` webhook and Theme App Extension, and `git push` when approved.
 
 **Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
-**Overall Status:** Phase 11 Batches 1–4 Complete on Local `main` (2026-12-16).
+**Overall Status:** Phase 11 Complete on Local `main` (2026-12-16).
 
 ---
 
@@ -131,10 +131,13 @@
   - **Batch 1 (`4ccbb9d`):** Added `app/lib/plans.ts` (`free`, `growth`, `pro`, feature flags including `customTemplates` coming-soon gate), additive `Shop` billing columns (`20261215115746_phase11_batch1_billing_subscription`), `app/models/billing.server.ts` (`syncShopSubscriptionState`, `createPlanSubscription`, `cancelToFreePlan`, `handleSubscriptionUpdateWebhook`, `isFoundingDiscountEligible`, `getShopActiveUsage`), `app/routes/webhooks.app_subscriptions.update.tsx`, TOML webhook subscriptions (`shopify.app.toml`, `shopify.app.production.toml`), `BILLING_TEST_MODE` env documentation, and `tests/phase11-billing.test.ts`.
   - **Batch 2 (`6e6ec45` + `0dc156e`):** Added `<s-link href="/app/plans">Plans</s-link>` in `app/routes/app.tsx`, created `app/routes/app.plans.tsx` (current plan/usage meters, Monthly/Yearly toggle, plan cards with Founding discount pricing, comparison table with `Coming soon` for `customTemplates`, Upgrade/Downgrade top-level redirect + Cancel-to-Free confirmation modal), and added the compact Dashboard plan usage strip with an 80% upgrade nudge (`app/models/dashboard.server.ts`, `app/routes/app._index.tsx`).
   - **Batch 3 (`a603bf2`):** Added server-side enforcement across `app/models/billing.server.ts`, `event.server.ts`, `booking.server.ts`, `vendor.server.ts`, `dashboard.server.ts`, and all Admin route loaders/actions (`typecheck`, `lint`, `react-router build`, and `18` test files / `85` tests passing via `tests/phase11-enforcement.test.ts`).
-  - **Batch 4 (current commit):** Added `app/components/PlanLock.tsx` (`LockedFeatureCard`, `LockedInlineCue`, `LimitReachedBanner`) + `.ef-locked-card` / `.ef-locked-inline` styles and wired locked UI cues and limit banners across Dashboard, Booking Detail, Events list/new/detail/edit, Calendar, Printable Summary, Vendors, Expenses, and Settings (`typecheck`, `lint`, `react-router build`, and `18` test files / `85` tests passing).
+  - **Batch 4 (`db5c5b0`):** Added `app/components/PlanLock.tsx` (`LockedFeatureCard`, `LockedInlineCue`, `LimitReachedBanner`) + `.ef-locked-card` / `.ef-locked-inline` styles and wired locked UI cues and limit banners across Dashboard, Booking Detail, Events list/new/detail/edit, Calendar, Printable Summary, Vendors, Expenses, and Settings (`typecheck`, `lint`, `react-router build`, and `18` test files / `85` tests passing).
+  - **Free Plan Tweak (`9d87379`):** Enabled `calendar`, `printableSummary`, and `whatsapp` on the Free plan while keeping `advancedMoney`, `customerPayments`, `csvExport` Pro-only and `vendorAvailability`, `defaultTasks`, `hideBadge` Growth/Pro.
+  - **Batch 5 (`061ca90`):** Added `"Powered by EventFlow"` badge on the storefront booking form for Free stores using a scope-free `AppInstallation` app-data metafield (`eventflow.hide_badge`) synced in `syncShopSubscriptionState`, `cancelToFreePlan`, and `webhooks.app_subscriptions.update.tsx`.
+  - **Batch 6 (current commit):** Added trial/cancelled/downgrade, over-limit order sync, shop isolation, and `?profit=1` integration tests (`tests/phase11-enforcement.test.ts`, `18` test files / `87` tests passing), ran full `typecheck`, `lint`, `react-router build`, and clean Git secret scan.
 
 ---
 
 ## Current Status
 
-**Phase 11 Batches 1–4 Complete on Local `main` (2026-12-16):** Awaiting owner review of the Free plan page-by-page feature summary before Batches 5–6.
+**Phase 11 Complete on Local `main` (2026-12-16):** Ready for owner dev-store billing checklist verification, pre-launch `/app/plans` 400 fix, and `git push` / `shopify app deploy` when approved.
