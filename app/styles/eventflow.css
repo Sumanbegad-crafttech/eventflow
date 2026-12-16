@@ -342,11 +342,13 @@
 
 /* Section Titles (with small indigo left bar) */
 .ef-section-bar {
+  display: block;
   border-left: 3px solid var(--ef-accent);
   padding-left: 10px;
 }
 
 .ef-section-title {
+  display: block;
   margin: 0;
   font-size: 0.96875rem;
   line-height: 1.35;
@@ -356,6 +358,7 @@
 }
 
 .ef-section-subtitle {
+  display: block;
   margin: 2px 0 0;
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -670,7 +673,7 @@
   border: 1px solid var(--ef-border);
   border-radius: var(--ef-radius-lg);
   background: var(--ef-surface);
-  padding: 16px 18px;
+  padding: 12px 16px;
   box-shadow: var(--ef-shadow-sm);
 }
 
@@ -2155,8 +2158,443 @@
   .ef-cal-event-pill,
   .ef-cal-strip-row,
   .ef-public-nav-link,
-  .ef-band-btn {
+  .ef-band-btn,
+  .ef-collapsible-trigger,
+  .ef-more-item {
     transition: none;
     animation: none;
+  }
+}
+
+/* Design-Only Round Shared Primitives (No card-in-card, 16/24px spacing, 390px friendly) */
+.ef-stack-16 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ef-stack-24 {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.ef-tab-panel[hidden] {
+  display: none;
+}
+
+.ef-band-summary-link {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 500;
+}
+
+.ef-band-summary-link:hover {
+  opacity: 0.88;
+}
+
+/* Thin summary line for lists & toolbars */
+.ef-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-md);
+  background: var(--ef-surface);
+  box-shadow: var(--ef-shadow-sm);
+  font-size: 0.84rem;
+}
+
+.ef-summary-strip-text {
+  color: var(--ef-text-subdued);
+}
+
+.ef-summary-strip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Segmented compact toggle */
+.ef-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--ef-border-strong);
+  border-radius: var(--ef-radius-sm);
+  background: var(--ef-surface-muted);
+  gap: 2px;
+}
+
+.ef-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ef-text-subdued);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ef-seg-btn--active {
+  background: var(--ef-surface);
+  color: var(--ef-indigo-deep);
+  box-shadow: var(--ef-shadow-sm);
+}
+
+/* One-line table helpers */
+.ef-table-compact th,
+.ef-table-compact td,
+.ef-table-compact s-table-header,
+.ef-table-compact s-table-cell {
+  white-space: nowrap;
+}
+
+.ef-cell-link {
+  color: var(--ef-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ef-cell-link:hover {
+  text-decoration: underline;
+}
+
+.ef-cell-truncate {
+  display: inline-block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+/* More Actions Dropdown & Columns Toggle */
+.ef-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.ef-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  min-width: 220px;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  border: 1px solid var(--ef-border-strong);
+  border-radius: var(--ef-radius-md);
+  background: var(--ef-surface);
+  color: var(--ef-text);
+  box-shadow: var(--ef-shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ef-more-menu[hidden] {
+  display: none;
+}
+
+.ef-more-menu s-button {
+  width: 100%;
+}
+
+.ef-more-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--ef-radius-sm);
+  background: transparent;
+  color: var(--ef-text);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: background-color var(--ef-transition);
+}
+
+.ef-more-item:hover:not(:disabled) {
+  background: var(--ef-surface-hover);
+}
+
+.ef-more-item:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ef-more-item--critical {
+  color: var(--ef-critical);
+}
+
+.ef-more-item-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ef-more-item-lock {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--ef-radius-pill);
+  background: var(--ef-info-soft);
+  color: var(--ef-info);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ef-columns-menu {
+  min-width: 210px;
+  padding: 8px 10px;
+}
+
+.ef-columns-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ef-border);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ef-text-subdued);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ef-columns-reset-btn {
+  border: none;
+  background: transparent;
+  color: var(--ef-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ef-columns-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 6px;
+  border-radius: var(--ef-radius-sm);
+  font-size: 0.84rem;
+  color: var(--ef-text);
+  cursor: pointer;
+}
+
+.ef-columns-option:hover {
+  background: var(--ef-surface-hover);
+}
+
+/* Collapsible Sections */
+.ef-collapsible-card {
+  padding: 16px 24px;
+}
+
+.ef-collapsible-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.ef-collapsible-trigger {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ef-collapsible-title-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.ef-collapsible-chevron {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ef-accent);
+  white-space: nowrap;
+}
+
+.ef-collapsible-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ef-collapsible-body {
+  margin-top: 16px;
+}
+
+.ef-collapsible-body[hidden] {
+  display: none;
+}
+
+.ef-collapsible-inline {
+  border-top: 1px solid var(--ef-border);
+  padding-top: 12px;
+}
+
+.ef-collapsible-inline .ef-collapsible-body {
+  margin-top: 12px;
+}
+
+/* Flat stat blocks & flat rows (prevents card-inside-card) */
+.ef-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 16px;
+}
+
+.ef-stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--ef-radius-sm);
+  background: var(--ef-surface-muted);
+  border: 1px solid var(--ef-border);
+}
+
+.ef-stat-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ef-text-subdued);
+}
+
+.ef-stat-value {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--ef-indigo-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.ef-stat-sub {
+  font-size: 0.72rem;
+  color: var(--ef-text-subdued);
+}
+
+.ef-flat-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ef-flat-row {
+  padding: 14px 0;
+  border-top: 1px solid var(--ef-border);
+}
+
+.ef-flat-row:first-child {
+  padding-top: 4px;
+  border-top: none;
+}
+
+.ef-flat-row:last-child {
+  padding-bottom: 0;
+}
+
+.ef-flat-row--overdue {
+  border-left: 3px solid var(--ef-critical);
+  padding-left: 12px;
+}
+
+/* Remove nested border/shadow when charts or tables sit inside .ef-card */
+.ef-card .ef-chart-card {
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.ef-card .ef-table-wrap {
+  border: 1px solid var(--ef-border);
+  box-shadow: none;
+}
+
+/* Setup 1-line bar */
+.ef-setup-bar {
+  padding: 12px 18px;
+}
+
+.ef-setup-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.ef-setup-bar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.ef-setup-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Event detail utility bar */
+.ef-detail-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+@media (max-width: 640px) {
+  .ef-collapsible-card {
+    padding: 14px 16px;
+  }
+  .ef-cell-truncate {
+    max-width: 160px;
   }
 }
