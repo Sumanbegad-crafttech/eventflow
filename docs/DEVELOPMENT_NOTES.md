@@ -160,8 +160,3 @@ EventFlow uses one cohesive Indigo family theme across every Admin page, public 
 - **Locked-Feature UI (`Batch 4`):** Locked cards/buttons (`app/components/PlanLock.tsx`) only appear for already-implemented gated features; unbuilt features (`customTemplates`) stay hidden everywhere except the `"Coming soon"` row on `/app/plans`. On Vendors, `Status` and `Booked Dates` columns are hidden on Free rather than showing misleading availability badges.
 - **Storefront Badge (`Batch 5`):** Using an `AppInstallation` app-data metafield (`ownerId: currentAppInstallation.id`, `namespace: "eventflow"`, `key: "hide_badge"`) avoids adding `write_metafields` or any new Shopify scope while keeping the value tamper-proof in Shopify Admin and readable in Liquid via `app.metafields.eventflow.hide_badge.value`. Default when unset is to show `"Powered by EventFlow"`.
 
-## 8. Design-Only Round (Phase 1)
-- Added shared layout primitives (`MoreActionsMenu`, `ColumnsToggle`, `CollapsibleSection`) and flat/compact CSS in `app/styles/eventflow.css` without altering theme tokens, loaders, actions, or plan gates.
-- Streamlined Dashboard (`app._index.tsx`): 4 top KPI cards, collapsible `More stats` + charts, 1-line setup checklist, and tabbed activity lists.
-- Streamlined Events list (`app.events._index.tsx`: `More` menu, 6/7-col one-line table + `Columns` toggle) and Event detail (`app.events.$id._index.tsx`: 5 tabs, `More` menu, compact Financial Summary + `Full financial details` collapsible); all checks (`typecheck`, `lint`, `react-router build`, 20/20 Vitest files / 94 tests) passed.
-

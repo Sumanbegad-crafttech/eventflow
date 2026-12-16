@@ -51,7 +51,7 @@ export function ColumnsToggle({
         aria-controls={panelId}
         onClick={() => setOpen((prev) => !prev)}
       >
-        <s-icon type="table" size="small" />
+        <s-icon type="columns-3" size="small" />
         <span>Columns</span>
         {visibleKeys.size > 0 ? (
           <span className="ef-filter-count-badge">+{visibleKeys.size}</span>
