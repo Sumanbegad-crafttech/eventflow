@@ -1427,6 +1427,185 @@
   background: var(--ef-neutral);
 }
 
+.ef-cal-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.ef-cal-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--ef-border-strong);
+  border-radius: var(--ef-radius-sm);
+  background: var(--ef-surface-muted);
+  gap: 2px;
+}
+
+.ef-cal-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ef-text-subdued);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--ef-transition), color var(--ef-transition);
+}
+
+.ef-cal-seg-btn:hover {
+  color: var(--ef-text);
+  background: var(--ef-surface-hover);
+}
+
+.ef-cal-seg-btn--active {
+  background: var(--ef-accent);
+  color: #ffffff;
+}
+
+.ef-cal-seg-btn--active:hover {
+  background: var(--ef-accent-hover);
+  color: #ffffff;
+}
+
+.ef-cal-task-filters {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ef-cal-task-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--ef-radius-pill);
+  border: 1px solid var(--ef-border);
+  background: var(--ef-surface);
+  color: var(--ef-text-subdued);
+  font-size: 0.74rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color var(--ef-transition), background-color var(--ef-transition),
+    color var(--ef-transition);
+}
+
+.ef-cal-task-filter-chip:hover {
+  border-color: var(--ef-accent-border);
+  color: var(--ef-text);
+}
+
+.ef-cal-task-filter-chip--active {
+  background: var(--ef-accent-soft);
+  border-color: var(--ef-accent-border);
+  color: var(--ef-indigo-deep);
+  font-weight: 600;
+}
+
+.ef-cal-nodue-note {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--ef-text-subdued);
+}
+
+.ef-cal-task-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 5px;
+  min-height: 18px;
+  border-radius: 4px;
+  border: 1px solid var(--ef-warning-border);
+  background: var(--ef-warning-soft);
+  color: var(--ef-text);
+  text-decoration: none;
+  font-size: 0.6875rem;
+  line-height: 1.25;
+  min-width: 0;
+  transition: background-color var(--ef-transition), border-color var(--ef-transition);
+}
+
+.ef-cal-task-pill:hover {
+  border-color: var(--ef-accent);
+}
+
+.ef-cal-task-marker {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1.5px solid var(--ef-warning);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.55rem;
+  line-height: 1;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.ef-cal-task--pending {
+  background: var(--ef-warning-soft);
+  border-color: var(--ef-warning-border);
+}
+
+.ef-cal-task--pending .ef-cal-task-marker {
+  border-color: var(--ef-warning);
+}
+
+.ef-cal-task--overdue {
+  background: var(--ef-critical-soft);
+  border-color: var(--ef-critical-border);
+}
+
+.ef-cal-task--overdue .ef-cal-task-marker {
+  border-color: var(--ef-critical);
+  background: var(--ef-critical);
+}
+
+.ef-cal-task--completed {
+  background: var(--ef-success-soft);
+  border-color: var(--ef-success-border);
+  opacity: 0.82;
+}
+
+.ef-cal-task--completed .ef-cal-task-marker {
+  border-color: var(--ef-success);
+  background: var(--ef-success);
+  color: #ffffff;
+}
+
+.ef-cal-task--completed .ef-cal-task-title {
+  text-decoration: line-through;
+}
+
+.ef-cal-task-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ef-cal-task-event {
+  color: var(--ef-text-subdued);
+  font-size: 0.625rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
 .ef-cal-more-btn {
   padding: 0 3px;
   border: none;

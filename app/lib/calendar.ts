@@ -1,5 +1,56 @@
 import { getShopTodayStartUtc } from "./format";
 
+export type CalendarView = "events" | "tasks" | "both";
+export type CalendarTaskStatusFilter = "open" | "all" | "pending" | "overdue" | "completed";
+
+export function normalizeCalendarView(value: string | null | undefined): CalendarView {
+  const lower = (value ?? "").trim().toLowerCase();
+  if (lower === "tasks" || lower === "both" || lower === "events") {
+    return lower;
+  }
+  return "events";
+}
+
+export function normalizeCalendarTaskStatus(
+  value: string | null | undefined,
+): CalendarTaskStatusFilter {
+  const lower = (value ?? "").trim().toLowerCase();
+  if (
+    lower === "all" ||
+    lower === "pending" ||
+    lower === "overdue" ||
+    lower === "completed" ||
+    lower === "open"
+  ) {
+    return lower;
+  }
+  return "open";
+}
+
+export function buildCalendarHref(params: {
+  monthKey: string;
+  view?: CalendarView;
+  taskStatus?: CalendarTaskStatusFilter;
+  includeCancelled?: boolean;
+}): string {
+  const qs = new URLSearchParams();
+  qs.set("month", params.monthKey);
+  if (params.view && params.view !== "events") {
+    qs.set("view", params.view);
+  }
+  if (
+    (params.view === "tasks" || params.view === "both") &&
+    params.taskStatus &&
+    params.taskStatus !== "open"
+  ) {
+    qs.set("taskStatus", params.taskStatus);
+  }
+  if (params.includeCancelled) {
+    qs.set("includeCancelled", "1");
+  }
+  return `/app/calendar?${qs.toString()}`;
+}
+
 export interface CalendarDayCell {
   ymd: string;
   dayNumber: number;
