@@ -113,7 +113,7 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
 
   it("defines exact plan limits, prices, trials, founding discount, and coming-soon gate", () => {
     expect(PLAN_DEFINITIONS.free.monthlyPriceUsd).toBe(0);
-    expect(PLAN_DEFINITIONS.free.limits).toEqual({ activeEvents: 2, vendors: 5 });
+    expect(PLAN_DEFINITIONS.free.limits).toEqual({ activeEvents: 2, vendors: 10 });
 
     expect(PLAN_DEFINITIONS.growth.monthlyPriceUsd).toBe(19);
     expect(PLAN_DEFINITIONS.growth.yearlyPriceUsd).toBe(190);

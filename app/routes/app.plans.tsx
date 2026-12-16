@@ -587,15 +587,25 @@ export default function PlansPage() {
                 <s-table-body>
                   <s-table-row>
                     <s-table-cell>Active events (excl. Completed &amp; Cancelled)</s-table-cell>
-                    <s-table-cell>2</s-table-cell>
-                    <s-table-cell>15</s-table-cell>
-                    <s-table-cell>Unlimited</s-table-cell>
+                    {PLAN_ORDER.map((planKey) => {
+                      const limit = PLAN_DEFINITIONS[planKey].limits.activeEvents;
+                      return (
+                        <s-table-cell key={planKey}>
+                          {limit !== null ? String(limit) : "Unlimited"}
+                        </s-table-cell>
+                      );
+                    })}
                   </s-table-row>
                   <s-table-row>
                     <s-table-cell>Vendors</s-table-cell>
-                    <s-table-cell>5</s-table-cell>
-                    <s-table-cell>Unlimited</s-table-cell>
-                    <s-table-cell>Unlimited</s-table-cell>
+                    {PLAN_ORDER.map((planKey) => {
+                      const limit = PLAN_DEFINITIONS[planKey].limits.vendors;
+                      return (
+                        <s-table-cell key={planKey}>
+                          {limit !== null ? String(limit) : "Unlimited"}
+                        </s-table-cell>
+                      );
+                    })}
                   </s-table-row>
                   {FEATURE_KEYS.map((featureKey) => {
                     const meta = PLAN_FEATURE_LABELS[featureKey];
@@ -640,7 +650,7 @@ export default function PlansPage() {
       <ConfirmModal
         id="ef-cancel-to-free-modal"
         heading="Downgrade to Free plan?"
-        body="Cancelling your paid subscription immediately switches your store to Free limits (2 active events, 5 vendors). Your existing events, bookings, and vendors remain viewable and editable."
+        body={`Cancelling your paid subscription immediately switches your store to Free limits (${PLAN_DEFINITIONS.free.limits.activeEvents} active events, ${PLAN_DEFINITIONS.free.limits.vendors} vendors). Your existing events, bookings, and vendors remain viewable and editable.`}
         confirmLabel="Confirm downgrade to Free"
         loading={isCancelSubmitting}
         onConfirm={confirmCancelToFree}

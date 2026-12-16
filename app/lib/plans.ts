@@ -105,7 +105,7 @@ export const PLAN_DEFINITIONS: Record<PlanKey, PlanDefinition> = {
     trialDays: 0,
     limits: {
       activeEvents: 2,
-      vendors: 5,
+      vendors: 10,
     },
     features: {
       vendorAvailability: false,

@@ -351,18 +351,18 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
     ).toBe(18);
   });
 
-  it("enforces vendor limit (5 on Free, unlimited on Growth/Pro) while keeping downgraded vendors editable and webhook bookings unblocked", async () => {
-    for (let i = 1; i <= 5; i++) {
+  it("enforces vendor limit (10 on Free, unlimited on Growth/Pro) while keeping downgraded vendors editable and webhook bookings unblocked", async () => {
+    for (let i = 1; i <= 10; i++) {
       await createVendor(shopFreeId, "INR", makeVendorInput(`Vendor ${i}`), prisma);
     }
     await expect(
-      createVendor(shopFreeId, "INR", makeVendorInput("Vendor 6"), prisma),
+      createVendor(shopFreeId, "INR", makeVendorInput("Vendor 11"), prisma),
     ).rejects.toThrow(PlanLimitError);
 
     const vFd = new FormData();
     vFd.set("intent", "create");
-    vFd.set("vendorName", "Vendor 6");
-    vFd.set("businessName", "V6 Co");
+    vFd.set("vendorName", "Vendor 11");
+    vFd.set("businessName", "V11 Co");
     vFd.set("contactNumber", "9876543210");
     vFd.set("email", "");
     vFd.set("serviceCategory", "DECORATOR");
@@ -374,6 +374,10 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
       context: {},
     } as never)) as Response;
     expect(vResp.status).toBe(403);
+    const vJson = (await vResp.json()) as { ok: boolean; formError?: string; upgradeUrl?: string };
+    expect(vJson.ok).toBe(false);
+    expect(vJson.formError).toContain("10 of 10 vendors");
+    expect(vJson.upgradeUrl).toBe("/app/plans");
 
     // Existing vendor still editable
     const firstVendor = await prisma.vendor.findFirstOrThrow({ where: { shopId: shopFreeId } });
@@ -385,11 +389,11 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
     );
     expect(updated?.vendorName).toBe("Vendor 1 Updated");
 
-    // Growth allows > 5 vendors
-    for (let i = 1; i <= 7; i++) {
+    // Growth allows > 10 vendors
+    for (let i = 1; i <= 12; i++) {
       await createVendor(shopGrowthId, "INR", makeVendorInput(`Growth Vendor ${i}`), prisma);
     }
-    expect(await prisma.vendor.count({ where: { shopId: shopGrowthId } })).toBe(7);
+    expect(await prisma.vendor.count({ where: { shopId: shopGrowthId } })).toBe(12);
 
     // Even when Free shop is at active event & vendor limits, Shopify webhook still creates bookings
     await createEvent(shopFreeId, "INR", makeEventInput("Full 1"), prisma);
@@ -677,11 +681,11 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
     for (let i = 1; i <= 4; i++) {
       await createEvent(shopGrowthId, "INR", makeEventInput(`Trial Event ${i}`), prisma);
     }
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 1; i <= 11; i++) {
       await createVendor(shopGrowthId, "INR", makeVendorInput(`Trial Vendor ${i}`), prisma);
     }
 
-    // 2) Downgrade / Cancel Growth -> Free: existing 4 active events and 6 vendors stay viewable & editable,
+    // 2) Downgrade / Cancel Growth -> Free: existing 4 active events and 11 vendors stay viewable & editable,
     //    new creation is blocked, and Pro/Growth-gated features fall back to Free
     const cancelledShop = await prisma.shop.update({
       where: { id: shopGrowthId },
@@ -705,6 +709,16 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
     expect(existingList.activeEventsUsage.used).toBe(4);
     expect(existingList.activeEventsUsage.limit).toBe(2);
     expect(existingList.activeEventsUsage.atLimit).toBe(true);
+
+    const existingVendorsList = await vendorsLoader({
+      request: new Request("https://app.example/app/vendors"),
+      params: {},
+      context: {},
+    } as never);
+    expect(existingVendorsList.totalCount).toBe(11);
+    expect(existingVendorsList.vendorsUsage.used).toBe(11);
+    expect(existingVendorsList.vendorsUsage.limit).toBe(10);
+    expect(existingVendorsList.vendorsUsage.atLimit).toBe(true);
 
     // Pro shop remains completely unaffected by Growth/Free shop cancellation (shop isolation)
     const proShop = await prisma.shop.findUniqueOrThrow({ where: { id: shopProId } });
