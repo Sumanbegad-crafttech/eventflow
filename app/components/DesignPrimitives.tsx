@@ -77,9 +77,6 @@ export function ProgressBar({
 }
 
 export { PageHeaderBand, type HeaderBandAction } from "./PageHeaderBand";
-export { MoreActionsMenu, type MoreActionItem } from "./MoreActionsMenu";
-export { ColumnsToggle, type OptionalColumnDef } from "./ColumnsToggle";
-export { CollapsibleSection } from "./CollapsibleSection";
 
 export function SectionHeader({
   title,

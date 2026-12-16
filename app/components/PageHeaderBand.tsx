@@ -1,6 +1,5 @@
 import type { JSX, ReactNode } from "react";
 import { Link } from "react-router";
-import { MoreActionsMenu, type MoreActionItem } from "./MoreActionsMenu";
 
 type PolarisIconName = JSX.IntrinsicElements["s-icon"]["type"];
 
@@ -17,14 +16,12 @@ export interface HeaderBandAction {
 
 interface PageHeaderBandProps {
   title: string;
-  subtitle?: ReactNode;
+  subtitle?: string;
   eyebrow?: string;
   badges?: ReactNode;
   meta?: ReactNode;
   primaryAction?: HeaderBandAction;
   secondaryActions?: HeaderBandAction[];
-  moreActions?: MoreActionItem[];
-  moreLabel?: string;
   extraActions?: ReactNode;
   children?: ReactNode;
 }
@@ -80,14 +77,10 @@ export function PageHeaderBand({
   meta,
   primaryAction,
   secondaryActions = [],
-  moreActions = [],
-  moreLabel = "More",
   extraActions,
   children,
 }: PageHeaderBandProps) {
-  const hasActions = Boolean(
-    primaryAction || secondaryActions.length > 0 || moreActions.length > 0 || extraActions,
-  );
+  const hasActions = Boolean(primaryAction || secondaryActions.length > 0 || extraActions);
 
   return (
     <header className="ef-header-band">
@@ -107,9 +100,6 @@ export function PageHeaderBand({
             {secondaryActions.map((act) => (
               <BandActionButton key={act.label} action={{ ...act, variant: "secondary" }} />
             ))}
-            {moreActions.length > 0 ? (
-              <MoreActionsMenu items={moreActions} label={moreLabel} variant="band" />
-            ) : null}
             {extraActions}
             {primaryAction ? (
               <BandActionButton action={{ ...primaryAction, variant: primaryAction.variant ?? "primary" }} />
