@@ -1,12 +1,16 @@
 import { useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { useLoaderData, useParams, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { buildShopPlanContext } from "../models/billing.server";
 import { sortTasksPendingFirst } from "../models/list-queries.server";
 import { LockedFeatureCard } from "../components/PlanLock";
+import {
+  isShopifyAuthBounceError,
+  RouteErrorState,
+} from "../components/RouteErrorState";
 import {
   EVENT_STATUS_LABELS,
   formatDate,
@@ -335,6 +339,22 @@ export default function EventPrintSummaryPage() {
         </section>
       </article>
     </div>
+  );
+}
+
+export function ErrorBoundary() {
+  const error = useRouteError();
+  const params = useParams();
+  if (isShopifyAuthBounceError(error)) {
+    return boundary.error(error);
+  }
+  const eventId = params.id;
+  return (
+    <RouteErrorState
+      error={error}
+      backHref={eventId ? `/app/events/${eventId}` : "/app/events"}
+      backLabel={eventId ? "Back to Event" : "Back to Events"}
+    />
   );
 }
 

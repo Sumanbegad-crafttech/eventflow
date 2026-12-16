@@ -1,6 +1,6 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useEffect, useState } from "react";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
@@ -237,15 +237,15 @@ export default function CalendarPage() {
                       </div>
                       <div className="ef-cal-day-events">
                         {visibleEvents.map((ev) => (
-                          <a
+                          <Link
                             key={ev.id}
-                            href={`/app/events/${ev.id}`}
+                            to={`/app/events/${ev.id}`}
                             className={`ef-cal-event-pill ${STATUS_PILL_CLASS[ev.status] ?? ""}`}
                             title={`${ev.name}${ev.startTimeFormatted ? ` (${ev.startTimeFormatted})` : ""} · ${ev.statusLabel}`}
                           >
                             <span className="ef-cal-event-dot" aria-hidden="true" />
                             <span className="ef-cal-event-title">{ev.name}</span>
-                          </a>
+                          </Link>
                         ))}
                         {hiddenCount > 0 ? (
                           <button
@@ -281,9 +281,9 @@ export default function CalendarPage() {
                   </div>
                   <div className="ef-cal-day-drawer-list">
                     {selectedDayEvents.map((ev) => (
-                      <a
+                      <Link
                         key={ev.id}
-                        href={`/app/events/${ev.id}`}
+                        to={`/app/events/${ev.id}`}
                         className="ef-cal-day-drawer-item"
                       >
                         <div className="ef-cal-day-drawer-main">
@@ -295,7 +295,7 @@ export default function CalendarPage() {
                           </span>
                         </div>
                         <EventStatusBadge status={ev.status} />
-                      </a>
+                      </Link>
                     ))}
                   </div>
                 </div>
@@ -307,9 +307,9 @@ export default function CalendarPage() {
               {events.length > 0 ? (
                 <div className="ef-cal-agenda-list">
                   {events.map((ev) => (
-                    <a
+                    <Link
                       key={ev.id}
-                      href={`/app/events/${ev.id}`}
+                      to={`/app/events/${ev.id}`}
                       className="ef-cal-agenda-link"
                     >
                       <div className="ef-list-card ef-cal-agenda-card">
@@ -333,7 +333,7 @@ export default function CalendarPage() {
                           </div>
                         </div>
                       </div>
-                    </a>
+                    </Link>
                   ))}
                 </div>
               ) : null}

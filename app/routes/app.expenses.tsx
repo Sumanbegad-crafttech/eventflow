@@ -15,7 +15,7 @@ import { createExpense, deleteExpense, updateExpense } from "../models/expense.s
 import { expenseFormSchema, parseFormWithSchema } from "../lib/validation.server";
 import { sumDecimals } from "../lib/finance.server";
 import { downloadProtectedCsv } from "../lib/download-csv";
-import { EXPENSE_CATEGORY_LABELS, formatMoney } from "../lib/format";
+import { EXPENSE_CATEGORY_LABELS, formatMoney, getShopTodayStartUtc } from "../lib/format";
 import {
   FilterDateField,
   FilterSelectField,
@@ -24,6 +24,7 @@ import {
 import {
   countActiveExtraFilters,
   formatResultRange,
+  resolveSelectOptionValue,
   type ActiveFilterChip,
 } from "../lib/filter-controls";
 import { SummaryCard } from "../components/SummaryCard";
@@ -160,6 +161,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shop,
     planContext,
+    todayYmd: getShopTodayStartUtc(shop.ianaTimezone).toISOString().slice(0, 10),
     events,
     vendors,
     filters: { q, category: categoryParam, eventId: eventIdParam, vendorId: vendorIdParam, from, to },
@@ -264,6 +266,7 @@ export default function ExpensesPage() {
   const {
     shop,
     planContext,
+    todayYmd,
     events,
     vendors,
     filters,
@@ -288,7 +291,7 @@ export default function ExpensesPage() {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("DECORATION");
   const [amount, setAmount] = useState("");
-  const [expenseDate, setExpenseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [expenseDate, setExpenseDate] = useState(todayYmd);
   const [description, setDescription] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -341,11 +344,23 @@ export default function ExpensesPage() {
       if (fetcher.data.intent === "delete") {
         setDeleteTarget(null);
       }
+    } else if (fetcher.state === "idle" && fetcher.data && !fetcher.data.ok && fetcher.data.formError) {
+      shopify.toast.show(fetcher.data.formError, { isError: true });
     }
   }, [fetcher.state, fetcher.data, shopify]);
 
+  useEffect(() => {
+    if (events.length > 0 && !events.some((ev) => ev.id === eventId)) {
+      setEventId(events[0].id);
+    }
+  }, [events, eventId]);
+
   const isSubmitting = fetcher.state !== "idle";
   const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
+  const eventSelectOptions = events.map((ev) => ({ value: ev.id, label: ev.name }));
+  const categorySelectOptions = Object.entries(EXPENSE_CATEGORY_LABELS).map(
+    ([val, label]) => ({ value: val, label }),
+  );
   const hasActiveFilters = Boolean(
     filters.q ||
       filters.category ||
@@ -409,7 +424,7 @@ export default function ExpensesPage() {
     setTitle("");
     setCategory("DECORATION");
     setAmount("");
-    setExpenseDate(new Date().toISOString().slice(0, 10));
+    setExpenseDate(todayYmd);
     setDescription("");
     setShowForm(true);
   };
@@ -459,19 +474,30 @@ export default function ExpensesPage() {
                 subtitle="Log actual spending against an event to keep profit accurate"
                 icon="receipt-rupee"
               />
+              {fetcher.data &&
+              !fetcher.data.ok &&
+              (!fetcher.data.intent ||
+                fetcher.data.intent === "create" ||
+                fetcher.data.intent === "update") ? (
+                <FormErrorBanner message={fetcher.data.formError} />
+              ) : null}
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                 <s-text-field
                   label="Expense Title"
                   autocomplete="off"
                   value={title}
                   onInput={(e) => setTitle(e.currentTarget.value ?? "")}
+                  onChange={(e) => setTitle(e.currentTarget.value ?? "")}
                   error={fieldErrors?.title}
                   required
                 />
                 <s-select
                   label="Related Event"
                   value={eventId}
-                  onChange={(e) => setEventId(e.currentTarget.value ?? "")}
+                  onChange={(e) => {
+                    const raw = e.currentTarget.value ?? "";
+                    setEventId(resolveSelectOptionValue(raw, eventSelectOptions));
+                  }}
                   error={fieldErrors?.eventId}
                 >
                   {events.map((ev) => (
@@ -483,7 +509,12 @@ export default function ExpensesPage() {
                 <s-select
                   label="Category"
                   value={category}
-                  onChange={(e) => setCategory(e.currentTarget.value ?? "OTHER")}
+                  onChange={(e) => {
+                    const raw = e.currentTarget.value ?? "OTHER";
+                    setCategory(
+                      resolveSelectOptionValue(raw, categorySelectOptions) || "OTHER",
+                    );
+                  }}
                 >
                   {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
                     <s-option key={val} value={val}>
@@ -497,12 +528,14 @@ export default function ExpensesPage() {
                   currencyCode={(shop.currencyCode ?? "XXX") as never}
                   value={amount}
                   onInput={(e) => setAmount(e.currentTarget.value ?? "")}
+                  onChange={(e) => setAmount(e.currentTarget.value ?? "")}
                   error={fieldErrors?.amount}
                   required
                 />
                 <s-date-field
                   label="Expense Date"
                   value={expenseDate}
+                  onInput={(e) => setExpenseDate(e.currentTarget.value ?? "")}
                   onChange={(e) => setExpenseDate(e.currentTarget.value ?? "")}
                   error={fieldErrors?.expenseDate}
                   required
@@ -514,6 +547,7 @@ export default function ExpensesPage() {
                 value={description}
                 rows={2}
                 onInput={(e) => setDescription(e.currentTarget.value ?? "")}
+                onChange={(e) => setDescription(e.currentTarget.value ?? "")}
               />
               <s-stack direction="inline" gap="base">
                 <s-button
@@ -523,9 +557,9 @@ export default function ExpensesPage() {
                     submitForm({
                       intent: editingId ? "update" : "create",
                       ...(editingId ? { expenseId: editingId } : {}),
-                      eventId,
+                      eventId: resolveSelectOptionValue(eventId, eventSelectOptions),
                       title,
-                      category,
+                      category: resolveSelectOptionValue(category, categorySelectOptions),
                       amount,
                       expenseDate,
                       description,

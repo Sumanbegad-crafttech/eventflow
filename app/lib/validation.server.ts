@@ -52,6 +52,7 @@ function moneyString(
     })
     .refine(
       (val) => {
+        if (!DECIMAL_PATTERN.test(val)) return false;
         const d = new Decimal(val);
         if (min !== undefined && d.lt(min)) return false;
         return positiveOnly ? d.gt(0) : d.gte(0);
@@ -89,7 +90,7 @@ function optionalDefaultZeroMoneyString(label: string) {
     .refine((val) => DECIMAL_PATTERN.test(val), {
       message: `${label} must be a valid number with at most 2 decimal places`,
     })
-    .refine((val) => new Decimal(val).gte(0), {
+    .refine((val) => DECIMAL_PATTERN.test(val) && new Decimal(val).gte(0), {
       message: `${label} cannot be negative`,
     })
     .transform((val) => new Decimal(val).toFixed(2));

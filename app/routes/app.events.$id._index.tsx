@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { useFetcher, useLoaderData, useRouteError } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { EventStatus, TaskStatus } from "@prisma/client";
@@ -72,6 +72,11 @@ import {
 } from "../components/DesignPrimitives";
 import { LockedFeatureCard, LockedInlineCue } from "../components/PlanLock";
 import { CategoryBreakdownChart, type CategoryDatum } from "../components/MiniCharts";
+import { resolveSelectOptionValue } from "../lib/filter-controls";
+import {
+  isShopifyAuthBounceError,
+  RouteErrorState,
+} from "../components/RouteErrorState";
 
 const EXPENSE_TONE_MAP: Record<string, CategoryDatum["tone"]> = {
   DECORATION: "accent",
@@ -813,11 +818,48 @@ export default function EventDetailPage() {
       if (fetcher.data.intent === "deletePayment") {
         setDeletePaymentTarget(null);
       }
+    } else if (fetcher.state === "idle" && fetcher.data && !fetcher.data.ok && fetcher.data.formError) {
+      shopify.toast.show(fetcher.data.formError, { isError: true });
     }
   }, [fetcher.state, fetcher.data, shopify, todayYmd]);
 
   const isSubmitting = fetcher.state !== "idle";
   const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
+  const getFormErrorFor = (...intents: string[]) =>
+    fetcher.data &&
+    !fetcher.data.ok &&
+    (!fetcher.data.intent || intents.includes(fetcher.data.intent))
+      ? fetcher.data
+      : null;
+  const getFieldErrorsFor = (...intents: string[]) =>
+    getFormErrorFor(...intents)?.fieldErrors;
+  const expenseFormError = getFormErrorFor("createExpense", "updateExpense");
+  const expenseFieldErrors = getFieldErrorsFor("createExpense", "updateExpense");
+  const taskFormError = getFormErrorFor("createTask", "updateTask");
+  const vendorFormError = getFormErrorFor("assignVendor", "updateEventVendor");
+  const paymentFormError = getFormErrorFor("createPayment");
+
+  const openCreateExpenseForm = () => {
+    setEditingExpenseId(null);
+    setExpenseVendorId("");
+    setExpenseTitle("");
+    setExpenseCategory("DECORATION");
+    setExpenseAmount("");
+    setExpenseDate(todayYmd);
+    setExpenseDescription("");
+    setShowExpenseForm(true);
+  };
+
+  const expenseCategoryOptions = Object.entries(EXPENSE_CATEGORY_LABELS).map(
+    ([val, label]) => ({ value: val, label }),
+  );
+  const linkedVendorOptions = [
+    { value: "", label: "None (general event expense)" },
+    ...event.assignedVendors.map((v) => ({
+      value: v.id,
+      label: `${v.vendorName} — ${v.businessName}`,
+    })),
+  ];
   const { financials, profitFinancials } = event;
   const completedTasksCount = event.tasks.filter((t) => t.status === "COMPLETED").length;
   const effectiveBudgetNum = Number(financials.effectiveBudget);
@@ -1555,6 +1597,12 @@ export default function EventDetailPage() {
               <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
                 <s-stack direction="block" gap="base">
                   <s-heading>Record Customer Payment</s-heading>
+                  {paymentFormError ? (
+                    <FormErrorBanner
+                      message={paymentFormError.formError}
+                      actionHref={paymentFormError.upgradeUrl}
+                    />
+                  ) : null}
                   <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                     <s-money-field
                       label="Amount"
@@ -1708,6 +1756,12 @@ export default function EventDetailPage() {
             <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
               <s-stack direction="block" gap="base">
                 <s-heading>{editingEvId ? "Edit Vendor Assignment" : "Assign Vendor"}</s-heading>
+                {vendorFormError ? (
+                  <FormErrorBanner
+                    message={vendorFormError.formError}
+                    actionHref={vendorFormError.upgradeUrl}
+                  />
+                ) : null}
                 {!editingEvId ? (
                   <>
                     {!firstSelectableVendor ? (
@@ -1990,6 +2044,12 @@ export default function EventDetailPage() {
             <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
               <s-stack direction="block" gap="base">
                 <s-heading>{editingTaskId ? "Edit Task" : "Add Task"}</s-heading>
+                {taskFormError ? (
+                  <FormErrorBanner
+                    message={taskFormError.formError}
+                    actionHref={taskFormError.upgradeUrl}
+                  />
+                ) : null}
                 <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                   <s-text-field
                     label="Task Title"
@@ -2174,16 +2234,7 @@ export default function EventDetailPage() {
                 <s-button
                   variant="secondary"
                   icon="plus"
-                  onClick={() => {
-                    setEditingExpenseId(null);
-                    setExpenseVendorId("");
-                    setExpenseTitle("");
-                    setExpenseCategory("DECORATION");
-                    setExpenseAmount("");
-                    setExpenseDate(todayYmd);
-                    setExpenseDescription("");
-                    setShowExpenseForm(true);
-                  }}
+                  onClick={openCreateExpenseForm}
                 >
                   Add Expense
                 </s-button>
@@ -2193,19 +2244,31 @@ export default function EventDetailPage() {
             <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
               <s-stack direction="block" gap="base">
                 <s-heading>{editingExpenseId ? "Edit Expense" : "Add Expense"}</s-heading>
+                {expenseFormError ? (
+                  <FormErrorBanner
+                    message={expenseFormError.formError}
+                    actionHref={expenseFormError.upgradeUrl}
+                  />
+                ) : null}
                 <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
                   <s-text-field
                     label="Expense Title"
                     autocomplete="off"
                     value={expenseTitle}
                     onInput={(e) => setExpenseTitle(e.currentTarget.value ?? "")}
-                    error={fieldErrors?.title}
+                    onChange={(e) => setExpenseTitle(e.currentTarget.value ?? "")}
+                    error={expenseFieldErrors?.title}
                     required
                   />
                   <s-select
                     label="Category"
                     value={expenseCategory}
-                    onChange={(e) => setExpenseCategory(e.currentTarget.value ?? "OTHER")}
+                    onChange={(e) => {
+                      const raw = e.currentTarget.value ?? "OTHER";
+                      setExpenseCategory(
+                        resolveSelectOptionValue(raw, expenseCategoryOptions) || "OTHER",
+                      );
+                    }}
                   >
                     {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
                       <s-option key={val} value={val}>
@@ -2219,21 +2282,28 @@ export default function EventDetailPage() {
                     currencyCode={event.currencyCode as never}
                     value={expenseAmount}
                     onInput={(e) => setExpenseAmount(e.currentTarget.value ?? "")}
-                    error={fieldErrors?.amount}
+                    onChange={(e) => setExpenseAmount(e.currentTarget.value ?? "")}
+                    error={expenseFieldErrors?.amount}
                     required
                   />
                   <s-date-field
                     label="Expense Date"
                     value={expenseDate}
+                    onInput={(e) => setExpenseDate(e.currentTarget.value ?? "")}
                     onChange={(e) => setExpenseDate(e.currentTarget.value ?? "")}
-                    error={fieldErrors?.expenseDate}
+                    error={expenseFieldErrors?.expenseDate}
                     required
                   />
                   <s-select
                     label="Linked Vendor (optional)"
                     value={expenseVendorId}
-                    onChange={(e) => setExpenseVendorId(e.currentTarget.value ?? "")}
-                    error={fieldErrors?.eventVendorId}
+                    onChange={(e) => {
+                      const raw = e.currentTarget.value ?? "";
+                      setExpenseVendorId(
+                        resolveSelectOptionValue(raw, linkedVendorOptions),
+                      );
+                    }}
+                    error={expenseFieldErrors?.eventVendorId}
                   >
                     <s-option value="">None (general event expense)</s-option>
                     {event.assignedVendors.map((v) => (
@@ -2249,6 +2319,7 @@ export default function EventDetailPage() {
                   value={expenseDescription}
                   rows={2}
                   onInput={(e) => setExpenseDescription(e.currentTarget.value ?? "")}
+                  onChange={(e) => setExpenseDescription(e.currentTarget.value ?? "")}
                 />
                 <s-stack direction="inline" gap="base">
                   <s-button
@@ -2257,9 +2328,15 @@ export default function EventDetailPage() {
                       submitForm({
                         intent: editingExpenseId ? "updateExpense" : "createExpense",
                         ...(editingExpenseId ? { expenseId: editingExpenseId } : {}),
-                        eventVendorId: expenseVendorId,
+                        eventVendorId: resolveSelectOptionValue(
+                          expenseVendorId,
+                          linkedVendorOptions,
+                        ),
                         title: expenseTitle,
-                        category: expenseCategory,
+                        category: resolveSelectOptionValue(
+                          expenseCategory,
+                          expenseCategoryOptions,
+                        ),
                         amount: expenseAmount,
                         expenseDate,
                         description: expenseDescription,
@@ -2283,10 +2360,7 @@ export default function EventDetailPage() {
               subheading="Record event costs to calculate actual profit."
               actionLabel="Add Expense"
               tone="warning"
-              onAction={() => {
-                setEditingExpenseId(null);
-                setShowExpenseForm(true);
-              }}
+              onAction={openCreateExpenseForm}
             />
           ) : (
             <div className="ef-table-wrap">
@@ -2436,6 +2510,20 @@ export default function EventDetailPage() {
         }
       />
     </s-page>
+  );
+}
+
+export function ErrorBoundary() {
+  const error = useRouteError();
+  if (isShopifyAuthBounceError(error)) {
+    return boundary.error(error);
+  }
+  return (
+    <RouteErrorState
+      error={error}
+      backHref="/app/events"
+      backLabel="Back to Events"
+    />
   );
 }
 

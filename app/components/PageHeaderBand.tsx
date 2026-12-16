@@ -1,4 +1,5 @@
 import type { JSX, ReactNode } from "react";
+import { Link } from "react-router";
 
 type PolarisIconName = JSX.IntrinsicElements["s-icon"]["type"];
 
@@ -37,6 +38,13 @@ function BandActionButton({ action }: { action: HeaderBandAction }) {
   );
 
   if (action.href && !action.disabled) {
+    if (action.target !== "_blank" && action.href.startsWith("/")) {
+      return (
+        <Link to={action.href} className={`ef-band-btn ${variantClass}`}>
+          {content}
+        </Link>
+      );
+    }
     return (
       <a
         href={action.href}
