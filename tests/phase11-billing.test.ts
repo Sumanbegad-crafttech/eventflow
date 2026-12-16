@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -18,7 +20,9 @@ import {
   getShopActiveUsage,
   handleSubscriptionUpdateWebhook,
   isFoundingDiscountEligible,
+  shouldShowStorefrontBadge,
   syncShopSubscriptionState,
+  syncStorefrontBadgeMetafield,
 } from "../app/models/billing.server";
 import { getDashboardData } from "../app/models/dashboard.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
@@ -536,7 +540,7 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
       db: prisma,
     });
 
-    expect(adminMock.graphql).toHaveBeenCalledTimes(1);
+    expect(adminMock.graphql).toHaveBeenCalledTimes(2);
     expect(result.planKey).toBe("free");
     expect(result.subscriptionStatus).toBe("CANCELLED");
     expect(result.subscriptionId).toBeNull();
@@ -627,5 +631,83 @@ describe("Phase 11 Batch 2: Dashboard usage bar and 80% threshold nudge", () => 
     expect(dash.planUsage.activeEvents.atLimit).toBe(false);
     expect(dash.includeProfit).toBe(false);
     expect(dash.profitStats).toBeNull();
+  });
+});
+
+describe("Phase 11 Batch 5: Storefront Powered by EventFlow badge & AppInstallation metafield sync", () => {
+  it("shows badge only on Free plan and syncs AppInstallation hide_badge metafield without extra scopes", async () => {
+    expect(shouldShowStorefrontBadge("free")).toBe(true);
+    expect(shouldShowStorefrontBadge("growth")).toBe(false);
+    expect(shouldShowStorefrontBadge("pro")).toBe(false);
+
+    const graphqlCalls: Array<{ query: string; variables?: Record<string, unknown> }> = [];
+    const adminMock = {
+      graphql: vi.fn(async (query: string, opts?: { variables?: Record<string, unknown> }) => {
+        graphqlCalls.push({ query, variables: opts?.variables });
+        if (query.includes("EventFlowAppInstallationBadge")) {
+          return {
+            json: async () => ({
+              data: {
+                currentAppInstallation: {
+                  id: "gid://shopify/AppInstallation/101",
+                  metafield: { value: "false" },
+                },
+              },
+            }),
+          };
+        }
+        return {
+          json: async () => ({
+            data: {
+              metafieldsSet: {
+                metafields: [
+                  {
+                    id: "gid://shopify/Metafield/555",
+                    namespace: "eventflow",
+                    key: "hide_badge",
+                    value: "true",
+                  },
+                ],
+                userErrors: [],
+              },
+            },
+          }),
+        };
+      }),
+    };
+
+    // Free when already false -> skipped write
+    const freeSkipped = await syncStorefrontBadgeMetafield(adminMock, "free");
+    expect(freeSkipped).toEqual({ synced: true, skipped: true, hideBadge: false });
+    expect(graphqlCalls).toHaveLength(1);
+
+    // Growth when currently false -> writes metafieldsSet hide_badge="true"
+    const growthWritten = await syncStorefrontBadgeMetafield(adminMock, "growth");
+    expect(growthWritten).toEqual({ synced: true, skipped: false, hideBadge: true });
+    expect(graphqlCalls).toHaveLength(3);
+    expect(graphqlCalls[2].variables).toEqual({
+      metafields: [
+        {
+          ownerId: "gid://shopify/AppInstallation/101",
+          namespace: "eventflow",
+          key: "hide_badge",
+          type: "boolean",
+          value: "true",
+        },
+      ],
+    });
+
+    // Verify Liquid block & TOML scopes stay minimal
+    const liquidPath = path.resolve(
+      process.cwd(),
+      "extensions/eventflow-booking/blocks/booking-form.liquid",
+    );
+    const liquid = fs.readFileSync(liquidPath, "utf8");
+    expect(liquid).toContain("app.metafields.eventflow.hide_badge.value");
+    expect(liquid).toContain("Powered by <strong>EventFlow</strong>");
+
+    const tomlPath = path.resolve(process.cwd(), "shopify.app.toml");
+    const toml = fs.readFileSync(tomlPath, "utf8");
+    expect(toml).toContain('scopes = "read_orders,read_products"');
   });
 });

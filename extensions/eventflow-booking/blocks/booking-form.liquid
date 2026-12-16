@@ -215,6 +215,13 @@
         <span data-ef-submit-label>{{ block.settings.button_label | default: 'Book this package' | escape }}</span>
       </button>
     </form>
+
+    {% assign ef_hide_badge = app.metafields.eventflow.hide_badge.value %}
+    {% unless ef_hide_badge == true %}
+      <p class="ef-powered-by">
+        Powered by <strong>EventFlow</strong>
+      </p>
+    {% endunless %}
   </div>
 {% else %}
   <div class="ef-booking-card">

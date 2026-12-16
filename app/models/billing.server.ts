@@ -5,6 +5,7 @@ import {
   getPlanFeatureFlags,
   getSubscriptionDisplayName,
   getUsageProgress,
+  hasPlanFeature,
   inferPlanKeyFromSubscriptionName,
   isBillingTestMode,
   normalizePlanKey,
@@ -48,6 +49,10 @@ export interface ShopActiveUsage {
 const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
   query EventFlowActiveSubscriptions {
     currentAppInstallation {
+      id
+      metafield(namespace: "eventflow", key: "hide_badge") {
+        value
+      }
       activeSubscriptions {
         id
         name
@@ -66,6 +71,34 @@ const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
             }
           }
         }
+      }
+    }
+  }
+`;
+
+const APP_INSTALLATION_BADGE_QUERY = `#graphql
+  query EventFlowAppInstallationBadge {
+    currentAppInstallation {
+      id
+      metafield(namespace: "eventflow", key: "hide_badge") {
+        value
+      }
+    }
+  }
+`;
+
+const SET_APP_DATA_METAFIELD_MUTATION = `#graphql
+  mutation EventFlowSetHideBadgeMetafield($metafields: [MetafieldsSetInput!]!) {
+    metafieldsSet(metafields: $metafields) {
+      metafields {
+        id
+        namespace
+        key
+        value
+      }
+      userErrors {
+        field
+        message
       }
     }
   }
@@ -137,10 +170,88 @@ interface GraphqlActiveSubscriptionNode {
 interface ActiveSubscriptionsResponse {
   data?: {
     currentAppInstallation?: {
+      id?: string | null;
+      metafield?: { value?: string | null } | null;
       activeSubscriptions?: GraphqlActiveSubscriptionNode[];
     } | null;
   };
   errors?: Array<{ message?: string }>;
+}
+
+interface MetafieldsSetResponse {
+  data?: {
+    metafieldsSet?: {
+      metafields?: Array<{ id?: string; namespace?: string; key?: string; value?: string }>;
+      userErrors?: Array<{ field?: string[]; message?: string }>;
+    } | null;
+  };
+  errors?: Array<{ message?: string }>;
+}
+
+export function shouldShowStorefrontBadge(planKey: PlanKey): boolean {
+  return !hasPlanFeature(planKey, "hideBadge");
+}
+
+/**
+ * Writes the app-owned AppInstallation metafield (`eventflow.hide_badge`) so the
+ * Theme App Extension hides "Powered by EventFlow" on Growth/Pro without extra scopes.
+ */
+export async function syncStorefrontBadgeMetafield(
+  admin: BillingGraphqlClient,
+  planKey: PlanKey,
+  options?: {
+    appInstallationId?: string | null;
+    currentHideBadgeValue?: string | null;
+  },
+): Promise<{ synced: boolean; skipped?: boolean; hideBadge: boolean }> {
+  const hideBadge = hasPlanFeature(planKey, "hideBadge");
+  const targetValue = hideBadge ? "true" : "false";
+
+  try {
+    let appInstallationId = options?.appInstallationId ?? null;
+    let currentValue = options?.currentHideBadgeValue ?? null;
+
+    if (!appInstallationId && !options) {
+      const lookupRes = await admin.graphql(APP_INSTALLATION_BADGE_QUERY);
+      const lookupJson = (await lookupRes?.json?.()) as ActiveSubscriptionsResponse | undefined;
+      appInstallationId = lookupJson?.data?.currentAppInstallation?.id ?? null;
+      currentValue =
+        lookupJson?.data?.currentAppInstallation?.metafield?.value ?? null;
+    }
+
+    if (!appInstallationId) {
+      return { synced: false, hideBadge };
+    }
+
+    if (currentValue === targetValue) {
+      return { synced: true, skipped: true, hideBadge };
+    }
+
+    const writeRes = await admin.graphql(SET_APP_DATA_METAFIELD_MUTATION, {
+      variables: {
+        metafields: [
+          {
+            ownerId: appInstallationId,
+            namespace: "eventflow",
+            key: "hide_badge",
+            type: "boolean",
+            value: targetValue,
+          },
+        ],
+      },
+    });
+    const writeJson = (await writeRes?.json?.()) as MetafieldsSetResponse | undefined;
+    const userErrors = writeJson?.data?.metafieldsSet?.userErrors ?? [];
+    if (userErrors.length > 0) {
+      console.warn("[EventFlow] syncStorefrontBadgeMetafield userErrors", userErrors);
+      return { synced: false, hideBadge };
+    }
+
+    return { synced: true, skipped: false, hideBadge };
+  } catch (error) {
+    console.warn("[EventFlow] Unable to sync storefront badge metafield:", error);
+    return { synced: false, hideBadge };
+  }
 }
 
 interface AppSubscriptionCreateResponse {
@@ -312,8 +423,10 @@ export async function syncShopSubscriptionState(
       );
     }
 
-    const activeSubs =
-      json.data?.currentAppInstallation?.activeSubscriptions ?? [];
+    const currentInstallation = json.data?.currentAppInstallation ?? null;
+    const appInstallationId = currentInstallation?.id ?? null;
+    const currentHideBadgeValue = currentInstallation?.metafield?.value ?? null;
+    const activeSubs = currentInstallation?.activeSubscriptions ?? [];
     const activeSub =
       activeSubs.find((s) => s.status?.toUpperCase() === "ACTIVE") ??
       activeSubs[0] ??
@@ -328,6 +441,11 @@ export async function syncShopSubscriptionState(
         )
           ? existing.subscriptionStatus.toUpperCase()
           : "FREE";
+
+      await syncStorefrontBadgeMetafield(admin, "free", {
+        appInstallationId,
+        currentHideBadgeValue,
+      });
 
       if (!existing) {
         return {
@@ -380,6 +498,12 @@ export async function syncShopSubscriptionState(
     if (!markFoundingClaimed && status === "ACTIVE" && planKeyToCache !== "free" && existing) {
       markFoundingClaimed = await isFoundingDiscountEligible(existing.id, db);
     }
+
+    const effectivePlanForBadge = resolveEffectivePlanKey(planKeyToCache, status);
+    await syncStorefrontBadgeMetafield(admin, effectivePlanForBadge, {
+      appInstallationId,
+      currentHideBadgeValue,
+    });
 
     if (!existing) {
       return {
@@ -656,6 +780,8 @@ export async function cancelToFreePlan(params: {
       foundingDiscountApplied: true,
     },
   });
+
+  await syncStorefrontBadgeMetafield(params.admin, "free");
 
   return extractBillingStateFromShop(updated);
 }

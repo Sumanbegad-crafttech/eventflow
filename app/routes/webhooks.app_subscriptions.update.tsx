@@ -2,11 +2,13 @@ import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import {
   handleSubscriptionUpdateWebhook,
+  syncStorefrontBadgeMetafield,
+  type BillingGraphqlClient,
   type SubscriptionWebhookPayload,
 } from "../models/billing.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { payload, shop, topic } = await authenticate.webhook(request);
+  const { payload, shop, topic, admin } = await authenticate.webhook(request);
   const webhookId =
     request.headers.get("X-Shopify-Webhook-Id") ??
     `${topic}:${shop}:${Date.now()}`;
@@ -19,6 +21,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     topic,
     payload: payload as SubscriptionWebhookPayload,
   });
+
+  if (result.status === "processed" && result.effectivePlanKey && admin) {
+    await syncStorefrontBadgeMetafield(
+      admin as unknown as BillingGraphqlClient,
+      result.effectivePlanKey,
+    );
+  }
 
   console.log(
     `[EventFlow] Webhook ${topic} (${webhookId}) for ${shop}:`,

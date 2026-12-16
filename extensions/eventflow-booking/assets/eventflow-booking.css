@@ -272,6 +272,15 @@
   display: inline-block;
 }
 
+.ef-powered-by {
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: inherit;
+  opacity: 0.68;
+}
+
 @keyframes ef-spin {
   to {
     transform: rotate(360deg);
