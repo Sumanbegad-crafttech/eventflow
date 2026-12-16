@@ -508,12 +508,16 @@ export default function PlansPage() {
                             : "Unlimited vendors"}
                         </li>
                         {planKey === "free" ? (
-                          <li>Core bookings, events, tasks &amp; expenses</li>
+                          <>
+                            <li>Core bookings, events, tasks &amp; expenses</li>
+                            <li>Month calendar, printable summary &amp; WhatsApp</li>
+                          </>
                         ) : null}
                         {planKey === "growth" ? (
                           <>
+                            <li>Everything in Free</li>
                             <li>Vendor availability &amp; conflict blocking</li>
-                            <li>Auto-created event tasks &amp; WhatsApp links</li>
+                            <li>Auto-created event tasks</li>
                             <li>No Powered by EventFlow storefront badge</li>
                           </>
                         ) : null}
@@ -521,7 +525,7 @@ export default function PlansPage() {
                           <>
                             <li>Everything in Growth</li>
                             <li>Projected profit, vendor dues &amp; risk alerts</li>
-                            <li>Customer payments, Calendar, Print &amp; CSV export</li>
+                            <li>Customer payments &amp; CSV export</li>
                           </>
                         ) : null}
                       </ul>

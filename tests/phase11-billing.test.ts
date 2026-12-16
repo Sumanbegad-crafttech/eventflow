@@ -131,8 +131,16 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
     expect(hasPlanFeature("pro", "customTemplates")).toBe(false);
     expect(hasPlanFeature("pro", "calendar")).toBe(true);
     expect(hasPlanFeature("growth", "vendorAvailability")).toBe(true);
-    expect(hasPlanFeature("growth", "calendar")).toBe(false);
+    expect(hasPlanFeature("growth", "calendar")).toBe(true);
+    expect(hasPlanFeature("growth", "csvExport")).toBe(false);
+    expect(hasPlanFeature("free", "calendar")).toBe(true);
+    expect(hasPlanFeature("free", "printableSummary")).toBe(true);
+    expect(hasPlanFeature("free", "whatsapp")).toBe(true);
     expect(hasPlanFeature("free", "vendorAvailability")).toBe(false);
+    expect(hasPlanFeature("free", "defaultTasks")).toBe(false);
+    expect(hasPlanFeature("free", "advancedMoney")).toBe(false);
+    expect(hasPlanFeature("free", "customerPayments")).toBe(false);
+    expect(hasPlanFeature("free", "csvExport")).toBe(false);
   });
 
   it("defaults BILLING_TEST_MODE to true unless explicitly false", () => {

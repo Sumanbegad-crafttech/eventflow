@@ -471,22 +471,22 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
     } as never)) as Response;
     expect(setResp.status).toBe(403);
 
-    // calendar, printableSummary, csvExport gated on Free
+    // calendar, printableSummary, whatsapp are available on Free
     const calData = await calendarLoader({
       request: new Request("https://app.example/app/calendar?month=2027-09"),
       params: {},
       context: {},
     } as never);
-    expect(calData.locked).toBe(true);
-    expect(calData.events).toHaveLength(0);
+    expect(calData.locked).toBe(false);
+    expect(calData.events).toHaveLength(1);
 
     const printData = await printSummaryLoader({
       request: new Request(`https://app.example/app/events/${freeEvent.id}/print`),
       params: { id: freeEvent.id },
       context: {},
     } as never);
-    expect(printData.locked).toBe(true);
-    expect(printData.event).toBeNull();
+    expect(printData.locked).toBe(false);
+    expect(printData.event).not.toBeNull();
 
     const evCsvResp = (await eventsExportLoader({
       request: new Request("https://app.example/app/events/export"),
@@ -556,7 +556,7 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
       params: { id: freeEvent.id },
       context: {},
     } as never);
-    expect(freeDetail.event.customer.whatsappUrl).toBeNull();
+    expect(freeDetail.event.customer.whatsappUrl).toContain("https://wa.me/919876543210");
     expect(freeDetail.event.paymentSummary).toBeNull();
     expect(freeDetail.event.payments).toHaveLength(0);
     expect(freeDetail.event.financials.pendingVendorPayments).toBeNull();
@@ -569,7 +569,7 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
       params: { id: freeBooking.id },
       context: {},
     } as never);
-    expect(freeBookingDetail.booking.whatsappUrl).toBeNull();
+    expect(freeBookingDetail.booking.whatsappUrl).toContain("https://wa.me/919876543210");
 
     const freeVendors = await vendorsLoader({
       request: new Request("https://app.example/app/vendors?status=PENDING_PAYMENTS"),
@@ -648,7 +648,7 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
     ]);
     expect(evListFree.activeEventsUsage.atLimit).toBe(true);
     expect(evListFree.planContext.features.csvExport).toBe(false);
-    expect(evListFree.planContext.features.calendar).toBe(false);
+    expect(evListFree.planContext.features.calendar).toBe(true);
     expect(evNewFree.activeEventsUsage.atLimit).toBe(true);
     expect(expFree.planContext.features.csvExport).toBe(false);
     expect(setFree.planContext.features.defaultTasks).toBe(false);
