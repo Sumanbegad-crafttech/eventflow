@@ -6,6 +6,7 @@ import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { buildShopPlanContext } from "../models/billing.server";
 import { sortTasksPendingFirst } from "../models/list-queries.server";
+import { LockedFeatureCard } from "../components/PlanLock";
 import {
   EVENT_STATUS_LABELS,
   formatDate,
@@ -149,19 +150,16 @@ export default function EventPrintSummaryPage() {
       <div className="ef-print-page">
         <section className="ef-card" style={{ maxWidth: "640px", margin: "24px auto" }}>
           <s-stack direction="block" gap="base">
-            <s-badge tone="info">Available on Pro</s-badge>
-            <s-heading>Printable event summary requires Pro</s-heading>
-            <s-text color="subdued">
-              Upgrade to Pro to print clean staff and vendor run sheets for {eventName}.
-            </s-text>
-            <s-stack direction="inline" gap="small-200">
-              <s-button variant="primary" href="/app/plans">
-                Upgrade to Pro
-              </s-button>
+            <LockedFeatureCard
+              title="Printable event summary"
+              description={`Upgrade to Pro to print clean staff and vendor run sheets for ${eventName}.`}
+              requiredPlan="Pro"
+            />
+            <div>
               <s-button variant="secondary" href={`/app/events/${eventId}`}>
                 Back to Event
               </s-button>
-            </s-stack>
+            </div>
           </s-stack>
         </section>
       </div>

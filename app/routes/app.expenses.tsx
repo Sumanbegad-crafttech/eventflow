@@ -34,6 +34,7 @@ import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
+import { LockedInlineCue } from "../components/PlanLock";
 import { CategoryBreakdownChart, type CategoryDatum } from "../components/MiniCharts";
 
 const EXPENSE_CHART_TONES: Record<string, CategoryDatum["tone"]> = {
@@ -262,6 +263,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export default function ExpensesPage() {
   const {
     shop,
+    planContext,
     events,
     vendors,
     filters,
@@ -708,15 +710,19 @@ export default function ExpensesPage() {
                   nounPlural: "expenses",
                 })}
               </s-text>
-              <s-button
-                variant="secondary"
-                icon="export"
-                disabled={isExporting || expenses.length === 0}
-                {...(isExporting ? { loading: true } : {})}
-                onClick={handleExportCsv}
-              >
-                Export CSV
-              </s-button>
+              {planContext.features.csvExport ? (
+                <s-button
+                  variant="secondary"
+                  icon="export"
+                  disabled={isExporting || expenses.length === 0}
+                  {...(isExporting ? { loading: true } : {})}
+                  onClick={handleExportCsv}
+                >
+                  Export CSV
+                </s-button>
+              ) : (
+                <LockedInlineCue label="Export CSV" requiredPlan="Pro" />
+              )}
             </div>
 
           {expenses.length === 0 ? (

@@ -15,6 +15,7 @@ import { EVENT_STATUS_LABELS, formatDate } from "../lib/format";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
+import { LimitReachedBanner } from "../components/PlanLock";
 
 interface ActionResponse {
   ok: false;
@@ -143,7 +144,8 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 };
 
 export default function EditEventPage() {
-  const { shop, event } = useLoaderData<typeof loader>();
+  const { shop, planContext, activeEventsUsage, event } =
+    useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
 
   const [name, setName] = useState(event.name);
@@ -210,6 +212,16 @@ export default function EditEventPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
+        {(event.status === "COMPLETED" || event.status === "CANCELLED") &&
+        activeEventsUsage.atLimit &&
+        activeEventsUsage.limit !== null ? (
+          <LimitReachedBanner
+            resourceLabel="active events"
+            used={activeEventsUsage.used}
+            limit={activeEventsUsage.limit}
+            planName={planContext.planName}
+          />
+        ) : null}
         <PageHeaderBand
           eyebrow="Edit Event"
           title={`Edit: ${event.name}`}

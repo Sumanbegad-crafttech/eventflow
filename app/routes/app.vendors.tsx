@@ -32,6 +32,7 @@ import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { InitialsAvatar, PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
+import { LimitReachedBanner, LockedInlineCue } from "../components/PlanLock";
 
 const PAGE_SIZE = 20;
 const VALID_CATEGORIES = new Set(Object.keys(VENDOR_CATEGORY_LABELS));
@@ -341,8 +342,17 @@ const EMPTY_FORM: VendorFormState = {
 };
 
 export default function VendorsPage() {
-  const { shop, pageSize, filters, totalCount, hasNextPage, hasPreviousPage, vendors } =
-    useLoaderData<typeof loader>();
+  const {
+    shop,
+    planContext,
+    vendorsUsage,
+    pageSize,
+    filters,
+    totalCount,
+    hasNextPage,
+    hasPreviousPage,
+    vendors,
+  } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
@@ -430,7 +440,16 @@ export default function VendorsPage() {
 
   const hasActiveFilters = Boolean(filters.q || filters.category || filters.status);
   const extraFilterCount = countActiveExtraFilters([filters.category]);
-  const activeTabId = findActiveTabId(VENDOR_TABS, { status: filters.status }) ?? "all";
+  const visibleVendorTabs = VENDOR_TABS.filter((tab) => {
+    if (tab.id === "FREE" || tab.id === "BOOKED") {
+      return planContext.features.vendorAvailability;
+    }
+    if (tab.id === "PENDING_PAYMENTS") {
+      return planContext.features.advancedMoney;
+    }
+    return true;
+  });
+  const activeTabId = findActiveTabId(visibleVendorTabs, { status: filters.status }) ?? "all";
   const chips: ActiveFilterChip[] = [
     ...(filters.q ? [{ key: "q", label: "Search", valueLabel: filters.q, clearKeys: ["q"] }] : []),
     ...(filters.status
@@ -466,6 +485,14 @@ export default function VendorsPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
+        {vendorsUsage.atLimit && vendorsUsage.limit !== null ? (
+          <LimitReachedBanner
+            resourceLabel="vendors"
+            used={vendorsUsage.used}
+            limit={vendorsUsage.limit}
+            planName={planContext.planName}
+          />
+        ) : null}
         <PageHeaderBand
           eyebrow="Vendors"
           title="Vendors Directory"
@@ -473,6 +500,7 @@ export default function VendorsPage() {
           primaryAction={{
             label: "Add Vendor",
             icon: "plus",
+            disabled: vendorsUsage.atLimit,
             onClick: openCreateForm,
           }}
         />
@@ -607,7 +635,7 @@ export default function VendorsPage() {
           searchValue={filters.q}
           clearHref="/app/vendors"
           hasActiveFilters={hasActiveFilters}
-          tabs={VENDOR_TABS}
+          tabs={visibleVendorTabs}
           activeTabId={activeTabId}
           hiddenParams={{ status: filters.status }}
           extraFilterCount={extraFilterCount}
@@ -644,6 +672,17 @@ export default function VendorsPage() {
                   nounPlural: "vendors",
                 })}
               </s-text>
+              <s-stack direction="inline" gap="small-200">
+                {!planContext.features.vendorAvailability ? (
+                  <LockedInlineCue
+                    label="Availability & booked dates"
+                    requiredPlan="Growth/Pro"
+                  />
+                ) : null}
+                {!planContext.features.advancedMoney ? (
+                  <LockedInlineCue label="Pending payments filter" requiredPlan="Pro" />
+                ) : null}
+              </s-stack>
             </div>
 
             {vendors.length === 0 ? (
@@ -673,8 +712,12 @@ export default function VendorsPage() {
                   <s-table-header>Category</s-table-header>
                   <s-table-header>Contact</s-table-header>
                   <s-table-header format="numeric">Standard Charges</s-table-header>
-                  <s-table-header>Status</s-table-header>
-                  <s-table-header>Booked Dates</s-table-header>
+                  {planContext.features.vendorAvailability ? (
+                    <>
+                      <s-table-header>Status</s-table-header>
+                      <s-table-header>Booked Dates</s-table-header>
+                    </>
+                  ) : null}
                   <s-table-header>Actions</s-table-header>
                 </s-table-header-row>
                 <s-table-body>
@@ -715,41 +758,45 @@ export default function VendorsPage() {
                           ) : null}
                         </s-stack>
                       </s-table-cell>
-                      <s-table-cell>
-                        <AvailabilityBadge isBooked={v.isBooked} />
-                      </s-table-cell>
-                      <s-table-cell>
-                        {v.bookedEvents.length === 0 && v.cancelledEvents.length === 0 ? (
-                          <s-text color="subdued">No booked dates</s-text>
-                        ) : (
-                          <s-stack direction="block" gap="small-100">
-                            {v.bookedEvents.length === 0 ? (
-                              <s-text color="subdued">No active booked dates</s-text>
+                      {planContext.features.vendorAvailability ? (
+                        <>
+                          <s-table-cell>
+                            <AvailabilityBadge isBooked={v.isBooked} />
+                          </s-table-cell>
+                          <s-table-cell>
+                            {v.bookedEvents.length === 0 && v.cancelledEvents.length === 0 ? (
+                              <s-text color="subdued">No booked dates</s-text>
                             ) : (
-                              v.bookedEvents.map((ev) => (
-                                <s-badge
-                                  key={ev.id}
-                                  tone={ev.status === "COMPLETED" ? "neutral" : "warning"}
-                                  icon="calendar"
-                                >
-                                  <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                                  {" · "}
-                                  <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                                  {ev.status === "COMPLETED" ? " (Done)" : ""}
-                                </s-badge>
-                              ))
+                              <s-stack direction="block" gap="small-100">
+                                {v.bookedEvents.length === 0 ? (
+                                  <s-text color="subdued">No active booked dates</s-text>
+                                ) : (
+                                  v.bookedEvents.map((ev) => (
+                                    <s-badge
+                                      key={ev.id}
+                                      tone={ev.status === "COMPLETED" ? "neutral" : "warning"}
+                                      icon="calendar"
+                                    >
+                                      <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                                      {" · "}
+                                      <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                                      {ev.status === "COMPLETED" ? " (Done)" : ""}
+                                    </s-badge>
+                                  ))
+                                )}
+                                {v.cancelledEvents.map((ev) => (
+                                  <s-badge key={ev.id} tone="neutral" icon="calendar">
+                                    <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                                    {" · "}
+                                    <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                                    {" (Cancelled)"}
+                                  </s-badge>
+                                ))}
+                              </s-stack>
                             )}
-                            {v.cancelledEvents.map((ev) => (
-                              <s-badge key={ev.id} tone="neutral" icon="calendar">
-                                <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                                {" · "}
-                                <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                                {" (Cancelled)"}
-                              </s-badge>
-                            ))}
-                          </s-stack>
-                        )}
-                      </s-table-cell>
+                          </s-table-cell>
+                        </>
+                      ) : null}
                       <s-table-cell>
                         <s-stack direction="inline" gap="small-100">
                           <s-button

@@ -18,6 +18,7 @@ import {
 import { EVENT_STATUS_LABELS } from "../lib/format";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
+import { LimitReachedBanner } from "../components/PlanLock";
 
 interface ActionResponse {
   ok: false;
@@ -89,7 +90,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function NewEventPage() {
-  const { shop, customers } = useLoaderData<typeof loader>();
+  const { shop, customers, planContext, activeEventsUsage } =
+    useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
 
   const [name, setName] = useState("");
@@ -153,6 +155,14 @@ export default function NewEventPage() {
       ) : null}
 
       <s-stack direction="block" gap="base">
+        {activeEventsUsage.atLimit && activeEventsUsage.limit !== null ? (
+          <LimitReachedBanner
+            resourceLabel="active events"
+            used={activeEventsUsage.used}
+            limit={activeEventsUsage.limit}
+            planName={planContext.planName}
+          />
+        ) : null}
         <PageHeaderBand
           eyebrow="New Event"
           title="Create Event"
@@ -164,6 +174,7 @@ export default function NewEventPage() {
             label: "Create Event",
             icon: "check-circle",
             loading: isSubmitting,
+            disabled: activeEventsUsage.atLimit,
             onClick: handleSubmit,
           }}
         />
@@ -395,6 +406,7 @@ export default function NewEventPage() {
             <s-button
               variant="primary"
               icon="check-circle"
+              disabled={activeEventsUsage.atLimit}
               onClick={handleSubmit}
               {...(isSubmitting ? { loading: true } : {})}
             >

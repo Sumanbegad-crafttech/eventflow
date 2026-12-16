@@ -1,11 +1,11 @@
 # EventFlow — Project Progress
 
 > **Current State and Next Step**
-> - **Current State:** **Phase 11 (Billing & Plan Limits) Batches 1–3 COMPLETE (2026-12-16)** on local `main` (not pushed; dev & test DBs only; test billing charges only via `BILLING_TEST_MODE=true`). Batch 3 adds transaction-locked server-side plan limits (`activeEvents`: 2/15/unlimited, `vendors`: 5/unlimited) and loader/action feature gates (`advancedMoney`, `customerPayments`, `calendar`, `printableSummary`, `csvExport`, `vendorAvailability`, `defaultTasks`, `whatsapp`) while keeping webhooks/sync unblocked, downgraded data editable, and the `?profit=1` gate intact.
-> - **Next Step:** Implement **Batch 4** (locked-feature UI cues with `"Available on Growth/Pro"` labels and `/app/plans` links) and provide the page-by-page Free plan summary for owner review before Batches 5–6. Do not `git push` or `shopify app deploy` until reviewed.
+> - **Current State:** **Phase 11 (Billing & Plan Limits) Batches 1–4 COMPLETE (2026-12-16)** on local `main` (not pushed; dev & test DBs only; test billing charges only via `BILLING_TEST_MODE=true`). Batch 3 added server-side plan limit and feature gates; Batch 4 added locked-feature UI cards/cues (`Available on Growth/Pro`) with `/app/plans` links and limit-reached banners across Admin pages while preserving `?profit=1` and keeping `customTemplates` strictly hidden/`Coming soon` only on Plans.
+> - **Next Step:** Owner review of the page-by-page Free plan matrix before proceeding to **Batches 5–6** (storefront badge + final test/checklist round). Do not `git push` or `shopify app deploy` until reviewed.
 
 **Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
-**Overall Status:** Phase 11 Batches 1–3 Complete on Local `main` (2026-12-16).
+**Overall Status:** Phase 11 Batches 1–4 Complete on Local `main` (2026-12-16).
 
 ---
 
@@ -130,10 +130,11 @@
   - **Step 0 Decision:** Chose Shopify GraphQL Billing API (`appSubscriptionCreate`) over Partner-Dashboard Managed App Pricing so `Free / Growth ($19/mo, $190/yr) / Pro ($39/mo, $390/yr)`, 14-day trials, monthly/yearly switching (`APPLY_IMMEDIATELY`), `BILLING_TEST_MODE` test charges, and the programmatic **30% Founding Merchant discount for the first 50 merchants (12 months)** all work cleanly with zero extra scopes.
   - **Batch 1 (`4ccbb9d`):** Added `app/lib/plans.ts` (`free`, `growth`, `pro`, feature flags including `customTemplates` coming-soon gate), additive `Shop` billing columns (`20261215115746_phase11_batch1_billing_subscription`), `app/models/billing.server.ts` (`syncShopSubscriptionState`, `createPlanSubscription`, `cancelToFreePlan`, `handleSubscriptionUpdateWebhook`, `isFoundingDiscountEligible`, `getShopActiveUsage`), `app/routes/webhooks.app_subscriptions.update.tsx`, TOML webhook subscriptions (`shopify.app.toml`, `shopify.app.production.toml`), `BILLING_TEST_MODE` env documentation, and `tests/phase11-billing.test.ts`.
   - **Batch 2 (`6e6ec45` + `0dc156e`):** Added `<s-link href="/app/plans">Plans</s-link>` in `app/routes/app.tsx`, created `app/routes/app.plans.tsx` (current plan/usage meters, Monthly/Yearly toggle, plan cards with Founding discount pricing, comparison table with `Coming soon` for `customTemplates`, Upgrade/Downgrade top-level redirect + Cancel-to-Free confirmation modal), and added the compact Dashboard plan usage strip with an 80% upgrade nudge (`app/models/dashboard.server.ts`, `app/routes/app._index.tsx`).
-  - **Batch 3 (current commit):** Added server-side enforcement across `app/models/billing.server.ts`, `event.server.ts`, `booking.server.ts`, `vendor.server.ts`, `dashboard.server.ts`, and all Admin route loaders/actions (`typecheck`, `lint`, `react-router build`, and `18` test files / `85` tests passing via `tests/phase11-enforcement.test.ts`).
+  - **Batch 3 (`a603bf2`):** Added server-side enforcement across `app/models/billing.server.ts`, `event.server.ts`, `booking.server.ts`, `vendor.server.ts`, `dashboard.server.ts`, and all Admin route loaders/actions (`typecheck`, `lint`, `react-router build`, and `18` test files / `85` tests passing via `tests/phase11-enforcement.test.ts`).
+  - **Batch 4 (current commit):** Added `app/components/PlanLock.tsx` (`LockedFeatureCard`, `LockedInlineCue`, `LimitReachedBanner`) + `.ef-locked-card` / `.ef-locked-inline` styles and wired locked UI cues and limit banners across Dashboard, Booking Detail, Events list/new/detail/edit, Calendar, Printable Summary, Vendors, Expenses, and Settings (`typecheck`, `lint`, `react-router build`, and `18` test files / `85` tests passing).
 
 ---
 
 ## Current Status
 
-**Phase 11 Batches 1–3 Complete on Local `main` (2026-12-16):** Server-side limits and feature gates verified; proceeding to Batch 4 locked-feature UI.
+**Phase 11 Batches 1–4 Complete on Local `main` (2026-12-16):** Awaiting owner review of the Free plan page-by-page feature summary before Batches 5–6.

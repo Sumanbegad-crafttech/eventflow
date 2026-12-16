@@ -43,13 +43,15 @@ vi.mock("../app/models/shop.server", () => ({
 
 import { action as bookingDetailAction, loader as bookingDetailLoader } from "../app/routes/app.bookings.$id";
 import { loader as calendarLoader } from "../app/routes/app.calendar";
-import { action as newEventAction } from "../app/routes/app.events.new";
+import { action as newEventAction, loader as newEventLoader } from "../app/routes/app.events.new";
+import { loader as eventsListLoader } from "../app/routes/app.events._index";
 import { action as editEventAction } from "../app/routes/app.events.$id.edit";
 import { action as eventDetailAction, loader as eventDetailLoader } from "../app/routes/app.events.$id._index";
 import { loader as printSummaryLoader } from "../app/routes/app.events.$id.print";
 import { loader as eventsExportLoader } from "../app/routes/app.events.export";
 import { loader as expensesExportLoader } from "../app/routes/app.expenses.export";
-import { action as settingsAction } from "../app/routes/app.settings";
+import { loader as expensesLoader } from "../app/routes/app.expenses";
+import { action as settingsAction, loader as settingsLoader } from "../app/routes/app.settings";
 import { action as vendorsAction, loader as vendorsLoader } from "../app/routes/app.vendors";
 
 const testDbUrl = resolveTestDatabaseUrl();
@@ -618,5 +620,46 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
       context: {},
     } as never)) as Response;
     expect(proCsv.status).toBe(200);
+
+    // Batch 4 loader planContext & limit UI metadata
+    const freeShopFresh = await prisma.shop.findUniqueOrThrow({ where: { id: shopFreeId } });
+    mockState.shop = freeShopFresh;
+    const [evListFree, evNewFree, expFree, setFree] = await Promise.all([
+      eventsListLoader({
+        request: new Request("https://app.example/app/events"),
+        params: {},
+        context: {},
+      } as never),
+      newEventLoader({
+        request: new Request("https://app.example/app/events/new"),
+        params: {},
+        context: {},
+      } as never),
+      expensesLoader({
+        request: new Request("https://app.example/app/expenses"),
+        params: {},
+        context: {},
+      } as never),
+      settingsLoader({
+        request: new Request("https://app.example/app/settings"),
+        params: {},
+        context: {},
+      } as never),
+    ]);
+    expect(evListFree.activeEventsUsage.atLimit).toBe(true);
+    expect(evListFree.planContext.features.csvExport).toBe(false);
+    expect(evListFree.planContext.features.calendar).toBe(false);
+    expect(evNewFree.activeEventsUsage.atLimit).toBe(true);
+    expect(expFree.planContext.features.csvExport).toBe(false);
+    expect(setFree.planContext.features.defaultTasks).toBe(false);
+
+    mockState.shop = proShop;
+    const setPro = await settingsLoader({
+      request: new Request("https://app.example/app/settings"),
+      params: {},
+      context: {},
+    } as never);
+    expect(setPro.planContext.features.defaultTasks).toBe(true);
+    expect(setPro.planContext.features.customTemplates).toBe(false);
   });
 });

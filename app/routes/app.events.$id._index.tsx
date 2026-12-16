@@ -70,6 +70,7 @@ import {
   ProgressBar,
   SectionHeader,
 } from "../components/DesignPrimitives";
+import { LockedFeatureCard, LockedInlineCue } from "../components/PlanLock";
 import { CategoryBreakdownChart, type CategoryDatum } from "../components/MiniCharts";
 
 const EXPENSE_TONE_MAP: Record<string, CategoryDatum["tone"]> = {
@@ -717,7 +718,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 };
 
 export default function EventDetailPage() {
-  const { shop, planContext, todayYmd, shopVendors, event } =
+  const { shop, planContext, activeEventsUsage, todayYmd, shopVendors, event } =
     useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
@@ -884,7 +885,13 @@ export default function EventDetailPage() {
           }
           secondaryActions={[
             { label: "Back to Events", href: "/app/events", icon: "arrow-left" },
-            { label: "Print summary", href: `/app/events/${event.id}/print`, icon: "print" },
+            {
+              label: planContext.features.printableSummary
+                ? "Print summary"
+                : "Print summary (Pro)",
+              href: `/app/events/${event.id}/print`,
+              icon: "print",
+            },
           ]}
           primaryAction={{
             label: "Edit Event",
@@ -925,6 +932,25 @@ export default function EventDetailPage() {
                 Delete Event
               </s-button>
             </s-stack>
+
+            {(event.status === "COMPLETED" || event.status === "CANCELLED") &&
+            activeEventsUsage.atLimit &&
+            activeEventsUsage.limit !== null ? (
+              <s-banner
+                tone="warning"
+                heading={`Active event limit reached (${activeEventsUsage.used} of ${activeEventsUsage.limit})`}
+              >
+                <s-paragraph>
+                  This event stays editable, but reopening it to New, Confirmed, or In Progress
+                  requires upgrading your plan or closing another active event.
+                </s-paragraph>
+                <div style={{ marginTop: "8px" }}>
+                  <s-button variant="secondary" icon="plan" href="/app/plans">
+                    View plans
+                  </s-button>
+                </div>
+              </s-banner>
+            ) : null}
 
             {/* Section Tabs */}
             <div className="ef-status-tabs" role="tablist" aria-label="Event sections">
@@ -1182,7 +1208,14 @@ export default function EventDetailPage() {
                       </div>
                       <span className="ef-kpi-sub">Agreed vendor cost − linked paid</span>
                     </div>
-                  ) : null}
+                  ) : (
+                    <LockedFeatureCard
+                      title="Pending vendor payments"
+                      description="Track agreed vs. paid vendor dues on this event."
+                      requiredPlan="Pro"
+                      compact
+                    />
+                  )}
 
                   {event.paymentSummary ? (
                     <>
@@ -1221,7 +1254,14 @@ export default function EventDetailPage() {
                         <span className="ef-kpi-sub">Gross selling amount − Received</span>
                       </div>
                     </>
-                  ) : null}
+                  ) : (
+                    <LockedFeatureCard
+                      title="Customer payments & Balance due"
+                      description="Record advance/balance receipts and track remaining balance due."
+                      requiredPlan="Pro"
+                      compact
+                    />
+                  )}
 
                   {profitFinancials ? (
                     <div className="ef-kpi-card" style={{ padding: "16px" }}>
@@ -1268,50 +1308,55 @@ export default function EventDetailPage() {
                 </s-grid>
               </s-stack>
 
-              {planContext.features.advancedMoney ? (
-                <s-stack direction="block" gap="small-200">
-                  <s-text color="subdued">Forecast</s-text>
-                  <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
-                    {profitFinancials && profitFinancials.projectedProfit !== null ? (
-                      <div className="ef-kpi-card" style={{ padding: "16px" }}>
-                        <div className="ef-kpi-header">
-                          <span className="ef-kpi-label">
-                            {profitFinancials.projectedProfitLabel ?? "Projected profit"}
-                          </span>
-                          <s-badge
-                            tone={projectedProfitNum >= 0 ? "success" : "critical"}
-                            icon={projectedProfitNum >= 0 ? "info" : "alert-triangle"}
-                          >
-                            {profitFinancials.projectedMarginPct !== null
-                              ? `${profitFinancials.projectedMarginPct}% margin`
-                              : "Forecast"}
-                          </s-badge>
-                        </div>
-                        <div className="ef-kpi-value">
-                          <MoneyDisplay
-                            amount={profitFinancials.projectedProfit}
-                            currencyCode={event.currencyCode}
-                            emphasis={projectedProfitNum >= 0 ? "positive" : "negative"}
-                          />
-                        </div>
-                        <span className="ef-kpi-sub">
-                          Revenue − max(Effective budget, Paid + Pending)
+              <s-stack direction="block" gap="small-200">
+                <s-text color="subdued">Forecast</s-text>
+                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                  {!planContext.features.advancedMoney ? (
+                    <LockedFeatureCard
+                      title="Projected profit & margin"
+                      description="Forecast profit after committed vendor costs and effective budget."
+                      requiredPlan="Pro"
+                      compact
+                    />
+                  ) : profitFinancials && profitFinancials.projectedProfit !== null ? (
+                    <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">
+                          {profitFinancials.projectedProfitLabel ?? "Projected profit"}
                         </span>
+                        <s-badge
+                          tone={projectedProfitNum >= 0 ? "success" : "critical"}
+                          icon={projectedProfitNum >= 0 ? "info" : "alert-triangle"}
+                        >
+                          {profitFinancials.projectedMarginPct !== null
+                            ? `${profitFinancials.projectedMarginPct}% margin`
+                            : "Forecast"}
+                        </s-badge>
                       </div>
-                    ) : (
-                      <div className="ef-kpi-card" style={{ padding: "16px" }}>
-                        <div className="ef-kpi-header">
-                          <span className="ef-kpi-label">Projected profit</span>
-                          <s-badge tone="neutral" icon="info">Hidden</s-badge>
-                        </div>
-                        <span className="ef-kpi-sub">
-                          Click &ldquo;Calculate profit&rdquo; above to compute Forecast profit and margin %.
-                        </span>
+                      <div className="ef-kpi-value">
+                        <MoneyDisplay
+                          amount={profitFinancials.projectedProfit}
+                          currencyCode={event.currencyCode}
+                          emphasis={projectedProfitNum >= 0 ? "positive" : "negative"}
+                        />
                       </div>
-                    )}
-                  </s-grid>
-                </s-stack>
-              ) : null}
+                      <span className="ef-kpi-sub">
+                        Revenue − max(Effective budget, Paid + Pending)
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="ef-kpi-card" style={{ padding: "16px" }}>
+                      <div className="ef-kpi-header">
+                        <span className="ef-kpi-label">Projected profit</span>
+                        <s-badge tone="neutral" icon="info">Hidden</s-badge>
+                      </div>
+                      <span className="ef-kpi-sub">
+                        Click &ldquo;Calculate profit&rdquo; above to compute Forecast profit and margin %.
+                      </span>
+                    </div>
+                  )}
+                </s-grid>
+              </s-stack>
 
               <ProgressBar
                 value={paidSoFarNum}
@@ -1452,12 +1497,31 @@ export default function EventDetailPage() {
                       >
                         WhatsApp
                       </s-button>
+                    ) : !planContext.features.whatsapp && event.customer.phone ? (
+                      <LockedInlineCue label="WhatsApp" requiredPlan="Growth/Pro" />
                     ) : null}
                   </s-stack>
                 ) : null}
               </s-stack>
             </div>
           </div>
+      ) : null}
+
+      {showPayments && !planContext.features.customerPayments ? (
+        <div className="ef-card">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title="Payments Received"
+              subtitle="Track advance and balance payments received from the customer"
+              icon="money"
+            />
+            <LockedFeatureCard
+              title="Customer Payments & Balance Due"
+              description="Record advance and balance payments received from your client without altering profit calculations."
+              requiredPlan="Pro"
+            />
+          </s-stack>
+        </div>
       ) : null}
 
       {showPayments && event.paymentSummary ? (
@@ -1614,6 +1678,13 @@ export default function EventDetailPage() {
                 title={`Assigned Vendors (${event.assignedVendors.length})`}
                 subtitle="Vendors booked for this event with contact links and agreed charges"
                 icon="team"
+                rightSlot={
+                  !planContext.features.vendorAvailability ? (
+                    <LockedInlineCue label="Conflict guard" requiredPlan="Growth/Pro" />
+                  ) : !planContext.features.advancedMoney ? (
+                    <LockedInlineCue label="Vendor pending dues" requiredPlan="Pro" />
+                  ) : undefined
+                }
               />
               {shopVendors.length > 0 ? (
                 <s-stack direction="inline" gap="base">

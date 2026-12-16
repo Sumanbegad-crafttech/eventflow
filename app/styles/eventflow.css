@@ -1945,6 +1945,20 @@
   color: var(--ef-text);
 }
 
+.ef-locked-card {
+  border-style: dashed;
+  border-color: var(--ef-accent-border);
+  background: var(--ef-accent-soft);
+}
+
+.ef-locked-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.8125rem;
+}
+
 @media (max-width: 900px) {
   .ef-plans-grid {
     grid-template-columns: 1fr;

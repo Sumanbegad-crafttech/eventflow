@@ -10,6 +10,7 @@ import { updateShopSettings } from "../models/shop-setup.server";
 import { parseFormWithSchema, shopSettingsSchema } from "../lib/validation.server";
 import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 import { FormErrorBanner } from "../components/FormErrorBanner";
+import { LockedInlineCue } from "../components/PlanLock";
 
 interface ActionResponse {
   ok: boolean;
@@ -74,7 +75,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function SettingsPage() {
-  const { shop, autoCreateDefaultTasks } = useLoaderData<typeof loader>();
+  const { shop, planContext, autoCreateDefaultTasks } =
+    useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
 
@@ -103,7 +105,10 @@ export default function SettingsPage() {
   return (
     <s-page heading="Settings" inlineSize="large">
       {fetcher.data && !fetcher.data.ok ? (
-        <FormErrorBanner message={fetcher.data.formError} />
+        <FormErrorBanner
+          message={fetcher.data.formError}
+          actionHref={fetcher.data.upgradeUrl}
+        />
       ) : null}
 
       <s-stack direction="block" gap="base">
@@ -140,19 +145,28 @@ export default function SettingsPage() {
                   </s-text>
                 </s-stack>
                 <s-stack direction="inline" alignItems="center" gap="small-200">
-                  <s-badge
-                    tone={autoTasks ? "success" : "neutral"}
-                    icon={autoTasks ? "check-circle" : "clock"}
-                  >
-                    {autoTasks ? "ON" : "OFF"}
-                  </s-badge>
-                  <s-button
-                    variant={autoTasks ? "secondary" : "primary"}
-                    disabled={isSubmitting}
-                    onClick={() => saveToggle(!autoTasks)}
-                  >
-                    {autoTasks ? "Turn Off" : "Turn On"}
-                  </s-button>
+                  {planContext.features.defaultTasks ? (
+                    <>
+                      <s-badge
+                        tone={autoTasks ? "success" : "neutral"}
+                        icon={autoTasks ? "check-circle" : "clock"}
+                      >
+                        {autoTasks ? "ON" : "OFF"}
+                      </s-badge>
+                      <s-button
+                        variant={autoTasks ? "secondary" : "primary"}
+                        disabled={isSubmitting}
+                        onClick={() => saveToggle(!autoTasks)}
+                      >
+                        {autoTasks ? "Turn Off" : "Turn On"}
+                      </s-button>
+                    </>
+                  ) : (
+                    <LockedInlineCue
+                      label="Auto-created default tasks"
+                      requiredPlan="Growth/Pro"
+                    />
+                  )}
                 </s-stack>
               </s-stack>
             </div>

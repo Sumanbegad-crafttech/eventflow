@@ -33,6 +33,7 @@ import {
   ProgressBar,
   SectionHeader,
 } from "../components/DesignPrimitives";
+import { LockedFeatureCard, LockedInlineCue } from "../components/PlanLock";
 import {
   CategoryBreakdownChart,
   MonthlyBarChart,
@@ -410,7 +411,14 @@ export default function DashboardPage() {
                 icon="money"
                 tone={Number(stats.balanceDue) > 0 ? "customer" : "profit"}
               />
-            ) : null}
+            ) : (
+              <LockedFeatureCard
+                title="Balance due"
+                description="Track customer payments received and remaining balance due."
+                requiredPlan="Pro"
+                compact
+              />
+            )}
             <SummaryCard
               label="Total Expenses"
               value={formatMoney(stats.totalExpensesPaid, shop.currencyCode)}
@@ -428,7 +436,14 @@ export default function DashboardPage() {
                 icon="clock"
                 tone="vendors"
               />
-            ) : null}
+            ) : (
+              <LockedFeatureCard
+                title="Pending Vendor Payments"
+                description="Track unpaid vendor dues across all active events."
+                requiredPlan="Pro"
+                compact
+              />
+            )}
             {includeProfit && profitStats ? (
               <SummaryCard
                 label="Actual Profit"
@@ -482,22 +497,38 @@ export default function DashboardPage() {
                   </s-box>
                 </div>
               )
-            ) : null}
+            ) : (
+              <LockedFeatureCard
+                title="Projected Profit"
+                description="Forecast profit after committed vendor costs and budgets."
+                requiredPlan="Pro"
+                compact
+              />
+            )}
           </s-grid>
         </s-stack>
       </section>
 
-      {planUsage.features.advancedMoney ? (
       <section className="ef-card">
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Events at Risk"
             subtitle="Negative profit, low margin (below 10%), or spending over effective budget"
             icon="alert-triangle"
-            actionHref="/app/events?profit=1"
-            actionLabel={includeProfit ? "View Events with Profit" : undefined}
+            actionHref={planUsage.features.advancedMoney ? "/app/events?profit=1" : undefined}
+            actionLabel={
+              planUsage.features.advancedMoney && includeProfit
+                ? "View Events with Profit"
+                : undefined
+            }
           />
-          {!includeProfit || !profitStats || !profitStats.eventsAtRisk ? (
+          {!planUsage.features.advancedMoney ? (
+            <LockedFeatureCard
+              title="Events at Risk alerts"
+              description="Identify events with negative profit, low margin (<10%), or spending over budget."
+              requiredPlan="Pro"
+            />
+          ) : !includeProfit || !profitStats || !profitStats.eventsAtRisk ? (
             <div className="ef-muted-panel">
               <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
                 <s-text color="subdued">
@@ -583,7 +614,6 @@ export default function DashboardPage() {
           )}
         </s-stack>
       </section>
-      ) : null}
 
       <section className="ef-card">
         <s-stack direction="block" gap="base">
@@ -619,8 +649,13 @@ export default function DashboardPage() {
             title="Upcoming Events"
             subtitle="Next 14 days · Non-cancelled events (tap to open)"
             icon="calendar-check"
-            actionHref="/app/calendar"
-            actionLabel="View full calendar"
+            actionHref={planUsage.features.calendar ? "/app/calendar" : undefined}
+            actionLabel={planUsage.features.calendar ? "View full calendar" : undefined}
+            rightSlot={
+              !planUsage.features.calendar ? (
+                <LockedInlineCue label="Month Calendar" requiredPlan="Pro" />
+              ) : undefined
+            }
           />
           {upcomingCalendarEvents.length === 0 ? (
             <EmptyStateCard

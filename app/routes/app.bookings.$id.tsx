@@ -20,6 +20,7 @@ import {
   PageHeaderBand,
   SectionHeader,
 } from "../components/DesignPrimitives";
+import { LimitReachedBanner, LockedInlineCue } from "../components/PlanLock";
 
 interface ActionResponse {
   ok: boolean;
@@ -181,7 +182,8 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 };
 
 export default function BookingDetailPage() {
-  const { shop, booking } = useLoaderData<typeof loader>();
+  const { shop, planContext, activeEventsUsage, booking } =
+    useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
   const [fallbackEventDate, setFallbackEventDate] = useState("");
@@ -218,6 +220,15 @@ export default function BookingDetailPage() {
         </s-banner>
       ) : null}
 
+      {booking.status === "CONFIRMED" && !booking.event && activeEventsUsage.atLimit && activeEventsUsage.limit !== null ? (
+        <LimitReachedBanner
+          resourceLabel="active events"
+          used={activeEventsUsage.used}
+          limit={activeEventsUsage.limit}
+          planName={planContext.planName}
+        />
+      ) : null}
+
       {/* Top Summary & Status Progress Stepper */}
       <s-stack direction="block" gap="base">
         <PageHeaderBand
@@ -250,6 +261,7 @@ export default function BookingDetailPage() {
                 ? {
                     label: "Convert to Event",
                     icon: "calendar",
+                    disabled: activeEventsUsage.atLimit,
                     loading: isSubmitting,
                     onClick: () =>
                       submitIntent("convert", fallbackEventDate ? { fallbackEventDate } : undefined),
@@ -410,6 +422,8 @@ export default function BookingDetailPage() {
                     >
                       WhatsApp
                     </s-button>
+                  ) : !planContext.features.whatsapp && booking.customerPhone ? (
+                    <LockedInlineCue label="WhatsApp" requiredPlan="Growth/Pro" />
                   ) : null}
                 </s-stack>
               </s-stack>
@@ -504,6 +518,7 @@ export default function BookingDetailPage() {
                   <s-button
                     variant="primary"
                     icon="calendar"
+                    disabled={activeEventsUsage.atLimit}
                     onClick={() =>
                       submitIntent("convert", fallbackEventDate ? { fallbackEventDate } : undefined)
                     }

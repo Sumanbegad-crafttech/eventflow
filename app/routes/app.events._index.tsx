@@ -33,6 +33,7 @@ import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { DateBlockBadge, InitialsAvatar, PageHeaderBand } from "../components/DesignPrimitives";
+import { LimitReachedBanner, LockedInlineCue } from "../components/PlanLock";
 
 const PAGE_SIZE = 20;
 const EVENT_TABS: StatusTabItem[] = [
@@ -168,6 +169,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export default function EventsListPage() {
   const {
     shop,
+    planContext,
+    activeEventsUsage,
     includeProfit,
     pageSize,
     filters,
@@ -290,17 +293,32 @@ export default function EventsListPage() {
   return (
     <s-page heading="Events" inlineSize="large">
       <s-stack direction="block" gap="base">
+        {activeEventsUsage.atLimit && activeEventsUsage.limit !== null ? (
+          <LimitReachedBanner
+            resourceLabel="active events"
+            used={activeEventsUsage.used}
+            limit={activeEventsUsage.limit}
+            planName={planContext.planName}
+          />
+        ) : null}
         <PageHeaderBand
           eyebrow="Events"
           title="Events Workspace"
           subtitle="Track confirmed weddings, corporate functions, budgets, and execution progress"
           secondaryActions={[
-            { label: "Calendar View", href: "/app/calendar", icon: "calendar" },
+            {
+              label: planContext.features.calendar
+                ? "Calendar View"
+                : "Calendar View (Pro)",
+              href: "/app/calendar",
+              icon: "calendar",
+            },
           ]}
           primaryAction={{
             label: "Create Event",
             href: "/app/events/new",
             icon: "plus",
+            disabled: activeEventsUsage.atLimit,
           }}
         />
 
@@ -367,15 +385,19 @@ export default function EventsListPage() {
                     Calculate profit
                   </s-button>
                 ) : null}
-                <s-button
-                  variant="secondary"
-                  icon="export"
-                  disabled={isExporting || totalCount === 0}
-                  {...(isExporting ? { loading: true } : {})}
-                  onClick={handleExportCsv}
-                >
-                  Export CSV
-                </s-button>
+                {planContext.features.csvExport ? (
+                  <s-button
+                    variant="secondary"
+                    icon="export"
+                    disabled={isExporting || totalCount === 0}
+                    {...(isExporting ? { loading: true } : {})}
+                    onClick={handleExportCsv}
+                  >
+                    Export CSV
+                  </s-button>
+                ) : (
+                  <LockedInlineCue label="Export CSV" requiredPlan="Pro" />
+                )}
                 <s-button
                   variant={viewMode === "table" ? "primary" : "secondary"}
                   icon="list-bulleted"

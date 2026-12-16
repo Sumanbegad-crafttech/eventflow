@@ -10,6 +10,7 @@ import { EVENT_STATUS_LABELS, formatDate, formatStartTime } from "../lib/format"
 import { EventStatusBadge } from "../components/StatusBadge";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { DateBlockBadge, PageHeaderBand } from "../components/DesignPrimitives";
+import { LockedFeatureCard } from "../components/PlanLock";
 
 const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -112,19 +113,11 @@ export default function CalendarPage() {
             ]}
           />
           <section className="ef-card">
-            <s-stack direction="block" gap="base">
-              <s-badge tone="info">Available on Pro</s-badge>
-              <s-heading>Month Calendar view is locked on your current plan</s-heading>
-              <s-text color="subdued">
-                Upgrade to Pro to view all your events on a monthly calendar with quick day
-                drawers and schedule navigation.
-              </s-text>
-              <div>
-                <s-button variant="primary" href="/app/plans">
-                  Upgrade to Pro
-                </s-button>
-              </div>
-            </s-stack>
+            <LockedFeatureCard
+              title="Month Calendar view"
+              description="Upgrade to Pro to view all your events on a monthly calendar with quick day drawers and schedule navigation."
+              requiredPlan="Pro"
+            />
           </section>
         </s-stack>
       </s-page>
