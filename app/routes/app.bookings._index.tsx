@@ -37,6 +37,7 @@ const BOOKING_TABS: StatusTabItem[] = [
   { id: "all", label: "All", params: { status: "" } },
   { id: "PENDING", label: "Pending", params: { status: "PENDING" } },
   { id: "CONFIRMED", label: "Confirmed", params: { status: "CONFIRMED" } },
+  { id: "CONVERTED", label: "Converted", params: { status: "CONVERTED" } },
   { id: "CANCELLED", label: "Cancelled", params: { status: "CANCELLED" } },
 ];
 
@@ -64,7 +65,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const orderBy = buildBookingsOrderBy();
 
   const where: Prisma.BookingWhereInput = { shopId: shop.id };
-  if (VALID_STATUSES.has(statusParam)) {
+  if (statusParam === "CONVERTED") {
+    where.event = { isNot: null };
+  } else if (VALID_STATUSES.has(statusParam)) {
     where.status = statusParam as BookingStatus;
   }
   if (eventType) {
@@ -247,7 +250,10 @@ export default function BookingsListPage() {
           {
             key: "status",
             label: "Status",
-            valueLabel: BOOKING_STATUS_LABELS[filters.status] ?? filters.status,
+            valueLabel:
+              filters.status === "CONVERTED"
+                ? "Converted"
+                : (BOOKING_STATUS_LABELS[filters.status] ?? filters.status),
             clearKeys: ["status"],
           },
         ]

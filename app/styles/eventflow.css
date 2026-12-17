@@ -1056,6 +1056,37 @@
   gap: 10px;
 }
 
+.ef-chart-stat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ef-chart-stat-pill,
+.ef-chart-stat-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--ef-radius-pill);
+  border: 1px solid var(--ef-border);
+  background: var(--ef-surface-muted);
+  color: var(--ef-text);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  transition: border-color var(--ef-transition), background-color var(--ef-transition);
+}
+
+.ef-chart-stat-link:hover {
+  border-color: var(--ef-accent);
+  background: var(--ef-surface-hover);
+}
+
+.ef-chart-stat-link:focus-visible {
+  outline: 2px solid var(--ef-accent);
+  outline-offset: 2px;
+}
+
 /* Skeleton Loader */
 .ef-skeleton {
   height: 16px;

@@ -18,8 +18,14 @@ import {
   formatDate,
   formatStartTime,
   getShopTodayStartUtc,
+  VENDOR_CATEGORY_LABELS,
 } from "../lib/format";
-import type { CategoryDatum, MonthlyDatum, StatusDatum } from "../components/MiniCharts";
+import type {
+  CategoryDatum,
+  MonthlyDatum,
+  RankedDatum,
+  StatusDatum,
+} from "../components/MiniCharts";
 
 const EXPENSE_CHART_TONES: Record<string, CategoryDatum["tone"]> = {
   DECORATION: "info",
@@ -82,6 +88,7 @@ export async function getDashboardData(
   const todayStart = getShopTodayStartUtc(ianaTimezone, now);
   const next7DaysEnd = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
   const next14DaysEnd = new Date(todayStart.getTime() + 14 * 24 * 60 * 60 * 1000);
+  const next30DaysEnd = new Date(todayStart.getTime() + 30 * 24 * 60 * 60 * 1000);
   const monthBuckets = buildLastSixMonthBuckets(todayStart);
   const sixMonthsStart = new Date(`${monthBuckets[0].key}-01T00:00:00.000Z`);
 
@@ -95,6 +102,7 @@ export async function getDashboardData(
     completedEventsCount,
     pendingTasksCount,
     overdueTasksCount,
+    completedTasksCount,
     eventsNext7DaysCount,
     totalVendors,
     activeEventsUsageCount,
@@ -103,11 +111,14 @@ export async function getDashboardData(
     recentEvents,
     upcomingEvents,
     upcomingCalendarEvents,
+    eventsNext30Days,
     pendingTasks,
     recentExpenses,
     bookingsLast6Months,
+    allBookingsPipeline,
     expensesGroupedByCategory,
     eventsGroupedByStatus,
+    topVendorsRows,
     pendingBookingsPreview,
   ] = await Promise.all([
     db.shop.findUnique({
@@ -140,6 +151,7 @@ export async function getDashboardData(
     db.task.count({
       where: { shopId, status: { not: "COMPLETED" }, dueDate: { lt: todayStart } },
     }),
+    db.task.count({ where: { shopId, status: "COMPLETED" } }),
     db.event.count({
       where: {
         shopId,
@@ -222,6 +234,14 @@ export async function getDashboardData(
         status: true,
       },
     }),
+    db.event.findMany({
+      where: {
+        shopId,
+        eventDate: { gte: todayStart, lt: next30DaysEnd },
+        status: { not: "CANCELLED" },
+      },
+      select: { eventDate: true },
+    }),
     db.task.findMany({
       where: { shopId, status: { not: "COMPLETED" } },
       orderBy: [{ dueDate: "asc" }],
@@ -238,6 +258,13 @@ export async function getDashboardData(
       where: { shopId, createdAt: { gte: sixMonthsStart } },
       select: { createdAt: true },
     }),
+    db.booking.findMany({
+      where: { shopId },
+      select: {
+        status: true,
+        event: { select: { id: true } },
+      },
+    }),
     db.expense.groupBy({
       by: ["category"],
       where: { shopId },
@@ -247,6 +274,17 @@ export async function getDashboardData(
       by: ["status"],
       where: { shopId },
       _count: { _all: true },
+    }),
+    db.vendor.findMany({
+      where: { shopId },
+      select: {
+        id: true,
+        vendorName: true,
+        serviceCategory: true,
+        _count: { select: { eventVendors: true } },
+      },
+      orderBy: [{ eventVendors: { _count: "desc" } }, { vendorName: "asc" }],
+      take: 5,
     }),
     db.booking.findMany({
       where: { shopId, status: "PENDING" },
@@ -307,6 +345,104 @@ export async function getDashboardData(
     }))
     .filter((row) => row.amount > 0)
     .sort((a, b) => b.amount - a.amount);
+
+  const weekCounts = [0, 0, 0, 0];
+  const dayMs = 24 * 60 * 60 * 1000;
+  for (const ev of eventsNext30Days) {
+    const evDayStart = getShopTodayStartUtc(ianaTimezone, ev.eventDate);
+    const diffDays = Math.floor((evDayStart.getTime() - todayStart.getTime()) / dayMs);
+    if (diffDays >= 0 && diffDays < 30) {
+      const weekIdx = Math.min(3, Math.floor(diffDays / 7));
+      weekCounts[weekIdx] += 1;
+    }
+  }
+  const upcomingEventsByWeek: MonthlyDatum[] = [
+    { key: "week-1", label: "Wk 1", count: weekCounts[0] },
+    { key: "week-2", label: "Wk 2", count: weekCounts[1] },
+    { key: "week-3", label: "Wk 3", count: weekCounts[2] },
+    { key: "week-4", label: "Wk 4", count: weekCounts[3] },
+  ];
+
+  let pipelinePending = 0;
+  let pipelineConfirmed = 0;
+  let pipelineConverted = 0;
+  let pipelineCancelled = 0;
+  for (const b of allBookingsPipeline) {
+    if (b.event) {
+      pipelineConverted += 1;
+    } else if (b.status === "PENDING") {
+      pipelinePending += 1;
+    } else if (b.status === "CONFIRMED") {
+      pipelineConfirmed += 1;
+    } else if (b.status === "CANCELLED") {
+      pipelineCancelled += 1;
+    }
+  }
+  const bookingPipelineBreakdown: StatusDatum[] = [
+    {
+      key: "PENDING",
+      label: "Pending",
+      count: pipelinePending,
+      colorVar: "var(--ef-warning)",
+      href: "/app/bookings?status=PENDING",
+    },
+    {
+      key: "CONFIRMED",
+      label: "Confirmed",
+      count: pipelineConfirmed,
+      colorVar: "var(--ef-accent)",
+      href: "/app/bookings?status=CONFIRMED",
+    },
+    {
+      key: "CONVERTED",
+      label: "Converted",
+      count: pipelineConverted,
+      colorVar: "var(--ef-success)",
+      href: "/app/bookings?status=CONVERTED",
+    },
+    {
+      key: "CANCELLED",
+      label: "Cancelled",
+      count: pipelineCancelled,
+      colorVar: "var(--ef-neutral)",
+      href: "/app/bookings?status=CANCELLED",
+    },
+  ];
+
+  const onTimePendingTasksCount = Math.max(0, pendingTasksCount - overdueTasksCount);
+  const taskHealthBreakdown: StatusDatum[] = [
+    {
+      key: "COMPLETED",
+      label: "Completed",
+      count: completedTasksCount,
+      colorVar: "var(--ef-success)",
+      href: "/app/tasks?status=COMPLETED",
+    },
+    {
+      key: "PENDING",
+      label: "Pending",
+      count: onTimePendingTasksCount,
+      colorVar: "var(--ef-accent)",
+      href: "/app/tasks?status=OPEN",
+    },
+    {
+      key: "OVERDUE",
+      label: "Overdue",
+      count: overdueTasksCount,
+      colorVar: "var(--ef-critical)",
+      href: "/app/tasks?status=OVERDUE",
+    },
+  ];
+
+  const topVendorsByEvents: RankedDatum[] = topVendorsRows
+    .filter((v) => v._count.eventVendors > 0)
+    .map((v) => ({
+      key: v.id,
+      label: v.vendorName,
+      sublabel: VENDOR_CATEGORY_LABELS[v.serviceCategory] ?? v.serviceCategory,
+      count: v._count.eventVendors,
+      href: "/app/vendors",
+    }));
 
   const statusCountMap = new Map<string, number>();
   for (const row of eventsGroupedByStatus) {
@@ -377,8 +513,12 @@ export async function getDashboardData(
     includeProfit,
     charts: {
       bookingsByMonth,
+      upcomingEventsByWeek,
+      bookingPipelineBreakdown,
+      taskHealthBreakdown,
       expensesByCategory,
       eventStatusBreakdown,
+      topVendorsByEvents,
     },
     stats: {
       totalBookings,

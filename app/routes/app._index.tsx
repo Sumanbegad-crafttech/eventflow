@@ -43,6 +43,7 @@ import { LockedFeatureCard, LockedInlineCue } from "../components/PlanLock";
 import {
   CategoryBreakdownChart,
   MonthlyBarChart,
+  RankedBarChart,
   StatusBreakdownChart,
 } from "../components/MiniCharts";
 
@@ -857,15 +858,44 @@ export default function DashboardPage() {
           />
           <div className="ef-chart-grid">
             <MonthlyBarChart
-              title="Bookings per Month"
-              subtitle="Last 6 months"
-              data={charts.bookingsByMonth}
+              title="Next 30 days"
+              subtitle="Events per week"
+              unitLabel="upcoming"
+              emptyHeading="No events in the next 30 days"
+              emptySubheading="Upcoming events over the next 4 weeks will appear here."
+              data={charts.upcomingEventsByWeek}
+            />
+            <StatusBreakdownChart
+              title="Booking pipeline"
+              subtitle="Counts by status · click any stage"
+              unitLabel="booking(s)"
+              emptyHeading="No bookings yet"
+              emptySubheading="Storefront and manual bookings will appear here."
+              data={charts.bookingPipelineBreakdown}
+            />
+            <StatusBreakdownChart
+              title="Task health"
+              subtitle="Completed, pending, and overdue tasks"
+              unitLabel="task(s)"
+              emptyHeading="No tasks yet"
+              emptySubheading="Tasks across your events will appear here."
+              data={charts.taskHealthBreakdown}
             />
             <CategoryBreakdownChart
               title="Expenses by Category"
               subtitle="Recorded spend share"
               data={charts.expensesByCategory}
               currencyCode={shop.currencyCode}
+            />
+            <RankedBarChart
+              title="Top vendors by events"
+              subtitle="Top 5 assigned event partners"
+              data={charts.topVendorsByEvents}
+            />
+            <MonthlyBarChart
+              title="Bookings per Month"
+              subtitle="Last 6 months"
+              data={charts.bookingsByMonth}
             />
             <StatusBreakdownChart
               title="Event Status Breakdown"

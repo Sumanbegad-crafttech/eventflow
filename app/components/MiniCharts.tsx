@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { formatMoney } from "../lib/format";
 import { EmptyStateCard } from "./EmptyStateCard";
 
@@ -19,46 +20,64 @@ export interface StatusDatum {
   label: string;
   count: number;
   colorVar: string;
+  href?: string;
+}
+
+export interface RankedDatum {
+  key: string;
+  label: string;
+  sublabel?: string;
+  count: number;
+  href?: string;
 }
 
 export function MonthlyBarChart({
   title,
   subtitle,
   data,
+  unitLabel = "total",
+  emptyHeading = "No monthly data yet",
+  emptySubheading = "Bookings from the past 6 months will appear here.",
 }: {
   title: string;
   subtitle?: string;
   data: MonthlyDatum[];
+  unitLabel?: string;
+  emptyHeading?: string;
+  emptySubheading?: string;
 }) {
   const maxVal = Math.max(...data.map((d) => d.count), 0);
   const total = data.reduce((acc, d) => acc + d.count, 0);
+  const barWidth = 30;
+  const gap = data.length <= 4 ? 32 : 22;
+  const chartWidth = Math.max(240, 28 + data.length * barWidth + Math.max(0, data.length - 1) * gap);
 
   return (
     <div className="ef-chart-card">
       <s-stack direction="block" gap="small-200">
         <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
           <h3 className="ef-section-title">{title}</h3>
-          <span className="ef-kpi-sub ef-tabular">{total} total</span>
+          <span className="ef-kpi-sub ef-tabular">
+            {total} {unitLabel}
+          </span>
         </s-stack>
         {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
 
         {total === 0 ? (
           <EmptyStateCard
-            heading="No monthly data yet"
-            subheading="Bookings from the past 6 months will appear here."
+            heading={emptyHeading}
+            subheading={emptySubheading}
             tone="info"
           />
         ) : (
           <svg
-            viewBox="0 0 320 150"
+            viewBox={`0 0 ${chartWidth} 150`}
             width="100%"
             height="150"
             role="img"
             aria-label={`${title}: ${data.map((d) => `${d.label} ${d.count}`).join(", ")}`}
           >
             {data.map((item, idx) => {
-              const barWidth = 30;
-              const gap = 22;
               const x = 14 + idx * (barWidth + gap);
               const chartBottom = 118;
               const maxBarHeight = 86;
@@ -167,10 +186,16 @@ export function StatusBreakdownChart({
   title,
   subtitle,
   data,
+  unitLabel = "event(s)",
+  emptyHeading = "No events yet",
+  emptySubheading = "Create or convert a booking to track event statuses here.",
 }: {
   title: string;
   subtitle?: string;
   data: StatusDatum[];
+  unitLabel?: string;
+  emptyHeading?: string;
+  emptySubheading?: string;
 }) {
   const total = data.reduce((sum, item) => sum + item.count, 0);
 
@@ -179,14 +204,16 @@ export function StatusBreakdownChart({
       <s-stack direction="block" gap="small-200">
         <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
           <h3 className="ef-section-title">{title}</h3>
-          <span className="ef-kpi-sub ef-tabular">{total} event(s)</span>
+          <span className="ef-kpi-sub ef-tabular">
+            {total} {unitLabel}
+          </span>
         </s-stack>
         {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
 
         {total === 0 ? (
           <EmptyStateCard
-            heading="No events yet"
-            subheading="Create or convert a booking to track event statuses here."
+            heading={emptyHeading}
+            subheading={emptySubheading}
             tone="accent"
           />
         ) : (
@@ -212,33 +239,113 @@ export function StatusBreakdownChart({
                   />
                 ))}
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-              {data.map((d) => (
-                <span
-                  key={d.key}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontSize: "0.8125rem",
-                  }}
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: "10px",
-                      height: "10px",
-                      borderRadius: "50%",
-                      background: d.colorVar,
-                      display: "inline-block",
-                    }}
-                  />
-                  <span>{d.label}:</span>
-                  <strong className="ef-tabular">{d.count}</strong>
-                </span>
-              ))}
+            <div className="ef-chart-stat-pills">
+              {data.map((d) => {
+                const pillBody = (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: "10px",
+                        height: "10px",
+                        borderRadius: "50%",
+                        background: d.colorVar,
+                        display: "inline-block",
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span>{d.label}:</span>
+                    <strong className="ef-tabular">{d.count}</strong>
+                  </>
+                );
+                return d.href ? (
+                  <Link key={d.key} to={d.href} className="ef-chart-stat-link">
+                    {pillBody}
+                  </Link>
+                ) : (
+                  <span key={d.key} className="ef-chart-stat-pill">
+                    {pillBody}
+                  </span>
+                );
+              })}
             </div>
           </s-stack>
+        )}
+      </s-stack>
+    </div>
+  );
+}
+
+export function RankedBarChart({
+  title,
+  subtitle,
+  data,
+  unitSingular = "event",
+  unitPlural = "events",
+  emptyHeading = "No vendor assignments yet",
+  emptySubheading = "Assign vendors to events to see your most active partners here.",
+}: {
+  title: string;
+  subtitle?: string;
+  data: RankedDatum[];
+  unitSingular?: string;
+  unitPlural?: string;
+  emptyHeading?: string;
+  emptySubheading?: string;
+}) {
+  const maxVal = Math.max(...data.map((d) => d.count), 0);
+
+  return (
+    <div className="ef-chart-card">
+      <s-stack direction="block" gap="small-200">
+        <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
+          <h3 className="ef-section-title">{title}</h3>
+          <span className="ef-kpi-sub ef-tabular">Top {data.length || 5}</span>
+        </s-stack>
+        {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
+
+        {data.length === 0 ? (
+          <EmptyStateCard
+            heading={emptyHeading}
+            subheading={emptySubheading}
+            tone="accent"
+          />
+        ) : (
+          <div className="ef-chart-bars">
+            {data.map((item) => {
+              const pct = maxVal > 0 ? Math.max(8, Math.round((item.count / maxVal) * 100)) : 8;
+              const labelNode = (
+                <span>
+                  {item.label}
+                  {item.sublabel ? (
+                    <span className="ef-muted"> · {item.sublabel}</span>
+                  ) : null}
+                </span>
+              );
+              return (
+                <div key={item.key}>
+                  <div className="ef-progress-header">
+                    {item.href ? (
+                      <Link to={item.href} className="ef-inline-link">
+                        {labelNode}
+                      </Link>
+                    ) : (
+                      labelNode
+                    )}
+                    <span className="ef-tabular">
+                      {item.count} {item.count === 1 ? unitSingular : unitPlural}
+                    </span>
+                  </div>
+                  <div className="ef-progress-track">
+                    <div
+                      className="ef-progress-fill ef-progress-fill--accent"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </s-stack>
     </div>
