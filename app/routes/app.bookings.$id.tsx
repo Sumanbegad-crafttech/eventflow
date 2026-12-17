@@ -6,7 +6,12 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { buildShopPlanContext, getShopActiveUsage } from "../models/billing.server";
-import { convertBookingToEvent, transitionBookingStatus } from "../models/booking.server";
+import {
+  convertBookingToEvent,
+  transitionBookingStatus,
+  updateBookingDetails,
+} from "../models/booking.server";
+import { bookingDetailsSchema, parseFormWithSchema } from "../lib/validation.server";
 import { formatDate, formatStartTime } from "../lib/format";
 import { buildWhatsAppUrl } from "../lib/whatsapp";
 import { BookingStatusBadge, ShopifyPaymentBadge } from "../components/StatusBadge";
@@ -27,6 +32,7 @@ interface ActionResponse {
   intent?: string;
   toast?: string;
   formError?: string;
+  fieldErrors?: Record<string, string>;
   upgradeUrl?: string;
 }
 
@@ -77,6 +83,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       whatsappUrl,
       eventType: booking.eventType,
       eventDate: booking.eventDate?.toISOString() ?? null,
+      eventDateYmd: booking.eventDate ? booking.eventDate.toISOString().slice(0, 10) : "",
+      startTime: booking.startTime ?? "",
       startTimeFormatted: formatStartTime(booking.startTime, shop.ianaTimezone),
       eventLocation: booking.eventLocation,
       guestCount: booking.guestCount,
@@ -140,6 +148,33 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     } satisfies ActionResponse);
   }
 
+  if (intent === "updateDetails") {
+    const parsed = parseFormWithSchema(formData, bookingDetailsSchema);
+    if (!parsed.ok) {
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError: parsed.formError,
+          fieldErrors: parsed.fieldErrors,
+        } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    const updated = await updateBookingDetails(shop.id, bookingId, parsed.data);
+    if (!updated) {
+      return Response.json(
+        { ok: false, intent, formError: "Booking not found." } satisfies ActionResponse,
+        { status: 404 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Booking details updated.",
+    } satisfies ActionResponse);
+  }
+
   if (intent === "convert") {
     const rawFallbackDate = String(formData.get("fallbackEventDate") ?? "").trim();
     let fallbackDate: Date | undefined;
@@ -187,12 +222,37 @@ export default function BookingDetailPage() {
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
   const [fallbackEventDate, setFallbackEventDate] = useState("");
+  const [showEditForm, setShowEditForm] = useState(false);
+  const [editEventDate, setEditEventDate] = useState(booking.eventDateYmd);
+  const [editStartTime, setEditStartTime] = useState(booking.startTime);
+  const [editEventLocation, setEditEventLocation] = useState(booking.eventLocation);
+  const [editGuestCount, setEditGuestCount] = useState(String(booking.guestCount));
+  const [editNotes, setEditNotes] = useState(booking.additionalRequirements ?? "");
 
   useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data?.ok && fetcher.data.toast) {
-      shopify.toast.show(fetcher.data.toast);
+    setEditEventDate(booking.eventDateYmd);
+    setEditStartTime(booking.startTime);
+    setEditEventLocation(booking.eventLocation);
+    setEditGuestCount(String(booking.guestCount));
+    setEditNotes(booking.additionalRequirements ?? "");
+  }, [
+    booking.eventDateYmd,
+    booking.startTime,
+    booking.eventLocation,
+    booking.guestCount,
+    booking.additionalRequirements,
+  ]);
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) {
+      if (fetcher.data.toast) shopify.toast.show(fetcher.data.toast);
+      if (fetcher.data.intent === "updateDetails") {
+        setShowEditForm(false);
+      }
     }
   }, [fetcher.state, fetcher.data, shopify]);
+
+  const fieldErrors = fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors : undefined;
 
   const isSubmitting = fetcher.state !== "idle";
 
@@ -323,7 +383,82 @@ export default function BookingDetailPage() {
                 title="Event Details"
                 subtitle="Package, date, venue, and customer notes"
                 icon="calendar"
+                rightSlot={
+                  <s-button
+                    variant="secondary"
+                    icon="edit"
+                    onClick={() => setShowEditForm((prev) => !prev)}
+                  >
+                    {showEditForm ? "Close Edit" : "Edit"}
+                  </s-button>
+                }
               />
+              {showEditForm ? (
+                <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
+                  <s-stack direction="block" gap="base">
+                    <s-grid gridTemplateColumns="repeat(auto-fit, minmax(180px, 1fr))" gap="base">
+                      <s-date-field
+                        label="Event Date"
+                        value={editEventDate}
+                        onInput={(e) => setEditEventDate(e.currentTarget.value ?? "")}
+                        onChange={(e) => setEditEventDate(e.currentTarget.value ?? "")}
+                        error={fieldErrors?.eventDate}
+                      />
+                      <s-text-field
+                        label="Start Time (HH:MM)"
+                        autocomplete="off"
+                        value={editStartTime}
+                        onInput={(e) => setEditStartTime(e.currentTarget.value ?? "")}
+                        error={fieldErrors?.startTime}
+                      />
+                      <s-text-field
+                        label="Event Location"
+                        autocomplete="off"
+                        value={editEventLocation}
+                        onInput={(e) => setEditEventLocation(e.currentTarget.value ?? "")}
+                        error={fieldErrors?.eventLocation}
+                        required
+                      />
+                      <s-number-field
+                        label="Guests"
+                        autocomplete="off"
+                        min={1}
+                        value={editGuestCount}
+                        onInput={(e) => setEditGuestCount(e.currentTarget.value ?? "1")}
+                        error={fieldErrors?.guestCount}
+                        required
+                      />
+                    </s-grid>
+                    <s-text-area
+                      label="Additional Requirements"
+                      autocomplete="off"
+                      rows={2}
+                      value={editNotes}
+                      onInput={(e) => setEditNotes(e.currentTarget.value ?? "")}
+                    />
+                    <s-stack direction="inline" gap="base">
+                      <s-button
+                        variant="primary"
+                        onClick={() =>
+                          submitIntent("updateDetails", {
+                            eventDate: editEventDate,
+                            startTime: editStartTime,
+                            eventLocation: editEventLocation,
+                            guestCount: editGuestCount,
+                            additionalRequirements: editNotes,
+                          })
+                        }
+                        {...(isSubmitting ? { loading: true } : {})}
+                      >
+                        Save Changes
+                      </s-button>
+                      <s-button variant="tertiary" onClick={() => setShowEditForm(false)}>
+                        Cancel
+                      </s-button>
+                    </s-stack>
+                  </s-stack>
+                </s-box>
+              ) : null}
               <s-grid gridTemplateColumns="repeat(auto-fit, minmax(190px, 1fr))" gap="base">
                 <s-stack direction="inline" alignItems="center" gap="small-200">
                   <DateBlockBadge value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
@@ -514,6 +649,17 @@ export default function BookingDetailPage() {
                     Confirm Booking
                   </s-button>
                 ) : null}
+                {booking.status === "CANCELLED" ? (
+                  <s-button
+                    variant="primary"
+                    icon="check-circle"
+                    disabled={isSubmitting}
+                    {...(isSubmitting ? { loading: true } : {})}
+                    onClick={() => submitIntent("confirm")}
+                  >
+                    Accept booking
+                  </s-button>
+                ) : null}
                 {booking.status === "CONFIRMED" && !booking.event ? (
                   <s-button
                     variant="primary"
@@ -565,9 +711,10 @@ export default function BookingDetailPage() {
       />
       <ConfirmModal
         id="cancel-booking-modal"
-        heading="Cancel EventFlow Booking"
-        body="Are you sure you want to cancel this EventFlow booking? Cancelling this booking will NOT cancel, refund, or modify the Shopify order."
-        confirmLabel="Cancel Booking"
+        heading="Cancel this booking?"
+        body="This will mark the booking as cancelled in EventFlow. Your Shopify order will not be changed or refunded. You can re-accept it later."
+        cancelLabel="Keep booking"
+        confirmLabel="Yes, cancel booking"
         tone="critical"
         loading={isSubmitting}
         onConfirm={() => submitIntent("cancel")}

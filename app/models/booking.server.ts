@@ -7,8 +7,47 @@ import { createDefaultTasksForEventTx } from "./default-tasks.server";
 const ALLOWED_BOOKING_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["CANCELLED"],
-  CANCELLED: [],
+  CANCELLED: ["CONFIRMED", "PENDING"],
 };
+
+export interface BookingDetailsInput {
+  eventDate: Date | null;
+  startTime: string | null;
+  eventLocation: string;
+  guestCount: number;
+  additionalRequirements: string | null;
+}
+
+/**
+ * Updates editable EventFlow booking details (shop-scoped).
+ * Never touches any Shopify order.
+ */
+export async function updateBookingDetails(
+  shopId: string,
+  bookingId: string,
+  input: BookingDetailsInput,
+  db = prisma,
+) {
+  const existing = await db.booking.findFirst({
+    where: { id: bookingId, shopId },
+    select: { id: true },
+  });
+  if (!existing) {
+    return null;
+  }
+
+  return db.booking.update({
+    where: { id: existing.id },
+    data: {
+      eventDate: input.eventDate,
+      startTime: input.startTime,
+      eventLocation: input.eventLocation,
+      guestCount: input.guestCount,
+      additionalRequirements: input.additionalRequirements,
+      hasMissingDetails: input.eventDate === null,
+    },
+  });
+}
 
 export type BookingTransitionResult =
   | { ok: true; status: BookingStatus }

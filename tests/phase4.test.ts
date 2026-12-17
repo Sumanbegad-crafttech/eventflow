@@ -218,9 +218,10 @@ describe("Phase 4 Finance, Validation, Transitions & Shop Isolation", () => {
       ok: true,
       status: "CANCELLED",
     });
-    expect(await transitionBookingStatus(shop.id, b2.id, "CONFIRMED", prisma)).toMatchObject({
-      ok: false,
-      code: "INVALID_TRANSITION",
+    // Re-accepting a cancelled booking is allowed and restores CONFIRMED
+    expect(await transitionBookingStatus(shop.id, b2.id, "CONFIRMED", prisma)).toEqual({
+      ok: true,
+      status: "CONFIRMED",
     });
   });
 

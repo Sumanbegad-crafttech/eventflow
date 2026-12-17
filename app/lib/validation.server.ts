@@ -335,6 +335,18 @@ export const shopSettingsSchema = z.object({
   autoCreateDefaultTasks: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
 
+export const bookingDetailsSchema = z.object({
+  eventDate: optionalIsoDateField("Event date"),
+  startTime: optionalStartTimeField("Start time"),
+  eventLocation: requiredTrimmedString("Event location", 200),
+  guestCount: z.coerce
+    .number()
+    .int("Guest count must be a whole number")
+    .min(1, "Guest count must be at least 1")
+    .max(100000, "Guest count is too large"),
+  additionalRequirements: optionalTrimmedString(2000),
+});
+
 export type ValidationResult<T> =
   | { ok: true; data: T }
   | { ok: false; fieldErrors: Record<string, string>; formError: string };

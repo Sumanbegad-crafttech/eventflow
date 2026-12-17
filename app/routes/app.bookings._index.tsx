@@ -167,6 +167,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     } satisfies ActionResponse);
   }
 
+  if (intent === "cancelBooking") {
+    const bookingId = String(formData.get("bookingId") ?? "").trim();
+    const result = await transitionBookingStatus(shop.id, bookingId, "CANCELLED");
+    if (!result.ok) {
+      return Response.json(
+        { ok: false, intent, formError: result.message } satisfies ActionResponse,
+        { status: result.code === "NOT_FOUND" ? 404 : 400 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Booking cancelled (Shopify order unchanged).",
+    } satisfies ActionResponse);
+  }
+
   return Response.json(
     { ok: false, formError: "Unsupported action." } satisfies ActionResponse,
     { status: 400 },
@@ -184,6 +200,7 @@ export default function BookingsListPage() {
   const [fromFilter, setFromFilter] = useState(filters.from);
   const [toFilter, setToFilter] = useState(filters.to);
   const [confirmTarget, setConfirmTarget] = useState<{ id: string; name: string } | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     setTypeFilter(filters.eventType);
@@ -415,21 +432,49 @@ export default function BookingsListPage() {
                           <ShopifyPaymentBadge status={b.financialStatus} />
                         </s-table-cell>
                         <s-table-cell>
-                          {b.status === "PENDING" ? (
-                            <s-button
-                              variant="secondary"
-                              icon="check-circle"
-                              commandFor="quick-confirm-booking-modal"
-                              command="--show"
-                              onClick={() =>
-                                setConfirmTarget({ id: b.id, name: b.customerName })
-                              }
-                            >
-                              Confirm
-                            </s-button>
-                          ) : (
+                          <s-stack direction="inline" alignItems="center" gap="small-100">
+                            {b.status === "PENDING" ? (
+                              <s-button
+                                variant="secondary"
+                                icon="check-circle"
+                                commandFor="quick-confirm-booking-modal"
+                                command="--show"
+                                onClick={() =>
+                                  setConfirmTarget({ id: b.id, name: b.customerName })
+                                }
+                              >
+                                Confirm
+                              </s-button>
+                            ) : b.status === "CANCELLED" ? (
+                              <s-button
+                                variant="secondary"
+                                icon="check-circle"
+                                disabled={isSubmitting}
+                                onClick={() => {
+                                  const fd = new FormData();
+                                  fd.set("intent", "confirmBooking");
+                                  fd.set("bookingId", b.id);
+                                  fetcher.submit(fd, { method: "post" });
+                                }}
+                              >
+                                Accept booking
+                              </s-button>
+                            ) : null}
+                            {b.status === "PENDING" || b.status === "CONFIRMED" ? (
+                              <s-button
+                                variant="tertiary"
+                                tone="critical"
+                                commandFor="quick-cancel-booking-modal"
+                                command="--show"
+                                onClick={() =>
+                                  setCancelTarget({ id: b.id, name: b.customerName })
+                                }
+                              >
+                                Cancel
+                              </s-button>
+                            ) : null}
                             <s-link href={`/app/bookings/${b.id}`}>Details</s-link>
-                          )}
+                          </s-stack>
                         </s-table-cell>
                       </s-table-row>
                     ))}
@@ -457,6 +502,22 @@ export default function BookingsListPage() {
           const fd = new FormData();
           fd.set("intent", "confirmBooking");
           fd.set("bookingId", confirmTarget.id);
+          fetcher.submit(fd, { method: "post" });
+        }}
+      />
+      <ConfirmModal
+        id="quick-cancel-booking-modal"
+        heading="Cancel this booking?"
+        body="This will mark the booking as cancelled in EventFlow. Your Shopify order will not be changed or refunded. You can re-accept it later."
+        cancelLabel="Keep booking"
+        confirmLabel="Yes, cancel booking"
+        tone="critical"
+        loading={isSubmitting}
+        onConfirm={() => {
+          if (!cancelTarget) return;
+          const fd = new FormData();
+          fd.set("intent", "cancelBooking");
+          fd.set("bookingId", cancelTarget.id);
           fetcher.submit(fd, { method: "post" });
         }}
       />

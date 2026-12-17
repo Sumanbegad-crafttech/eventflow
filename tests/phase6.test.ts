@@ -292,9 +292,9 @@ describe("Phase 6 Timezone Edge Cases, Webhook HMAC Auth, Order Preservation & D
     const cancelled = await transitionBookingStatus(shop.id, booking.id, "CANCELLED", prisma);
     expect(cancelled).toEqual({ ok: true, status: "CANCELLED" });
 
-    // Re-confirming a cancelled booking must be blocked
+    // Re-accepting a cancelled booking is allowed and leaves ShopifyOrder untouched
     const reconfirm = await transitionBookingStatus(shop.id, booking.id, "CONFIRMED", prisma);
-    expect(reconfirm.ok).toBe(false);
+    expect(reconfirm).toEqual({ ok: true, status: "CONFIRMED" });
 
     // Underlying ShopifyOrder remains untouched
     const order = await prisma.shopifyOrder.findUniqueOrThrow({
