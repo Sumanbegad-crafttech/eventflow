@@ -155,3 +155,43 @@ export function computeVendorExpensePrefillAmount(
   }
   return (remainingCents / 100).toFixed(2);
 }
+
+export interface DashboardTaskOverride<T> {
+  task: T;
+  status: string;
+}
+
+/**
+ * Merges revalidated pending tasks from the server loader with client-side
+ * completed/undone overrides so newly ticked tasks stay visible (strikethrough
+ * + Completed badge) at the bottom of the Dashboard list until page reload.
+ */
+export function mergeDashboardTasks<
+  T extends { id: string; status: string; dueDate: string | null },
+>(
+  loaderTasks: T[],
+  overrides: Record<string, DashboardTaskOverride<T>>,
+): T[] {
+  const byId = new Map<string, T>();
+  for (const t of loaderTasks) {
+    byId.set(t.id, t);
+  }
+  for (const [id, entry] of Object.entries(overrides)) {
+    const base = byId.get(id) ?? entry.task;
+    byId.set(id, { ...base, status: entry.status });
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const aCompleted = a.status === "COMPLETED" ? 1 : 0;
+    const bCompleted = b.status === "COMPLETED" ? 1 : 0;
+    if (aCompleted !== bCompleted) {
+      return aCompleted - bCompleted;
+    }
+    if (aCompleted === 0) {
+      if (!a.dueDate && !b.dueDate) return 0;
+      if (!a.dueDate) return 1;
+      if (!b.dueDate) return -1;
+      return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+    }
+    return 0;
+  });
+}

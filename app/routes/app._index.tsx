@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { Link, useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -7,6 +7,10 @@ import { requireAuthenticatedShop } from "../models/shop.server";
 import { getDashboardData } from "../models/dashboard.server";
 import { updateShopSetupChecklist } from "../models/shop-setup.server";
 import { shouldRevealProfit } from "../lib/finance.server";
+import {
+  mergeDashboardTasks,
+  type DashboardTaskOverride,
+} from "../lib/display-helpers";
 import {
   parseFormWithSchema,
   setupChecklistDismissSchema,
@@ -114,31 +118,50 @@ function DashboardPendingTaskRow({
   task,
   index,
   ianaTimezone,
+  onOptimisticStatus,
+  onStatusConfirmed,
+  onStatusFailed,
   onTaskError,
 }: {
   task: DashboardTaskItem;
   index: number;
   ianaTimezone: string | null | undefined;
+  onOptimisticStatus: (task: DashboardTaskItem, nextStatus: string) => void;
+  onStatusConfirmed: (taskId: string, confirmedStatus: string) => void;
+  onStatusFailed: (taskId: string, message: string) => void;
   onTaskError: (message: string | null) => void;
 }) {
   const rowFetcher = useFetcher<{ ok: boolean; toast?: string; formError?: string }>();
   const shopify = useAppBridge();
+  const pendingSubmittedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (rowFetcher.state !== "idle") return;
-    if (rowFetcher.data?.ok && rowFetcher.data.toast) {
+    if (rowFetcher.state !== "idle" || pendingSubmittedRef.current === null) return;
+    const submittedStatus = pendingSubmittedRef.current;
+    pendingSubmittedRef.current = null;
+
+    if (rowFetcher.data?.ok) {
+      onStatusConfirmed(task.id, submittedStatus);
       onTaskError(null);
-      shopify.toast.show(rowFetcher.data.toast);
-    } else if (rowFetcher.data && !rowFetcher.data.ok) {
-      const msg = rowFetcher.data.formError ?? "Could not update task status.";
-      onTaskError(msg);
+      if (rowFetcher.data.toast) {
+        shopify.toast.show(rowFetcher.data.toast);
+      }
+    } else {
+      const msg = rowFetcher.data?.formError ?? "Could not update task status.";
+      onStatusFailed(task.id, msg);
       shopify.toast.show(msg, { isError: true });
     }
-  }, [rowFetcher.state, rowFetcher.data, shopify, onTaskError]);
+  }, [
+    rowFetcher.state,
+    rowFetcher.data,
+    task.id,
+    shopify,
+    onStatusConfirmed,
+    onStatusFailed,
+    onTaskError,
+  ]);
 
-  const submittedStatus = rowFetcher.formData?.get("status");
-  const displayStatus =
-    typeof submittedStatus === "string" && submittedStatus ? submittedStatus : task.status;
+  const displayStatus = task.status;
   const isDone = displayStatus === "COMPLETED";
   const isOverdue = task.isOverdue && !isDone;
 
@@ -185,7 +208,9 @@ function DashboardPendingTaskRow({
             aria-label={isDone ? `Undo ${task.title}` : `Mark ${task.title} done`}
             onChange={(e) => {
               const nextStatus = e.currentTarget.checked ? "COMPLETED" : "TODO";
+              pendingSubmittedRef.current = nextStatus;
               onTaskError(null);
+              onOptimisticStatus(task, nextStatus);
               rowFetcher.submit(
                 { intent: "updateStatus", taskId: task.id, status: nextStatus },
                 { method: "post", action: "/app/tasks" },
@@ -218,7 +243,44 @@ export default function DashboardPage() {
   } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ ok: boolean; toast?: string; formError?: string }>();
   const [taskRowError, setTaskRowError] = useState<string | null>(null);
+  const [taskOverrides, setTaskOverrides] = useState<
+    Record<string, DashboardTaskOverride<DashboardTaskItem>>
+  >({});
   const shopify = useAppBridge();
+
+  const handleOptimisticTaskStatus = useCallback(
+    (task: DashboardTaskItem, nextStatus: string) => {
+      setTaskOverrides((prev) => ({
+        ...prev,
+        [task.id]: { task, status: nextStatus },
+      }));
+    },
+    [],
+  );
+
+  const handleTaskStatusConfirmed = useCallback(
+    (taskId: string, confirmedStatus: string) => {
+      if (confirmedStatus !== "COMPLETED") {
+        setTaskOverrides((prev) => {
+          const next = { ...prev };
+          delete next[taskId];
+          return next;
+        });
+      }
+    },
+    [],
+  );
+
+  const handleTaskStatusFailed = useCallback((taskId: string, message: string) => {
+    setTaskOverrides((prev) => {
+      const next = { ...prev };
+      delete next[taskId];
+      return next;
+    });
+    setTaskRowError(message);
+  }, []);
+
+  const displayedPendingTasks = mergeDashboardTasks(pendingTasks, taskOverrides);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok && fetcher.data.toast) {
@@ -930,7 +992,7 @@ export default function DashboardPage() {
             actionLabel="View all"
           />
           {taskRowError ? <FormErrorBanner message={taskRowError} /> : null}
-          {pendingTasks.length === 0 ? (
+          {displayedPendingTasks.length === 0 ? (
             <EmptyStateCard
               heading="No pending tasks"
               subheading="Create tasks for your events to stay ahead of deadlines."
@@ -951,12 +1013,15 @@ export default function DashboardPage() {
                   <s-table-header>Done</s-table-header>
                 </s-table-header-row>
                 <s-table-body>
-                  {pendingTasks.map((t, idx) => (
+                  {displayedPendingTasks.map((t, idx) => (
                     <DashboardPendingTaskRow
                       key={t.id}
                       task={t}
                       index={idx}
                       ianaTimezone={shop.ianaTimezone}
+                      onOptimisticStatus={handleOptimisticTaskStatus}
+                      onStatusConfirmed={handleTaskStatusConfirmed}
+                      onStatusFailed={handleTaskStatusFailed}
                       onTaskError={setTaskRowError}
                     />
                   ))}
