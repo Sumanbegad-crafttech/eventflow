@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { Link, useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -82,7 +82,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     from,
     to,
   });
-
   const carouselWhere = buildExpensesListWhere({
     shopId: shop.id,
     q,
@@ -537,8 +536,42 @@ export default function ExpensesPage() {
     return qs ? `/app/expenses?${qs}` : "/app/expenses";
   };
 
-  const scrollCarousel = (delta: number) => {
-    carouselRef.current?.scrollBy({ left: delta, behavior: "smooth" });
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateCarouselScrollState = useCallback(() => {
+    const el = carouselRef.current;
+    if (!el) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+    const maxScrollLeft = el.scrollWidth - el.clientWidth;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(maxScrollLeft > 2 && el.scrollLeft < maxScrollLeft - 2);
+  }, []);
+
+  useEffect(() => {
+    updateCarouselScrollState();
+    window.addEventListener("resize", updateCarouselScrollState);
+    const el = carouselRef.current;
+    let observer: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(updateCarouselScrollState);
+      observer.observe(el);
+    }
+    return () => {
+      window.removeEventListener("resize", updateCarouselScrollState);
+      observer?.disconnect();
+    };
+  }, [updateCarouselScrollState, filters.view, vendorCards.length, eventCards.length]);
+
+  const scrollCarousel = (direction: -1 | 1) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const firstCard = el.querySelector<HTMLElement>(".ef-carousel-card");
+    const step = firstCard ? firstCard.offsetWidth + 12 : 222;
+    el.scrollBy({ left: direction * step, behavior: "smooth" });
   };
 
   const topCategory = categoryBreakdown[0] ?? null;
@@ -729,92 +762,102 @@ export default function ExpensesPage() {
                     Event
                   </Link>
                 </div>
-
-                <div className="ef-carousel-controls">
-                  <button
-                    type="button"
-                    className="ef-carousel-btn"
-                    aria-label="Scroll carousel left"
-                    onClick={() => scrollCarousel(-260)}
-                  >
-                    ‹
-                  </button>
-                  <button
-                    type="button"
-                    className="ef-carousel-btn"
-                    aria-label="Scroll carousel right"
-                    onClick={() => scrollCarousel(260)}
-                  >
-                    ›
-                  </button>
-                </div>
               </div>
 
               <div
-                ref={carouselRef}
-                className="ef-carousel-track"
-                role="region"
-                aria-label={filters.view === "vendor" ? "Vendor expense cards" : "Event expense cards"}
+                className={`ef-carousel-viewport ${canScrollLeft ? "ef-carousel-viewport--fade-left" : ""} ${canScrollRight ? "ef-carousel-viewport--fade-right" : ""}`}
               >
-                {filters.view === "vendor" ? (
-                  <>
-                    <Link
-                      to={buildExpensesHref({ view: "vendor", vendorId: "", eventId: "" })}
-                      className={`ef-carousel-card ${!filters.vendorId ? "ef-carousel-card--active" : ""}`}
-                    >
-                      <span className="ef-carousel-card-title">All vendors</span>
-                      <span className="ef-carousel-card-sub">All categories</span>
-                      <span className="ef-carousel-card-amount ef-tabular">
-                        {formatMoney(allExpensesTotal, shop.currencyCode)}
-                      </span>
-                    </Link>
-                    {vendorCards.map((vc) => {
-                      const isActive = filters.vendorId === vc.id;
-                      return (
-                        <Link
-                          key={vc.id}
-                          to={buildExpensesHref({ view: "vendor", vendorId: vc.id, eventId: "" })}
-                          className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
-                        >
-                          <span className="ef-carousel-card-title">{vc.vendorName}</span>
-                          <span className="ef-carousel-card-sub">{vc.categoryLabel}</span>
-                          <span className="ef-carousel-card-amount ef-tabular">
-                            {formatMoney(vc.totalPaid, shop.currencyCode)}
-                          </span>
-                        </Link>
-                      );
-                    })}
-                  </>
-                ) : (
-                  <>
-                    <Link
-                      to={buildExpensesHref({ view: "event", eventId: "", vendorId: "" })}
-                      className={`ef-carousel-card ${!filters.eventId ? "ef-carousel-card--active" : ""}`}
-                    >
-                      <span className="ef-carousel-card-title">All events</span>
-                      <span className="ef-carousel-card-sub">All dates</span>
-                      <span className="ef-carousel-card-amount ef-tabular">
-                        {formatMoney(allExpensesTotal, shop.currencyCode)}
-                      </span>
-                    </Link>
-                    {eventCards.map((ec) => {
-                      const isActive = filters.eventId === ec.id;
-                      return (
-                        <Link
-                          key={ec.id}
-                          to={buildExpensesHref({ view: "event", eventId: ec.id, vendorId: "" })}
-                          className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
-                        >
-                          <span className="ef-carousel-card-title">{ec.name}</span>
-                          <span className="ef-carousel-card-sub">{ec.dateFormatted}</span>
-                          <span className="ef-carousel-card-amount ef-tabular">
-                            {formatMoney(ec.totalExpenses, shop.currencyCode)}
-                          </span>
-                        </Link>
-                      );
-                    })}
-                  </>
-                )}
+                {canScrollLeft ? (
+                  <button
+                    type="button"
+                    className="ef-carousel-edge-btn ef-carousel-edge-btn--prev"
+                    aria-label="Previous"
+                    title="Previous"
+                    onClick={() => scrollCarousel(-1)}
+                  >
+                    ‹
+                  </button>
+                ) : null}
+
+                <div
+                  ref={carouselRef}
+                  className="ef-carousel-track"
+                  role="region"
+                  aria-label={filters.view === "vendor" ? "Vendor expense cards" : "Event expense cards"}
+                  onScroll={updateCarouselScrollState}
+                >
+                  {filters.view === "vendor" ? (
+                    <>
+                      <Link
+                        to={buildExpensesHref({ view: "vendor", vendorId: "", eventId: "" })}
+                        className={`ef-carousel-card ${!filters.vendorId ? "ef-carousel-card--active" : ""}`}
+                      >
+                        <span className="ef-carousel-card-title">All vendors</span>
+                        <span className="ef-carousel-card-sub">All categories</span>
+                        <span className="ef-carousel-card-amount ef-tabular">
+                          {formatMoney(allExpensesTotal, shop.currencyCode)}
+                        </span>
+                      </Link>
+                      {vendorCards.map((vc) => {
+                        const isActive = filters.vendorId === vc.id;
+                        return (
+                          <Link
+                            key={vc.id}
+                            to={buildExpensesHref({ view: "vendor", vendorId: vc.id, eventId: "" })}
+                            className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
+                          >
+                            <span className="ef-carousel-card-title">{vc.vendorName}</span>
+                            <span className="ef-carousel-card-sub">{vc.categoryLabel}</span>
+                            <span className="ef-carousel-card-amount ef-tabular">
+                              {formatMoney(vc.totalPaid, shop.currencyCode)}
+                            </span>
+                          </Link>
+                        );
+                      })}
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        to={buildExpensesHref({ view: "event", eventId: "", vendorId: "" })}
+                        className={`ef-carousel-card ${!filters.eventId ? "ef-carousel-card--active" : ""}`}
+                      >
+                        <span className="ef-carousel-card-title">All events</span>
+                        <span className="ef-carousel-card-sub">All dates</span>
+                        <span className="ef-carousel-card-amount ef-tabular">
+                          {formatMoney(allExpensesTotal, shop.currencyCode)}
+                        </span>
+                      </Link>
+                      {eventCards.map((ec) => {
+                        const isActive = filters.eventId === ec.id;
+                        return (
+                          <Link
+                            key={ec.id}
+                            to={buildExpensesHref({ view: "event", eventId: ec.id, vendorId: "" })}
+                            className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
+                          >
+                            <span className="ef-carousel-card-title">{ec.name}</span>
+                            <span className="ef-carousel-card-sub">{ec.dateFormatted}</span>
+                            <span className="ef-carousel-card-amount ef-tabular">
+                              {formatMoney(ec.totalExpenses, shop.currencyCode)}
+                            </span>
+                          </Link>
+                        );
+                      })}
+                    </>
+                  )}
+                </div>
+
+                {canScrollRight ? (
+                  <button
+                    type="button"
+                    className="ef-carousel-edge-btn ef-carousel-edge-btn--next"
+                    aria-label="Next"
+                    title="Next"
+                    onClick={() => scrollCarousel(1)}
+                  >
+                    ›
+                  </button>
+                ) : null}
               </div>
             </div>
           </s-stack>
