@@ -134,3 +134,24 @@ export function getRelativeDueLabel(
   if (diffDays === 1) return "Due tomorrow";
   return `Due in ${diffDays} days`;
 }
+
+export function computeVendorExpensePrefillAmount(
+  agreedCharge: string,
+  paidSoFar: string,
+  pendingAmount: string | null,
+): string {
+  const agreedNum = Number(agreedCharge);
+  const paidNum = Number(paidSoFar);
+  if (!Number.isFinite(paidNum) || paidNum <= 0) {
+    return Number.isFinite(agreedNum) && agreedNum > 0 ? agreedCharge : "";
+  }
+  if (pendingAmount !== null) {
+    const pendingNum = Number(pendingAmount);
+    return Number.isFinite(pendingNum) && pendingNum > 0 ? pendingAmount : "";
+  }
+  const remainingCents = Math.round((agreedNum - paidNum) * 100);
+  if (!Number.isFinite(remainingCents) || remainingCents <= 0) {
+    return "";
+  }
+  return (remainingCents / 100).toFixed(2);
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData, useRouteError } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -37,7 +37,11 @@ import {
   calculateEventProfitMetrics,
   shouldRevealProfit,
 } from "../lib/finance.server";
-import { getDaysUntilLabel, getRelativeDueLabel } from "../lib/display-helpers";
+import {
+  computeVendorExpensePrefillAmount,
+  getDaysUntilLabel,
+  getRelativeDueLabel,
+} from "../lib/display-helpers";
 import {
   EVENT_STATUS_LABELS,
   EXPENSE_CATEGORY_LABELS,
@@ -769,6 +773,9 @@ export default function EventDetailPage() {
   const [expenseDate, setExpenseDate] = useState(todayYmd);
   const [expenseDescription, setExpenseDescription] = useState("");
   const [deleteExpenseTarget, setDeleteExpenseTarget] = useState<{ id: string; title: string } | null>(null);
+  const [expenseFocusTick, setExpenseFocusTick] = useState(0);
+  const expenseFormRef = useRef<HTMLDivElement | null>(null);
+  const expenseAmountFieldRef = useRef<(HTMLElement & { focus?: () => void }) | null>(null);
 
   // Customer payments inline state
   const [showPaymentForm, setShowPaymentForm] = useState(false);
@@ -784,6 +791,32 @@ export default function EventDetailPage() {
   useEffect(() => {
     setEventNotesInput(event.notes ?? "");
   }, [event.notes]);
+
+  useEffect(() => {
+    if (expenseFocusTick === 0 || !showExpenseForm) return;
+    let timerId: number | undefined;
+    const rafId = requestAnimationFrame(() => {
+      expenseFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      timerId = window.setTimeout(() => {
+        const field = expenseAmountFieldRef.current;
+        if (!field) return;
+        const innerInput =
+          field.querySelector<HTMLInputElement>("input") ??
+          field.shadowRoot?.querySelector<HTMLInputElement>("input");
+        if (innerInput) {
+          innerInput.focus({ preventScroll: true });
+        } else if (typeof field.focus === "function") {
+          field.focus();
+        }
+      }, 60);
+    });
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, [expenseFocusTick, showExpenseForm]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) {
@@ -1937,6 +1970,22 @@ export default function EventDetailPage() {
                       ) : null}
                     </s-grid>
 
+                    <div className="ef-vendor-calc">
+                      <span>
+                        Agreed {formatMoney(v.agreedCharge, v.currencyCode)} · Paid{" "}
+                        {formatMoney(v.paidSoFar, v.currencyCode)} ·{" "}
+                      </span>
+                      {v.pendingAmount !== null ? (
+                        <span>
+                          <strong>
+                            Balance {formatMoney(v.pendingAmount, v.currencyCode)} to pay
+                          </strong>
+                        </span>
+                      ) : (
+                        <LockedInlineCue label="Balance" requiredPlan="Pro" />
+                      )}
+                    </div>
+
                     {v.notes ? (
                       <s-text color="subdued">{v.notes}</s-text>
                     ) : null}
@@ -1955,14 +2004,19 @@ export default function EventDetailPage() {
                           );
                           setExpenseCategory(mapVendorCategoryToExpenseCategory(v.serviceCategory));
                           setExpenseAmount(
-                            v.pendingAmount !== null && Number(v.pendingAmount) > 0
-                              ? v.pendingAmount
-                              : "",
+                            computeVendorExpensePrefillAmount(
+                              v.agreedCharge,
+                              v.paidSoFar,
+                              v.pendingAmount,
+                            ),
                           );
                           setExpenseDate(todayYmd);
                           setExpenseDescription("");
                           setShowExpenseForm(true);
-                          setActiveTab("all");
+                          if (activeTab !== "all") {
+                            setActiveTab("expenses");
+                          }
+                          setExpenseFocusTick((prev) => prev + 1);
                         }}
                       >
                         Add expense
@@ -2241,51 +2295,53 @@ export default function EventDetailPage() {
               </s-stack>
 
           {showExpenseForm ? (
-            <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
-              <s-stack direction="block" gap="base">
-                <s-heading>{editingExpenseId ? "Edit Expense" : "Add Expense"}</s-heading>
-                {expenseFormError ? (
-                  <FormErrorBanner
-                    message={expenseFormError.formError}
-                    actionHref={expenseFormError.upgradeUrl}
-                  />
-                ) : null}
-                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
-                  <s-text-field
-                    label="Expense Title"
-                    autocomplete="off"
-                    value={expenseTitle}
-                    onInput={(e) => setExpenseTitle(e.currentTarget.value ?? "")}
-                    onChange={(e) => setExpenseTitle(e.currentTarget.value ?? "")}
-                    error={expenseFieldErrors?.title}
-                    required
-                  />
-                  <s-select
-                    label="Category"
-                    value={expenseCategory}
-                    onChange={(e) => {
-                      const raw = e.currentTarget.value ?? "OTHER";
-                      setExpenseCategory(
-                        resolveSelectOptionValue(raw, expenseCategoryOptions) || "OTHER",
-                      );
-                    }}
-                  >
-                    {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
-                      <s-option key={val} value={val}>
-                        {label}
-                      </s-option>
-                    ))}
-                  </s-select>
-                  <s-money-field
-                    label="Amount"
-                    autocomplete="off"
-                    currencyCode={event.currencyCode as never}
-                    value={expenseAmount}
-                    onInput={(e) => setExpenseAmount(e.currentTarget.value ?? "")}
-                    onChange={(e) => setExpenseAmount(e.currentTarget.value ?? "")}
-                    error={expenseFieldErrors?.amount}
-                    required
-                  />
+            <div ref={expenseFormRef}>
+              <s-box padding="base" borderWidth="base" borderRadius="base" background="subdued">
+                <s-stack direction="block" gap="base">
+                  <s-heading>{editingExpenseId ? "Edit Expense" : "Record Expense"}</s-heading>
+                  {expenseFormError ? (
+                    <FormErrorBanner
+                      message={expenseFormError.formError}
+                      actionHref={expenseFormError.upgradeUrl}
+                    />
+                  ) : null}
+                  <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+                    <s-text-field
+                      label="Expense Title"
+                      autocomplete="off"
+                      value={expenseTitle}
+                      onInput={(e) => setExpenseTitle(e.currentTarget.value ?? "")}
+                      onChange={(e) => setExpenseTitle(e.currentTarget.value ?? "")}
+                      error={expenseFieldErrors?.title}
+                      required
+                    />
+                    <s-select
+                      label="Category"
+                      value={expenseCategory}
+                      onChange={(e) => {
+                        const raw = e.currentTarget.value ?? "OTHER";
+                        setExpenseCategory(
+                          resolveSelectOptionValue(raw, expenseCategoryOptions) || "OTHER",
+                        );
+                      }}
+                    >
+                      {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
+                        <s-option key={val} value={val}>
+                          {label}
+                        </s-option>
+                      ))}
+                    </s-select>
+                    <s-money-field
+                      ref={expenseAmountFieldRef as never}
+                      label="Amount"
+                      autocomplete="off"
+                      currencyCode={event.currencyCode as never}
+                      value={expenseAmount}
+                      onInput={(e) => setExpenseAmount(e.currentTarget.value ?? "")}
+                      onChange={(e) => setExpenseAmount(e.currentTarget.value ?? "")}
+                      error={expenseFieldErrors?.amount}
+                      required
+                    />
                   <s-date-field
                     label="Expense Date"
                     value={expenseDate}
@@ -2352,6 +2408,7 @@ export default function EventDetailPage() {
                 </s-stack>
               </s-stack>
             </s-box>
+            </div>
           ) : null}
 
           {event.expenses.length === 0 ? (
