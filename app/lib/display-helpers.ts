@@ -195,3 +195,62 @@ export function mergeDashboardTasks<
     return 0;
   });
 }
+
+export interface CarouselArrowVisibility {
+  showLeft: boolean;
+  showRight: boolean;
+}
+
+/**
+ * Computes left/right carousel arrow visibility from scroll geometry.
+ * Starts hidden when cards fit without overflow; hides left at start
+ * and hides right at the far end (with a 2px DPR tolerance).
+ */
+export function computeCarouselArrowVisibility({
+  scrollLeft,
+  scrollWidth,
+  clientWidth,
+  threshold = 2,
+}: {
+  scrollLeft: number;
+  scrollWidth: number;
+  clientWidth: number;
+  threshold?: number;
+}): CarouselArrowVisibility {
+  const safeClientWidth = Number.isFinite(clientWidth) ? Math.max(0, clientWidth) : 0;
+  const safeScrollWidth = Number.isFinite(scrollWidth) ? Math.max(0, scrollWidth) : 0;
+  const maxScrollLeft = safeScrollWidth - safeClientWidth;
+  if (maxScrollLeft <= threshold) {
+    return { showLeft: false, showRight: false };
+  }
+  const clampedScrollLeft = Number.isFinite(scrollLeft)
+    ? Math.min(maxScrollLeft, Math.max(0, scrollLeft))
+    : 0;
+  return {
+    showLeft: clampedScrollLeft > threshold,
+    showRight: clampedScrollLeft < maxScrollLeft - threshold,
+  };
+}
+
+/**
+ * Computes smooth horizontal scroll step (~1 card width + gap) with a safe fallback.
+ */
+export function computeCarouselScrollStep(
+  cardWidth: number | null | undefined,
+  gapPx = 12,
+  fallback = 222,
+): number {
+  if (typeof cardWidth !== "number" || !Number.isFinite(cardWidth) || cardWidth <= 0) {
+    return fallback;
+  }
+  return Math.round(cardWidth + gapPx);
+}
+
+/**
+ * Respects reduced-motion OS/browser preference for programmatic scrolling.
+ */
+export function getReducedMotionScrollBehavior(
+  prefersReducedMotion: boolean,
+): "auto" | "smooth" {
+  return prefersReducedMotion ? "auto" : "smooth";
+}

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeCarouselArrowVisibility,
+  computeCarouselScrollStep,
   getAvatarTone,
   getDateBadgeParts,
   getDaysUntilLabel,
   getGreeting,
   getInitials,
+  getReducedMotionScrollBehavior,
   getRelativeDueLabel,
 } from "../app/lib/display-helpers";
 
@@ -60,5 +63,39 @@ describe("Phase 7 Display Helpers", () => {
     expect(
       getRelativeDueLabel("2026-12-08T00:00:00.000Z", "COMPLETED", "Asia/Kolkata", now),
     ).toBeNull();
+  });
+
+  it("computes carousel arrow visibility, scroll step, and reduced-motion behavior", () => {
+    // At start (scrollLeft = 0) with overflowing cards: only right arrow visible
+    expect(
+      computeCarouselArrowVisibility({ scrollLeft: 0, scrollWidth: 900, clientWidth: 400 }),
+    ).toEqual({ showLeft: false, showRight: true });
+
+    // In the middle: both arrows visible
+    expect(
+      computeCarouselArrowVisibility({ scrollLeft: 200, scrollWidth: 900, clientWidth: 400 }),
+    ).toEqual({ showLeft: true, showRight: true });
+
+    // At far right end (and within 2px tolerance): only left arrow visible
+    expect(
+      computeCarouselArrowVisibility({ scrollLeft: 500, scrollWidth: 900, clientWidth: 400 }),
+    ).toEqual({ showLeft: true, showRight: false });
+    expect(
+      computeCarouselArrowVisibility({ scrollLeft: 498.5, scrollWidth: 900, clientWidth: 400 }),
+    ).toEqual({ showLeft: true, showRight: false });
+
+    // Cards fit inside viewport: neither arrow visible
+    expect(
+      computeCarouselArrowVisibility({ scrollLeft: 0, scrollWidth: 400, clientWidth: 400 }),
+    ).toEqual({ showLeft: false, showRight: false });
+    expect(
+      computeCarouselArrowVisibility({ scrollLeft: 0, scrollWidth: 401, clientWidth: 400 }),
+    ).toEqual({ showLeft: false, showRight: false });
+
+    // Scroll step & reduced-motion preference
+    expect(computeCarouselScrollStep(210)).toBe(222);
+    expect(computeCarouselScrollStep(null)).toBe(222);
+    expect(getReducedMotionScrollBehavior(false)).toBe("smooth");
+    expect(getReducedMotionScrollBehavior(true)).toBe("auto");
   });
 });

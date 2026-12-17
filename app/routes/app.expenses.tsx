@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { Link, useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -43,6 +43,14 @@ import { ConfirmModal } from "../components/ConfirmModal";
 import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 import { LockedInlineCue } from "../components/PlanLock";
 import { CategoryBreakdownChart, type CategoryDatum } from "../components/MiniCharts";
+import {
+  computeCarouselArrowVisibility,
+  computeCarouselScrollStep,
+  getReducedMotionScrollBehavior,
+} from "../lib/display-helpers";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const EXPENSE_CHART_TONES: Record<string, CategoryDatum["tone"]> = {
   DECORATION: "accent",
@@ -349,6 +357,8 @@ export default function ExpensesPage() {
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
   const carouselRef = useRef<HTMLDivElement | null>(null);
+  const recordedExpensesRef = useRef<HTMLElement | null>(null);
+  const pendingScrollToListRef = useRef(false);
 
   const [eventFilter, setEventFilter] = useState(filters.eventId);
   const [vendorFilter, setVendorFilter] = useState(filters.vendorId);
@@ -536,22 +546,43 @@ export default function ExpensesPage() {
     return qs ? `/app/expenses?${qs}` : "/app/expenses";
   };
 
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
+  const [arrowVisibility, setArrowVisibility] = useState({
+    showLeft: false,
+    showRight: false,
+  });
 
   const updateCarouselScrollState = useCallback(() => {
     const el = carouselRef.current;
     if (!el) {
-      setCanScrollLeft(false);
-      setCanScrollRight(false);
+      setArrowVisibility({ showLeft: false, showRight: false });
       return;
     }
-    const maxScrollLeft = el.scrollWidth - el.clientWidth;
-    setCanScrollLeft(el.scrollLeft > 2);
-    setCanScrollRight(maxScrollLeft > 2 && el.scrollLeft < maxScrollLeft - 2);
+    const next = computeCarouselArrowVisibility({
+      scrollLeft: el.scrollLeft,
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    });
+    setArrowVisibility((prev) =>
+      prev.showLeft === next.showLeft && prev.showRight === next.showRight ? prev : next,
+    );
   }, []);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
+    const el = carouselRef.current;
+    if (el) {
+      el.scrollLeft = 0;
+    }
+  }, [
+    filters.view,
+    filters.vendorId,
+    filters.eventId,
+    filters.q,
+    filters.category,
+    filters.from,
+    filters.to,
+  ]);
+
+  useIsomorphicLayoutEffect(() => {
     updateCarouselScrollState();
     window.addEventListener("resize", updateCarouselScrollState);
     const el = carouselRef.current;
@@ -564,14 +595,49 @@ export default function ExpensesPage() {
       window.removeEventListener("resize", updateCarouselScrollState);
       observer?.disconnect();
     };
-  }, [updateCarouselScrollState, filters.view, vendorCards.length, eventCards.length]);
+  }, [updateCarouselScrollState, filters.view, vendorCards, eventCards]);
+
+  useEffect(() => {
+    if (!pendingScrollToListRef.current) return;
+    pendingScrollToListRef.current = false;
+    const el = carouselRef.current;
+    if (el) {
+      el.scrollLeft = 0;
+      updateCarouselScrollState();
+    }
+    const target = recordedExpensesRef.current;
+    if (!target || typeof window === "undefined") return;
+    const prefersReducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const behavior = getReducedMotionScrollBehavior(prefersReducedMotion);
+    const rafId = window.requestAnimationFrame(() => {
+      target.scrollIntoView({ behavior, block: "start" });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [expenses, filters.view, filters.vendorId, filters.eventId, updateCarouselScrollState]);
+
+  const handleViewToggleClick = () => {
+    pendingScrollToListRef.current = false;
+  };
+
+  const handleCarouselCardClick = () => {
+    pendingScrollToListRef.current = true;
+  };
 
   const scrollCarousel = (direction: -1 | 1) => {
     const el = carouselRef.current;
     if (!el) return;
     const firstCard = el.querySelector<HTMLElement>(".ef-carousel-card");
-    const step = firstCard ? firstCard.offsetWidth + 12 : 222;
-    el.scrollBy({ left: direction * step, behavior: "smooth" });
+    const step = computeCarouselScrollStep(firstCard?.offsetWidth);
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({
+      left: direction * step,
+      behavior: getReducedMotionScrollBehavior(prefersReducedMotion),
+    });
   };
 
   const topCategory = categoryBreakdown[0] ?? null;
@@ -705,7 +771,11 @@ export default function ExpensesPage() {
           </div>
         ) : null}
 
-        <section className="ef-card">
+        <section
+          ref={recordedExpensesRef}
+          id="recorded-expenses"
+          className="ef-card ef-recorded-expenses-card"
+        >
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Expense Summary"
@@ -749,6 +819,8 @@ export default function ExpensesPage() {
                   <span className="ef-view-toggle-label">View by:</span>
                   <Link
                     to={buildExpensesHref({ view: "vendor", eventId: "" })}
+                    preventScrollReset
+                    onClick={handleViewToggleClick}
                     className={`ef-view-toggle-btn ${filters.view === "vendor" ? "ef-view-toggle-btn--active" : ""}`}
                     aria-current={filters.view === "vendor" ? "page" : undefined}
                   >
@@ -756,6 +828,8 @@ export default function ExpensesPage() {
                   </Link>
                   <Link
                     to={buildExpensesHref({ view: "event", vendorId: "" })}
+                    preventScrollReset
+                    onClick={handleViewToggleClick}
                     className={`ef-view-toggle-btn ${filters.view === "event" ? "ef-view-toggle-btn--active" : ""}`}
                     aria-current={filters.view === "event" ? "page" : undefined}
                   >
@@ -765,9 +839,9 @@ export default function ExpensesPage() {
               </div>
 
               <div
-                className={`ef-carousel-viewport ${canScrollLeft ? "ef-carousel-viewport--fade-left" : ""} ${canScrollRight ? "ef-carousel-viewport--fade-right" : ""}`}
+                className={`ef-carousel-viewport ${arrowVisibility.showLeft ? "ef-carousel-viewport--fade-left" : ""} ${arrowVisibility.showRight ? "ef-carousel-viewport--fade-right" : ""}`}
               >
-                {canScrollLeft ? (
+                {arrowVisibility.showLeft ? (
                   <button
                     type="button"
                     className="ef-carousel-edge-btn ef-carousel-edge-btn--prev"
@@ -790,6 +864,8 @@ export default function ExpensesPage() {
                     <>
                       <Link
                         to={buildExpensesHref({ view: "vendor", vendorId: "", eventId: "" })}
+                        preventScrollReset
+                        onClick={handleCarouselCardClick}
                         className={`ef-carousel-card ${!filters.vendorId ? "ef-carousel-card--active" : ""}`}
                       >
                         <span className="ef-carousel-card-title">All vendors</span>
@@ -804,6 +880,8 @@ export default function ExpensesPage() {
                           <Link
                             key={vc.id}
                             to={buildExpensesHref({ view: "vendor", vendorId: vc.id, eventId: "" })}
+                            preventScrollReset
+                            onClick={handleCarouselCardClick}
                             className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
                           >
                             <span className="ef-carousel-card-title">{vc.vendorName}</span>
@@ -819,6 +897,8 @@ export default function ExpensesPage() {
                     <>
                       <Link
                         to={buildExpensesHref({ view: "event", eventId: "", vendorId: "" })}
+                        preventScrollReset
+                        onClick={handleCarouselCardClick}
                         className={`ef-carousel-card ${!filters.eventId ? "ef-carousel-card--active" : ""}`}
                       >
                         <span className="ef-carousel-card-title">All events</span>
@@ -833,6 +913,8 @@ export default function ExpensesPage() {
                           <Link
                             key={ec.id}
                             to={buildExpensesHref({ view: "event", eventId: ec.id, vendorId: "" })}
+                            preventScrollReset
+                            onClick={handleCarouselCardClick}
                             className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
                           >
                             <span className="ef-carousel-card-title">{ec.name}</span>
@@ -847,7 +929,7 @@ export default function ExpensesPage() {
                   )}
                 </div>
 
-                {canScrollRight ? (
+                {arrowVisibility.showRight ? (
                   <button
                     type="button"
                     className="ef-carousel-edge-btn ef-carousel-edge-btn--next"
@@ -938,7 +1020,11 @@ export default function ExpensesPage() {
           />
         </ListFiltersBar>
 
-        <section className="ef-card">
+        <section
+          ref={recordedExpensesRef}
+          id="recorded-expenses"
+          className="ef-card ef-recorded-expenses-card"
+        >
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Recorded Expenses"
