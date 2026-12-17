@@ -69,6 +69,7 @@ import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
 import {
+  HeaderBandIcon,
   InitialsAvatar,
   PageHeaderBand,
   ProgressBar,
@@ -972,16 +973,21 @@ export default function EventDetailPage() {
           meta={
             <>
               <span className="ef-header-band-meta-item">
-                <s-icon type="calendar" size="small" />
-                <DateDisplay value={event.eventDate} ianaTimezone={shop.ianaTimezone} />
+                <HeaderBandIcon name="calendar" />
+                <time
+                  className="ef-header-band-meta-time"
+                  dateTime={typeof event.eventDate === "string" ? event.eventDate : undefined}
+                >
+                  {formatDate(event.eventDate, shop.ianaTimezone)}
+                </time>
                 {event.startTimeFormatted ? ` · ${event.startTimeFormatted}` : ""}
               </span>
               <span className="ef-header-band-meta-item">
-                <s-icon type="location" size="small" />
+                <HeaderBandIcon name="location" />
                 <span>{event.eventLocation}</span>
               </span>
               <span className="ef-header-band-meta-item">
-                <s-icon type="person" size="small" />
+                <HeaderBandIcon name="person" />
                 <span>{event.guestCount} guests</span>
               </span>
             </>

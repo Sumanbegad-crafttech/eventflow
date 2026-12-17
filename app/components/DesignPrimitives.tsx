@@ -76,7 +76,7 @@ export function ProgressBar({
   );
 }
 
-export { PageHeaderBand, type HeaderBandAction } from "./PageHeaderBand";
+export { HeaderBandIcon, PageHeaderBand, type HeaderBandAction } from "./PageHeaderBand";
 
 export function SectionHeader({
   title,

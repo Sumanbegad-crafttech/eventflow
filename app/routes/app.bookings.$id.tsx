@@ -304,7 +304,12 @@ export default function BookingDetailPage() {
           meta={
             <span className="ef-header-band-meta-item">
               Booking ID: <code>{booking.id}</code> · Created{" "}
-              <DateDisplay value={booking.createdAt} ianaTimezone={shop.ianaTimezone} />
+              <time
+                className="ef-header-band-meta-time"
+                dateTime={typeof booking.createdAt === "string" ? booking.createdAt : undefined}
+              >
+                {formatDate(booking.createdAt, shop.ianaTimezone)}
+              </time>
             </span>
           }
           secondaryActions={[

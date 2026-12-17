@@ -1,10 +1,12 @@
+import fs from "node:fs";
+import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveSelectOptionValue } from "../app/lib/filter-controls";
-import { PageHeaderBand } from "../app/components/DesignPrimitives";
+import { HeaderBandIcon, PageHeaderBand } from "../app/components/DesignPrimitives";
 import { resolveTestDatabaseUrl } from "./globalSetup";
 
 const mockState = vi.hoisted(() => ({
@@ -490,5 +492,72 @@ describe("Phase 11 Bug Fix Regressions (Free plan loaders, actions, links, Error
     expect(printErrHtml).toContain("Something went wrong");
     expect(printErrHtml).toContain("Database connection timed out");
     expect(printErrHtml).toContain(`/app/events/${richEventId}`);
+  });
+
+  it("renders light SVG icons and never uses dark-text Polaris primitives inside PageHeaderBand", () => {
+    const html = renderToString(
+      wrapRouter(
+        React.createElement(PageHeaderBand, {
+          eyebrow: "Wedding",
+          title: "Sharma Wedding",
+          subtitle: "Package A",
+          meta: React.createElement(
+            "span",
+            { className: "ef-header-band-meta-item" },
+            React.createElement(HeaderBandIcon, { name: "calendar" }),
+            React.createElement("time", null, "Dec 12, 2026"),
+          ),
+          secondaryActions: [{ label: "Back", href: "/app/events", icon: "arrow-left" }],
+          primaryAction: { label: "Edit Event", href: "/app/events/1/edit", icon: "edit" },
+        }),
+      ),
+    );
+    expect(html).toContain("ef-band-icon");
+    expect(html).toContain("<time>Dec 12, 2026</time>");
+    expect(html).not.toContain("<s-text");
+    expect(html).not.toContain("<s-icon");
+
+    // Audit all routes rendering PageHeaderBand: none should embed DateDisplay, s-text, s-paragraph, s-icon, or ef-muted inside it
+    const routesDir = path.resolve(process.cwd(), "app", "routes");
+    const extractHeaderBandBlocks = (src: string): string[] => {
+      const blocks: string[] = [];
+      let idx = 0;
+      while ((idx = src.indexOf("<PageHeaderBand", idx)) !== -1) {
+        let braceDepth = 0;
+        let inTag = true;
+        let end = src.length;
+        for (let i = idx + "<PageHeaderBand".length; i < src.length; i += 1) {
+          const ch = src[i];
+          if (ch === "{") braceDepth += 1;
+          else if (ch === "}") braceDepth = Math.max(0, braceDepth - 1);
+          else if (inTag && braceDepth === 0 && src.startsWith("/>", i)) {
+            end = i + 2;
+            break;
+          } else if (inTag && braceDepth === 0 && ch === ">") {
+            inTag = false;
+            const closeIdx = src.indexOf("</PageHeaderBand>", i + 1);
+            end = closeIdx === -1 ? src.length : closeIdx + "</PageHeaderBand>".length;
+            break;
+          }
+        }
+        blocks.push(src.slice(idx, end));
+        idx = end;
+      }
+      return blocks;
+    };
+
+    let inspectedBlocks = 0;
+    for (const file of fs.readdirSync(routesDir).filter((f) => f.endsWith(".tsx"))) {
+      const src = fs.readFileSync(path.join(routesDir, file), "utf8");
+      for (const block of extractHeaderBandBlocks(src)) {
+        inspectedBlocks += 1;
+        expect(block, `${file} PageHeaderBand block`).not.toContain("<DateDisplay");
+        expect(block, `${file} PageHeaderBand block`).not.toContain("<s-text");
+        expect(block, `${file} PageHeaderBand block`).not.toContain("<s-paragraph");
+        expect(block, `${file} PageHeaderBand block`).not.toContain("<s-icon");
+        expect(block, `${file} PageHeaderBand block`).not.toContain("ef-muted");
+      }
+    }
+    expect(inspectedBlocks).toBeGreaterThanOrEqual(13);
   });
 });
