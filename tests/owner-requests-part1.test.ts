@@ -3,7 +3,10 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { computeVendorExpensePrefillAmount } from "../app/lib/display-helpers";
+import {
+  computeVendorExpensePrefillAmount,
+  mergeDashboardTasks,
+} from "../app/lib/display-helpers";
 import { normalizeTaskSort, sortTasks } from "../app/models/list-queries.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
 
@@ -208,11 +211,13 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
     await prisma.$disconnect();
   });
 
-  it("Item 1: sorts tasks by due_date (default), priority (High>Medium>Low, completed last), and recent", async () => {
-    expect(normalizeTaskSort(null)).toBe("due_date");
+  it("Item 1: defaults Tasks sort to priority (High>Medium>Low, then due date, completed last) and supports due_date and recent", async () => {
+    expect(normalizeTaskSort(null)).toBe("priority");
+    expect(normalizeTaskSort("")).toBe("priority");
     expect(normalizeTaskSort("priority")).toBe("priority");
+    expect(normalizeTaskSort("due_date")).toBe("due_date");
     expect(normalizeTaskSort("recent")).toBe("recent");
-    expect(normalizeTaskSort("bogus")).toBe("due_date");
+    expect(normalizeTaskSort("bogus")).toBe("priority");
 
     const raw = await prisma.task.findMany({ where: { shopId } });
 
@@ -237,23 +242,24 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
       "Low Earlier Due",
     ]);
 
-    const loaderRes = await tasksLoader({
-      request: new Request("https://app.example/app/tasks?sort=priority"),
+    // Default /app/tasks (no ?sort=) uses Priority sort
+    const defaultLoaderRes = await tasksLoader({
+      request: new Request("https://app.example/app/tasks"),
       params: {},
       context: {},
     } as never);
-    expect(loaderRes.filters.sort).toBe("priority");
-    expect(loaderRes.tasks.map((t) => t.title)).toEqual([
+    expect(defaultLoaderRes.filters.sort).toBe("priority");
+    expect(defaultLoaderRes.tasks.map((t) => t.title)).toEqual([
       "High Later Due",
       "Medium Middle Due",
       "Low Earlier Due",
       "Completed High Early",
     ]);
 
-    mockState.loaderData = JSON.parse(JSON.stringify(loaderRes));
+    mockState.loaderData = JSON.parse(JSON.stringify(defaultLoaderRes));
     const html = renderToString(wrapRouter(React.createElement(TasksPage)));
-    expect(html).toContain("Due date (default)");
-    expect(html).toContain("Priority (High, Medium, Low)");
+    expect(html).toContain("Priority (default)");
+    expect(html).toContain("Due date");
     expect(html).toContain("Recently added");
   });
 
@@ -337,9 +343,29 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
     const dashHtml = renderToString(wrapRouter(React.createElement(DashboardPage)));
     expect(dashHtml).toContain("Mark done");
     expect(dashHtml).toContain("Low Earlier Due");
+
+    // Dashboard merge helper keeps ticked task at bottom until reload, and allows undo
+    const tA = { id: "a", status: "TODO", dueDate: "2026-12-18T00:00:00.000Z" };
+    const tB = { id: "b", status: "TODO", dueDate: "2026-12-20T00:00:00.000Z" };
+    const afterTickRevalidated = mergeDashboardTasks([tB], {
+      a: { task: tA, status: "COMPLETED" },
+    });
+    expect(afterTickRevalidated.map((t) => ({ id: t.id, status: t.status }))).toEqual([
+      { id: "b", status: "TODO" },
+      { id: "a", status: "COMPLETED" },
+    ]);
+    const afterUndo = mergeDashboardTasks([tB], {
+      a: { task: tA, status: "TODO" },
+    });
+    expect(afterUndo.map((t) => ({ id: t.id, status: t.status }))).toEqual([
+      { id: "a", status: "TODO" },
+      { id: "b", status: "TODO" },
+    ]);
+    const afterReload = mergeDashboardTasks([tB], {});
+    expect(afterReload.map((t) => t.id)).toEqual(["b"]);
   });
 
-  it("Item 4: computes vendor expense prefill for Free and Pro and renders vendor balance calculation with Pro gate", async () => {
+  it("Item 3 & 4: shows per-vendor Balance to pay & Fully paid on Free and Pro, keeps aggregated pending Pro-gated, and uses standard charge when agreedCharge is null", async () => {
     expect(computeVendorExpensePrefillAmount("10000.00", "0.00", null)).toBe("10000.00");
     expect(computeVendorExpensePrefillAmount("10000.00", "4000.00", null)).toBe("6000.00");
     expect(computeVendorExpensePrefillAmount("10000.00", "10000.00", null)).toBe("");
@@ -366,32 +392,81 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
         currencyCode: "INR",
       },
     });
-    await prisma.expense.create({
+    // Vendor assigned without agreedCharge -> uses vendor.charges (5000)
+    const vendorNoAgreed = await prisma.vendor.create({
+      data: {
+        shopId,
+        vendorName: "Sunil Sound",
+        businessName: "Sunil Audio",
+        contactNumber: "8888888888",
+        serviceCategory: "DJ",
+        charges: new Prisma.Decimal("5000"),
+        currencyCode: "INR",
+      },
+    });
+    const evVendorNoAgreed = await prisma.eventVendor.create({
       data: {
         shopId,
         eventId,
-        eventVendorId: evVendor.id,
-        title: "Ravi Decor - Decorator advance",
-        category: "DECORATION",
-        amount: new Prisma.Decimal("4000"),
+        vendorId: vendorNoAgreed.id,
+        agreedCharge: null,
         currencyCode: "INR",
-        expenseDate: new Date("2026-12-10T00:00:00.000Z"),
       },
     });
 
-    // Pro view shows Balance ₹6,000.00 to pay
+    // Partial payment on Ravi Decor (4000 / 10000), full payment on Sunil Sound (5000 / 5000)
+    await prisma.expense.createMany({
+      data: [
+        {
+          shopId,
+          eventId,
+          eventVendorId: evVendor.id,
+          title: "Ravi Decor - Decorator advance",
+          category: "DECORATION",
+          amount: new Prisma.Decimal("4000"),
+          currencyCode: "INR",
+          expenseDate: new Date("2026-12-10T00:00:00.000Z"),
+        },
+        {
+          shopId,
+          eventId,
+          eventVendorId: evVendorNoAgreed.id,
+          title: "Sunil Sound - DJ full",
+          category: "OTHER",
+          amount: new Prisma.Decimal("5000"),
+          currencyCode: "INR",
+          expenseDate: new Date("2026-12-10T00:00:00.000Z"),
+        },
+      ],
+    });
+
+    // Pro view: sees Balance to pay, aggregated pendingVendorPayments, Fully paid for Sunil only
     mockState.routeParams = { id: eventId };
     const proRaw = await eventDetailLoader({
       request: new Request(`https://app.example/app/events/${eventId}`),
       params: { id: eventId },
       context: {},
     } as never);
+    expect(proRaw.event.financials.pendingVendorPayments).toBe("6000.00");
+    expect(proRaw.event.assignedVendors[0]).toMatchObject({
+      vendorName: "Ravi Decor",
+      pendingAmount: "6000.00",
+      isFullyPaid: false,
+    });
+    expect(proRaw.event.assignedVendors[1]).toMatchObject({
+      vendorName: "Sunil Sound",
+      agreedCharge: "5000.00",
+      pendingAmount: "0.00",
+      isFullyPaid: true,
+    });
     mockState.loaderData = JSON.parse(JSON.stringify(proRaw));
     const proHtml = renderToString(wrapRouter(React.createElement(EventDetailPage)));
-    expect(proHtml).toContain("to pay");
+    expect(proHtml).toContain("Balance to pay");
     expect(proHtml).toContain("6,000.00");
+    expect(proHtml).toContain("Fully paid");
+    expect(proHtml).not.toContain("ef-vendor-calc");
 
-    // Free view keeps pendingAmount null and renders Pro lock label
+    // Free view: still sees per-vendor Balance to pay & Fully paid badge, while aggregated pendingVendorPayments stays null
     mockState.shop = {
       ...mockState.shop!,
       subscriptionPlanKey: "free",
@@ -402,13 +477,23 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
       params: { id: eventId },
       context: {},
     } as never);
-    expect(freeRaw.event.assignedVendors[0].pendingAmount).toBeNull();
+    expect(freeRaw.event.financials.pendingVendorPayments).toBeNull();
+    expect(freeRaw.event.assignedVendors[0]).toMatchObject({
+      vendorName: "Ravi Decor",
+      pendingAmount: "6000.00",
+      isFullyPaid: false,
+    });
+    expect(freeRaw.event.assignedVendors[1]).toMatchObject({
+      vendorName: "Sunil Sound",
+      agreedCharge: "5000.00",
+      pendingAmount: "0.00",
+      isFullyPaid: true,
+    });
     mockState.loaderData = JSON.parse(JSON.stringify(freeRaw));
-    const freeHtml = renderToString(wrapRouter(React.createElement(EventDetailPage))).replace(
-      /<!--\s*-->/g,
-      "",
-    );
-    expect(freeHtml).toContain("Available on Pro");
-    expect(freeHtml).toContain("Balance · Available on Pro");
+    const freeHtml = renderToString(wrapRouter(React.createElement(EventDetailPage)));
+    expect(freeHtml).toContain("Balance to pay");
+    expect(freeHtml).toContain("6,000.00");
+    expect(freeHtml).toContain("Fully paid");
+    expect(freeHtml).not.toContain("ef-vendor-calc");
   });
 });

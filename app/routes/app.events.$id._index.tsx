@@ -362,7 +362,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           pendingAmount:
             vb?.pendingAmount ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
           linkedExpensesCount: vb?.linkedExpensesCount ?? 0,
-          isFullyPaid: features.advancedMoney ? (vb?.isFullyPaid ?? false) : false,
+          isFullyPaid: vb?.isFullyPaid ?? false,
           currencyCode: ev.currencyCode,
           notes: ev.notes ?? "",
         };
