@@ -239,14 +239,19 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       )
     : null;
 
+  const showVendorPaidStatus = planContext.planKey !== "free";
   const financials = {
     ...rawFinancials,
     pendingVendorPayments: features.advancedMoney
       ? rawFinancials.pendingVendorPayments
       : null,
     vendorBreakdowns: rawFinancials.vendorBreakdowns.map((vb) => ({
-      ...vb,
+      eventVendorId: vb.eventVendorId,
+      agreedCharge: vb.agreedCharge,
+      paidSoFar: vb.paidSoFar,
       pendingAmount: features.advancedMoney ? vb.pendingAmount : null,
+      linkedExpensesCount: vb.linkedExpensesCount,
+      ...(showVendorPaidStatus ? { isFullyPaid: vb.isFullyPaid } : {}),
     })),
   };
   const profitFinancials = rawProfitFinancials
@@ -367,7 +372,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
             ? (vb?.pendingAmount ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2))
             : null,
           linkedExpensesCount: vb?.linkedExpensesCount ?? 0,
-          isFullyPaid: vb?.isFullyPaid ?? false,
+          ...(showVendorPaidStatus ? { isFullyPaid: vb?.isFullyPaid ?? false } : {}),
           currencyCode: ev.currencyCode,
           notes: ev.notes ?? "",
         };
