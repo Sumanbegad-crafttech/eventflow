@@ -1,4 +1,4 @@
-/* EventFlow Design System — Refined Indigo Family (Light & Dark WCAG AA) */
+/* EventFlow Design System â€” Refined Indigo Family (Light & Dark WCAG AA) */
 :root {
   --ef-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
 
@@ -2509,19 +2509,153 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ef-kpi-card,
-  .ef-chip-link-wrap,
-  .ef-list-card,
-  .ef-progress-fill,
-  .ef-skeleton,
-  .ef-tab-btn,
-  .ef-filter-toggle-btn,
-  .ef-cal-event-pill,
-  .ef-cal-strip-row,
-  .ef-public-nav-link,
-  .ef-band-btn {
-    transition: none;
-    animation: none;
+/* Expenses Vendor / Event Carousel */
+.ef-expense-carousel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ef-expense-carousel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ef-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ef-view-toggle-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ef-text-subdued);
+}
+
+.ef-view-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--ef-border-strong);
+  border-radius: var(--ef-radius-pill);
+  background: var(--ef-surface);
+  color: var(--ef-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--ef-transition), border-color var(--ef-transition);
+}
+
+.ef-view-toggle-btn:hover {
+  border-color: var(--ef-accent);
+  background: var(--ef-surface-hover);
+}
+
+.ef-view-toggle-btn--active {
+  background: var(--ef-accent);
+  border-color: var(--ef-accent);
+  color: #ffffff;
+}
+
+.ef-view-toggle-btn--active:hover {
+  background: var(--ef-accent-hover);
+  color: #ffffff;
+}
+
+.ef-carousel-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ef-carousel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--ef-border-strong);
+  border-radius: var(--ef-radius-sm);
+  background: var(--ef-surface);
+  color: var(--ef-indigo-deep);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ef-carousel-btn:hover {
+  border-color: var(--ef-accent);
+  background: var(--ef-accent-soft);
+}
+
+.ef-carousel-track {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 8px;
+  scrollbar-width: thin;
+}
+
+.ef-carousel-card {
+  flex: 0 0 210px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-md);
+  background: var(--ef-surface);
+  color: var(--ef-text);
+  text-decoration: none;
+  box-shadow: var(--ef-shadow-sm);
+  transition: border-color var(--ef-transition), box-shadow var(--ef-transition);
+}
+
+.ef-carousel-card:hover {
+  border-color: var(--ef-accent-border);
+  box-shadow: var(--ef-shadow-md);
+}
+
+.ef-carousel-card--active {
+  border-color: var(--ef-accent);
+  background: var(--ef-accent-soft);
+}
+
+.ef-carousel-card-title {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--ef-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ef-carousel-card-sub {
+  font-size: 0.78125rem;
+  color: var(--ef-text-subdued);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ef-carousel-card-amount {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ef-indigo-deep);
+}
+
+@media (max-width: 640px) {
+  .ef-carousel-card {
+    flex: 0 0 185px;
   }
 }

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { Link, useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { Prisma } from "@prisma/client";
@@ -15,7 +15,13 @@ import { createExpense, deleteExpense, updateExpense } from "../models/expense.s
 import { expenseFormSchema, parseFormWithSchema } from "../lib/validation.server";
 import { sumDecimals } from "../lib/finance.server";
 import { downloadProtectedCsv } from "../lib/download-csv";
-import { EXPENSE_CATEGORY_LABELS, formatMoney, getShopTodayStartUtc } from "../lib/format";
+import {
+  EXPENSE_CATEGORY_LABELS,
+  formatDate,
+  formatMoney,
+  getShopTodayStartUtc,
+  VENDOR_CATEGORY_LABELS,
+} from "../lib/format";
 import {
   FilterDateField,
   FilterSelectField,
@@ -65,6 +71,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const vendorIdParam = url.searchParams.get("vendorId")?.trim() ?? "";
   const from = url.searchParams.get("from")?.trim() ?? "";
   const to = url.searchParams.get("to")?.trim() ?? "";
+  const view = url.searchParams.get("view")?.trim() === "event" ? "event" : "vendor";
   const orderBy = buildExpensesOrderBy();
   const where = buildExpensesListWhere({
     shopId: shop.id,
@@ -76,16 +83,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     to,
   });
 
-  const [events, vendors, expenses] = await Promise.all([
+  const [events, vendors, expenses, allShopExpenses] = await Promise.all([
     prisma.event.findMany({
       where: { shopId: shop.id },
       orderBy: { eventDate: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, eventDate: true },
     }),
     prisma.vendor.findMany({
       where: { shopId: shop.id },
       orderBy: { vendorName: "asc" },
-      select: { id: true, vendorName: true },
+      select: { id: true, vendorName: true, serviceCategory: true },
     }),
     prisma.expense.findMany({
       where,
@@ -95,7 +102,59 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         eventVendor: { select: { vendor: { select: { id: true, vendorName: true } } } },
       },
     }),
+    prisma.expense.findMany({
+      where: { shopId: shop.id },
+      select: {
+        amount: true,
+        eventId: true,
+        eventVendor: { select: { vendorId: true } },
+      },
+    }),
   ]);
+
+  const allExpensesTotal = sumDecimals(allShopExpenses.map((ex) => ex.amount)).toFixed(2);
+  const allByVendor = new Map<string, Prisma.Decimal[]>();
+  const allByEvent = new Map<string, Prisma.Decimal[]>();
+  for (const ex of allShopExpenses) {
+    const evArr = allByEvent.get(ex.eventId) ?? [];
+    evArr.push(ex.amount);
+    allByEvent.set(ex.eventId, evArr);
+    const vId = ex.eventVendor?.vendorId;
+    if (vId) {
+      const vArr = allByVendor.get(vId) ?? [];
+      vArr.push(ex.amount);
+      allByVendor.set(vId, vArr);
+    }
+  }
+
+  const vendorCards = vendors
+    .map((v) => {
+      const amounts = allByVendor.get(v.id) ?? [];
+      return {
+        id: v.id,
+        vendorName: v.vendorName,
+        serviceCategory: v.serviceCategory,
+        categoryLabel: VENDOR_CATEGORY_LABELS[v.serviceCategory] ?? v.serviceCategory,
+        totalPaid: sumDecimals(amounts).toFixed(2),
+        count: amounts.length,
+      };
+    })
+    .sort((a, b) => {
+      const diff = Number(b.totalPaid) - Number(a.totalPaid);
+      return diff !== 0 ? diff : a.vendorName.localeCompare(b.vendorName);
+    });
+
+  const eventCards = events.map((ev) => {
+    const amounts = allByEvent.get(ev.id) ?? [];
+    return {
+      id: ev.id,
+      name: ev.name,
+      eventDate: ev.eventDate.toISOString(),
+      dateFormatted: formatDate(ev.eventDate, shop.ianaTimezone),
+      totalExpenses: sumDecimals(amounts).toFixed(2),
+      count: amounts.length,
+    };
+  });
 
   const filteredTotal = sumDecimals(expenses.map((ex) => ex.amount)).toFixed(2);
 
@@ -164,8 +223,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     todayYmd: getShopTodayStartUtc(shop.ianaTimezone).toISOString().slice(0, 10),
     events,
     vendors,
-    filters: { q, category: categoryParam, eventId: eventIdParam, vendorId: vendorIdParam, from, to },
+    filters: { q, category: categoryParam, eventId: eventIdParam, vendorId: vendorIdParam, from, to, view },
     filteredTotal,
+    allExpensesTotal,
+    vendorCards,
+    eventCards,
     perEventTotals,
     perVendorTotals,
     categoryBreakdown,
@@ -271,13 +333,15 @@ export default function ExpensesPage() {
     vendors,
     filters,
     filteredTotal,
-    perEventTotals,
-    perVendorTotals,
+    allExpensesTotal,
+    vendorCards,
+    eventCards,
     categoryBreakdown,
     expenses,
   } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
+  const carouselRef = useRef<HTMLDivElement | null>(null);
 
   const [eventFilter, setEventFilter] = useState(filters.eventId);
   const [vendorFilter, setVendorFilter] = useState(filters.vendorId);
@@ -444,6 +508,29 @@ export default function ExpensesPage() {
     const fd = new FormData();
     for (const [k, v] of Object.entries(entries)) fd.set(k, v);
     fetcher.submit(fd, { method: "post" });
+  };
+
+  const buildExpensesHref = (overrides: Record<string, string>) => {
+    const params = new URLSearchParams();
+    const merged: Record<string, string> = {
+      view: filters.view,
+      q: filters.q,
+      category: filters.category,
+      eventId: filters.eventId,
+      vendorId: filters.vendorId,
+      from: filters.from,
+      to: filters.to,
+      ...overrides,
+    };
+    for (const [key, value] of Object.entries(merged)) {
+      if (value) params.set(key, value);
+    }
+    const qs = params.toString();
+    return qs ? `/app/expenses?${qs}` : "/app/expenses";
+  };
+
+  const scrollCarousel = (delta: number) => {
+    carouselRef.current?.scrollBy({ left: delta, behavior: "smooth" });
   };
 
   const topCategory = categoryBreakdown[0] ?? null;
@@ -615,40 +702,113 @@ export default function ExpensesPage() {
               />
             ) : null}
 
-            {perVendorTotals.length > 0 ? (
-              <s-stack direction="block" gap="small-200">
-                <s-text color="subdued">Total Paid per Vendor (matching filter)</s-text>
-                <s-grid gridTemplateColumns="repeat(auto-fit, minmax(210px, 1fr))" gap="base">
-                  {perVendorTotals.map((row) => (
-                    <SummaryCard
-                      key={row.vendorId}
-                      label={row.vendorName}
-                      value={formatMoney(row.total, shop.currencyCode)}
-                      subtitle={`${row.count} linked expense(s)`}
-                      href={`/app/expenses?vendorId=${row.vendorId}`}
-                      icon="team"
-                      tone="vendors"
-                    />
-                  ))}
-                </s-grid>
-              </s-stack>
-            ) : null}
+            <div className="ef-expense-carousel-section">
+              <div className="ef-expense-carousel-header">
+                <div className="ef-view-toggle" role="group" aria-label="View expenses by">
+                  <span className="ef-view-toggle-label">View by:</span>
+                  <Link
+                    to={buildExpensesHref({ view: "vendor" })}
+                    className={`ef-view-toggle-btn ${filters.view === "vendor" ? "ef-view-toggle-btn--active" : ""}`}
+                    aria-current={filters.view === "vendor" ? "page" : undefined}
+                  >
+                    Vendor
+                  </Link>
+                  <Link
+                    to={buildExpensesHref({ view: "event" })}
+                    className={`ef-view-toggle-btn ${filters.view === "event" ? "ef-view-toggle-btn--active" : ""}`}
+                    aria-current={filters.view === "event" ? "page" : undefined}
+                  >
+                    Event
+                  </Link>
+                </div>
 
-            {perEventTotals.length > 0 ? (
-              <s-grid gridTemplateColumns="repeat(auto-fit, minmax(210px, 1fr))" gap="base">
-                {perEventTotals.map((row) => (
-                  <SummaryCard
-                    key={row.eventId}
-                    label={row.eventName}
-                    value={formatMoney(row.total, shop.currencyCode)}
-                    subtitle={`${row.count} expense(s)`}
-                    href={`/app/events/${row.eventId}`}
-                    icon="calendar"
-                    tone="events"
-                  />
-                ))}
-              </s-grid>
-            ) : null}
+                <div className="ef-carousel-controls">
+                  <button
+                    type="button"
+                    className="ef-carousel-btn"
+                    aria-label="Scroll carousel left"
+                    onClick={() => scrollCarousel(-260)}
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    className="ef-carousel-btn"
+                    aria-label="Scroll carousel right"
+                    onClick={() => scrollCarousel(260)}
+                  >
+                    ›
+                  </button>
+                </div>
+              </div>
+
+              <div
+                ref={carouselRef}
+                className="ef-carousel-track"
+                role="region"
+                aria-label={filters.view === "vendor" ? "Vendor expense cards" : "Event expense cards"}
+              >
+                {filters.view === "vendor" ? (
+                  <>
+                    <Link
+                      to={buildExpensesHref({ view: "vendor", vendorId: "" })}
+                      className={`ef-carousel-card ${!filters.vendorId ? "ef-carousel-card--active" : ""}`}
+                    >
+                      <span className="ef-carousel-card-title">All vendors</span>
+                      <span className="ef-carousel-card-sub">All categories</span>
+                      <span className="ef-carousel-card-amount ef-tabular">
+                        {formatMoney(allExpensesTotal, shop.currencyCode)}
+                      </span>
+                    </Link>
+                    {vendorCards.map((vc) => {
+                      const isActive = filters.vendorId === vc.id;
+                      return (
+                        <Link
+                          key={vc.id}
+                          to={buildExpensesHref({ view: "vendor", vendorId: vc.id })}
+                          className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
+                        >
+                          <span className="ef-carousel-card-title">{vc.vendorName}</span>
+                          <span className="ef-carousel-card-sub">{vc.categoryLabel}</span>
+                          <span className="ef-carousel-card-amount ef-tabular">
+                            {formatMoney(vc.totalPaid, shop.currencyCode)}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      to={buildExpensesHref({ view: "event", eventId: "" })}
+                      className={`ef-carousel-card ${!filters.eventId ? "ef-carousel-card--active" : ""}`}
+                    >
+                      <span className="ef-carousel-card-title">All events</span>
+                      <span className="ef-carousel-card-sub">All dates</span>
+                      <span className="ef-carousel-card-amount ef-tabular">
+                        {formatMoney(allExpensesTotal, shop.currencyCode)}
+                      </span>
+                    </Link>
+                    {eventCards.map((ec) => {
+                      const isActive = filters.eventId === ec.id;
+                      return (
+                        <Link
+                          key={ec.id}
+                          to={buildExpensesHref({ view: "event", eventId: ec.id })}
+                          className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
+                        >
+                          <span className="ef-carousel-card-title">{ec.name}</span>
+                          <span className="ef-carousel-card-sub">{ec.dateFormatted}</span>
+                          <span className="ef-carousel-card-amount ef-tabular">
+                            {formatMoney(ec.totalExpenses, shop.currencyCode)}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+            </div>
           </s-stack>
         </section>
 
@@ -656,8 +816,9 @@ export default function ExpensesPage() {
           action="/app/expenses"
           searchPlaceholder="Search title, description, or event..."
           searchValue={filters.q}
-          clearHref="/app/expenses"
+          clearHref={`/app/expenses?view=${filters.view}`}
           hasActiveFilters={hasActiveFilters}
+          hiddenParams={{ view: filters.view }}
           extraFilterCount={extraFilterCount}
           chips={chips}
           onClearChip={(keys) => {
