@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { Link, useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { requireAuthenticatedShop } from "../models/shop.server";
@@ -25,6 +25,7 @@ import {
 import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
+import { FormErrorBanner } from "../components/FormErrorBanner";
 import {
   AttentionChip,
   DateBlockBadge,
@@ -98,6 +99,106 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   return Response.json({ ok: false, formError: "Unsupported action." }, { status: 400 });
 };
 
+interface DashboardTaskItem {
+  id: string;
+  title: string;
+  eventId: string;
+  eventName: string;
+  dueDate: string | null;
+  priority: string;
+  status: string;
+  isOverdue: boolean;
+}
+
+function DashboardPendingTaskRow({
+  task,
+  index,
+  ianaTimezone,
+  onTaskError,
+}: {
+  task: DashboardTaskItem;
+  index: number;
+  ianaTimezone: string | null | undefined;
+  onTaskError: (message: string | null) => void;
+}) {
+  const rowFetcher = useFetcher<{ ok: boolean; toast?: string; formError?: string }>();
+  const shopify = useAppBridge();
+
+  useEffect(() => {
+    if (rowFetcher.state !== "idle") return;
+    if (rowFetcher.data?.ok && rowFetcher.data.toast) {
+      onTaskError(null);
+      shopify.toast.show(rowFetcher.data.toast);
+    } else if (rowFetcher.data && !rowFetcher.data.ok) {
+      const msg = rowFetcher.data.formError ?? "Could not update task status.";
+      onTaskError(msg);
+      shopify.toast.show(msg, { isError: true });
+    }
+  }, [rowFetcher.state, rowFetcher.data, shopify, onTaskError]);
+
+  const submittedStatus = rowFetcher.formData?.get("status");
+  const displayStatus =
+    typeof submittedStatus === "string" && submittedStatus ? submittedStatus : task.status;
+  const isDone = displayStatus === "COMPLETED";
+  const isOverdue = task.isOverdue && !isDone;
+
+  return (
+    <s-table-row>
+      <s-table-cell>
+        <span className="ef-tabular">{index + 1}</span>
+      </s-table-cell>
+      <s-table-cell>
+        <s-stack direction="inline" alignItems="center" gap="small-100">
+          {isOverdue ? <OverdueBadge /> : null}
+          <span className={isDone ? "ef-strikethrough ef-muted" : undefined}>
+            <Link to="/app/tasks" className="ef-inline-link">
+              {task.title}
+            </Link>
+          </span>
+        </s-stack>
+      </s-table-cell>
+      <s-table-cell>
+        <Link to={`/app/events/${task.eventId}`} className="ef-inline-link">
+          {task.eventName}
+        </Link>
+      </s-table-cell>
+      <s-table-cell>
+        <span className={isOverdue ? "ef-task-due--overdue" : undefined}>
+          <DateDisplay value={task.dueDate} ianaTimezone={ianaTimezone} />
+        </span>
+      </s-table-cell>
+      <s-table-cell>
+        <TaskPriorityBadge priority={task.priority} />
+      </s-table-cell>
+      <s-table-cell>
+        <TaskStatusBadge status={displayStatus} />
+      </s-table-cell>
+      <s-table-cell>
+        <label
+          className={`ef-task-done-control ${isDone ? "ef-task-done-control--checked" : ""}`}
+          title={isDone ? "Click to undo completion" : "Mark task done"}
+        >
+          <input
+            type="checkbox"
+            className="ef-task-checkbox"
+            checked={isDone}
+            aria-label={isDone ? `Undo ${task.title}` : `Mark ${task.title} done`}
+            onChange={(e) => {
+              const nextStatus = e.currentTarget.checked ? "COMPLETED" : "TODO";
+              onTaskError(null);
+              rowFetcher.submit(
+                { intent: "updateStatus", taskId: task.id, status: nextStatus },
+                { method: "post", action: "/app/tasks" },
+              );
+            }}
+          />
+          <span>{isDone ? "Done" : "Mark done"}</span>
+        </label>
+      </s-table-cell>
+    </s-table-row>
+  );
+}
+
 export default function DashboardPage() {
   const {
     shop,
@@ -116,6 +217,7 @@ export default function DashboardPage() {
     recentExpenses,
   } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ ok: boolean; toast?: string; formError?: string }>();
+  const [taskRowError, setTaskRowError] = useState<string | null>(null);
   const shopify = useAppBridge();
 
   useEffect(() => {
@@ -827,6 +929,7 @@ export default function DashboardPage() {
             actionHref="/app/tasks?status=OPEN"
             actionLabel="View all"
           />
+          {taskRowError ? <FormErrorBanner message={taskRowError} /> : null}
           {pendingTasks.length === 0 ? (
             <EmptyStateCard
               heading="No pending tasks"
@@ -845,32 +948,17 @@ export default function DashboardPage() {
                   <s-table-header>Due Date</s-table-header>
                   <s-table-header>Priority</s-table-header>
                   <s-table-header>Status</s-table-header>
+                  <s-table-header>Done</s-table-header>
                 </s-table-header-row>
                 <s-table-body>
                   {pendingTasks.map((t, idx) => (
-                    <s-table-row key={t.id}>
-                      <s-table-cell>
-                        <span className="ef-tabular">{idx + 1}</span>
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-stack direction="inline" alignItems="center" gap="small-100">
-                          {t.isOverdue ? <OverdueBadge /> : null}
-                          <s-link href="/app/tasks">{t.title}</s-link>
-                        </s-stack>
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
-                      </s-table-cell>
-                      <s-table-cell>
-                        <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
-                      </s-table-cell>
-                      <s-table-cell>
-                        <TaskPriorityBadge priority={t.priority} />
-                      </s-table-cell>
-                      <s-table-cell>
-                        <TaskStatusBadge status={t.status} />
-                      </s-table-cell>
-                    </s-table-row>
+                    <DashboardPendingTaskRow
+                      key={t.id}
+                      task={t}
+                      index={idx}
+                      ianaTimezone={shop.ianaTimezone}
+                      onTaskError={setTaskRowError}
+                    />
                   ))}
                 </s-table-body>
               </s-table>
