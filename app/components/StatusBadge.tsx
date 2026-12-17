@@ -140,6 +140,22 @@ export function EventStatusBadge({ status }: { status: string }) {
   );
 }
 
+export function EventStatusIconOnly({ status }: { status: string }) {
+  const label = EVENT_STATUS_LABELS[status] ?? status;
+  const icon = EVENT_ICONS[status] ?? "calendar";
+  const tone = EVENT_TONES[status] ?? "neutral";
+  return (
+    <span
+      className={`ef-status-icon-only ef-status-icon-only--${tone}`}
+      role="img"
+      aria-label={label}
+      title={label}
+    >
+      <s-icon type={icon} tone={tone} size="small" />
+    </span>
+  );
+}
+
 export function TaskStatusBadge({ status }: { status: string }) {
   return (
     <s-badge

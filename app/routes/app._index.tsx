@@ -21,6 +21,7 @@ import { SummaryCard } from "../components/SummaryCard";
 import {
   BookingStatusBadge,
   EventStatusBadge,
+  EventStatusIconOnly,
   ExpenseCategoryBadge,
   OverdueBadge,
   TaskPriorityBadge,
@@ -900,9 +901,9 @@ export default function DashboardPage() {
           ) : (
             <div className="ef-cal-strip">
               {upcomingCalendarEvents.map((ev) => (
-                <a
+                <Link
                   key={ev.id}
-                  href={`/app/events/${ev.id}`}
+                  to={`/app/events/${ev.id}`}
                   className="ef-cal-strip-row"
                 >
                   <div className="ef-cal-strip-main">
@@ -916,9 +917,9 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <div className="ef-cal-strip-status">
-                    <EventStatusBadge status={ev.status} />
+                    <EventStatusIconOnly status={ev.status} />
                   </div>
-                </a>
+                </Link>
               ))}
             </div>
           )}
