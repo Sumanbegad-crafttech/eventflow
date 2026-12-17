@@ -2863,7 +2863,7 @@
   content: "";
   position: absolute;
   top: 0;
-  bottom: 0;
+  bottom: 14px;
   width: 32px;
   pointer-events: none;
   z-index: 2;
@@ -2881,7 +2881,7 @@
 
 .ef-carousel-edge-btn {
   position: absolute;
-  top: 50%;
+  top: calc(50% - 6px);
   transform: translateY(-50%);
   z-index: 3;
   display: inline-flex;
@@ -2935,9 +2935,10 @@
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 2px;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  padding: 4px 2px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ef-accent-border) var(--ef-surface-muted);
+  -ms-overflow-style: auto;
 }
 
 .ef-carousel-track-inner {
@@ -2949,7 +2950,23 @@
 }
 
 .ef-carousel-track::-webkit-scrollbar {
-  display: none;
+  display: block;
+  height: 8px;
+}
+
+.ef-carousel-track::-webkit-scrollbar-track {
+  background: var(--ef-surface-muted);
+  border-radius: var(--ef-radius-pill);
+}
+
+.ef-carousel-track::-webkit-scrollbar-thumb {
+  background: var(--ef-accent-border);
+  border-radius: var(--ef-radius-pill);
+  border: 1px solid var(--ef-surface-muted);
+}
+
+.ef-carousel-track::-webkit-scrollbar-thumb:hover {
+  background: var(--ef-accent);
 }
 
 .ef-carousel-track:focus-visible {
@@ -3097,6 +3114,14 @@
 }
 
 @media (max-width: 640px) {
+  .ef-carousel-track {
+    padding-bottom: 10px;
+  }
+
+  .ef-carousel-track::-webkit-scrollbar {
+    height: 6px;
+  }
+
   .ef-carousel-card {
     flex: 0 0 185px;
   }
