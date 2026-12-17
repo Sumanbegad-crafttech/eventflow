@@ -2303,16 +2303,6 @@
   accent-color: var(--ef-success);
 }
 
-/* Vendor row payment calculation line */
-.ef-vendor-calc {
-  font-size: 0.8125rem;
-  color: var(--ef-text-subdued);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-}
-
 @media (max-width: 640px) {
   .ef-sort-control {
     min-height: 40px;

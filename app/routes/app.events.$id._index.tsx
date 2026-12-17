@@ -359,9 +359,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           serviceCategory: ev.vendor.serviceCategory,
           agreedCharge: vb?.agreedCharge ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
           paidSoFar: vb?.paidSoFar ?? "0.00",
-          pendingAmount: features.advancedMoney
-            ? (vb?.pendingAmount ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2))
-            : null,
+          pendingAmount:
+            vb?.pendingAmount ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
           linkedExpensesCount: vb?.linkedExpensesCount ?? 0,
           isFullyPaid: features.advancedMoney ? (vb?.isFullyPaid ?? false) : false,
           currencyCode: ev.currencyCode,
@@ -1958,33 +1957,15 @@ export default function EventDetailPage() {
                           currencyCode={v.currencyCode}
                         />
                       </s-stack>
-                      {v.pendingAmount !== null ? (
-                        <s-stack direction="block" gap="small-100">
-                          <s-text color="subdued">Pending</s-text>
-                          <MoneyDisplay
-                            amount={v.pendingAmount}
-                            currencyCode={v.currencyCode}
-                            emphasis={v.isFullyPaid ? "positive" : "strong"}
-                          />
-                        </s-stack>
-                      ) : null}
+                      <s-stack direction="block" gap="small-100">
+                        <s-text color="subdued">Balance to pay</s-text>
+                        <MoneyDisplay
+                          amount={v.pendingAmount}
+                          currencyCode={v.currencyCode}
+                          emphasis={v.isFullyPaid ? "positive" : "strong"}
+                        />
+                      </s-stack>
                     </s-grid>
-
-                    <div className="ef-vendor-calc">
-                      <span>
-                        Agreed {formatMoney(v.agreedCharge, v.currencyCode)} · Paid{" "}
-                        {formatMoney(v.paidSoFar, v.currencyCode)} ·{" "}
-                      </span>
-                      {v.pendingAmount !== null ? (
-                        <span>
-                          <strong>
-                            Balance {formatMoney(v.pendingAmount, v.currencyCode)} to pay
-                          </strong>
-                        </span>
-                      ) : (
-                        <LockedInlineCue label="Balance" requiredPlan="Pro" />
-                      )}
-                    </div>
 
                     {v.notes ? (
                       <s-text color="subdued">{v.notes}</s-text>

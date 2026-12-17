@@ -524,7 +524,7 @@ export default function PlansPage() {
                         {planKey === "pro" ? (
                           <>
                             <li>Everything in Growth</li>
-                            <li>Projected profit, vendor dues &amp; risk alerts</li>
+                            <li>Projected profit, total vendor dues &amp; risk alerts</li>
                             <li>Customer payments &amp; CSV export</li>
                           </>
                         ) : null}
