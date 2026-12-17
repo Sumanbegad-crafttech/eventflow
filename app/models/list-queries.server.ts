@@ -131,6 +131,28 @@ export function buildTasksWhere(params: {
   return where;
 }
 
+export type TaskSortOption = "due_date" | "priority" | "recent";
+
+const TASK_PRIORITY_RANK: Record<string, number> = {
+  HIGH: 0,
+  MEDIUM: 1,
+  LOW: 2,
+};
+
+export function normalizeTaskSort(raw?: string | null): TaskSortOption {
+  const value = raw?.trim();
+  if (value === "priority") return "priority";
+  if (value === "recent") return "recent";
+  return "due_date";
+}
+
+function compareDueDateAsc(aDue: Date | null, bDue: Date | null): number {
+  if (!aDue && !bDue) return 0;
+  if (!aDue) return 1;
+  if (!bDue) return -1;
+  return aDue.getTime() - bDue.getTime();
+}
+
 export function sortTasksPendingFirst<T extends { status: string; dueDate: Date | null }>(
   tasks: T[],
 ): T[] {
@@ -140,10 +162,53 @@ export function sortTasksPendingFirst<T extends { status: string; dueDate: Date 
     if (aCompleted !== bCompleted) {
       return aCompleted - bCompleted;
     }
-    if (!a.dueDate && !b.dueDate) return 0;
-    if (!a.dueDate) return 1;
-    if (!b.dueDate) return -1;
-    return a.dueDate.getTime() - b.dueDate.getTime();
+    return compareDueDateAsc(a.dueDate, b.dueDate);
+  });
+}
+
+export function sortTasks<
+  T extends {
+    status: string;
+    dueDate: Date | null;
+    priority?: string;
+    createdAt?: Date;
+  },
+>(tasks: T[], sort: TaskSortOption): T[] {
+  if (sort === "due_date") {
+    return sortTasksPendingFirst(tasks);
+  }
+
+  if (sort === "priority") {
+    return [...tasks].sort((a, b) => {
+      const aCompleted = a.status === "COMPLETED" ? 1 : 0;
+      const bCompleted = b.status === "COMPLETED" ? 1 : 0;
+      if (aCompleted !== bCompleted) {
+        return aCompleted - bCompleted;
+      }
+      const aRank = TASK_PRIORITY_RANK[a.priority ?? "MEDIUM"] ?? 1;
+      const bRank = TASK_PRIORITY_RANK[b.priority ?? "MEDIUM"] ?? 1;
+      if (aRank !== bRank) {
+        return aRank - bRank;
+      }
+      const dueDiff = compareDueDateAsc(a.dueDate, b.dueDate);
+      if (dueDiff !== 0) {
+        return dueDiff;
+      }
+      if (a.createdAt && b.createdAt) {
+        return a.createdAt.getTime() - b.createdAt.getTime();
+      }
+      return 0;
+    });
+  }
+
+  // "recent": newest createdAt first, tie-breaking by dueDate asc
+  return [...tasks].sort((a, b) => {
+    const aTime = a.createdAt ? a.createdAt.getTime() : 0;
+    const bTime = b.createdAt ? b.createdAt.getTime() : 0;
+    if (aTime !== bTime) {
+      return bTime - aTime;
+    }
+    return compareDueDateAsc(a.dueDate, b.dueDate);
   });
 }
 

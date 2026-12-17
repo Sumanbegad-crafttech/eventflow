@@ -164,6 +164,13 @@ export function FilterTextField({
   );
 }
 
+interface SortControlConfig {
+  name?: string;
+  label?: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+}
+
 interface ListFiltersBarProps {
   action?: string;
   searchName?: string;
@@ -179,6 +186,7 @@ interface ListFiltersBarProps {
   chips?: ActiveFilterChip[];
   onClearChip?: (clearKeys: string[]) => void;
   showApplyInPanel?: boolean;
+  sortControl?: SortControlConfig;
   children?: ReactNode;
 }
 
@@ -204,10 +212,13 @@ export function ListFiltersBar({
   chips = [],
   onClearChip,
   showApplyInPanel = false,
+  sortControl,
   children,
 }: ListFiltersBarProps) {
   const panelId = useId();
+  const sortSelectId = useId();
   const [query, setQuery] = useState(searchValue);
+  const [sortValue, setSortValue] = useState(sortControl?.value ?? "");
   const [panelOpen, setPanelOpen] = useState(extraFilterCount > 0);
   const formRef = useRef<HTMLFormElement | null>(null);
   const searchRef = useRef<(HTMLElement & { value?: string }) | null>(null);
@@ -219,6 +230,10 @@ export function ListFiltersBar({
   useEffect(() => {
     setQuery(searchValue);
   }, [searchValue]);
+
+  useEffect(() => {
+    setSortValue(sortControl?.value ?? "");
+  }, [sortControl?.value]);
 
   useEffect(() => {
     if (extraFilterCount > 0) {
@@ -416,21 +431,48 @@ export function ListFiltersBar({
                 />
               </div>
 
-              {children ? (
+              {sortControl || children ? (
                 <div className="ef-toolbar-actions">
-                  <button
-                    type="button"
-                    className="ef-filter-toggle-btn"
-                    aria-expanded={panelOpen}
-                    aria-controls={panelId}
-                    onClick={() => setPanelOpen((prev) => !prev)}
-                  >
-                    <s-icon type="filter" size="small" />
-                    <span>Filters</span>
-                    {extraFilterCount > 0 ? (
-                      <span className="ef-filter-count-badge">{extraFilterCount}</span>
-                    ) : null}
-                  </button>
+                  {sortControl ? (
+                    <label className="ef-sort-control" htmlFor={sortSelectId}>
+                      <span className="ef-sort-label">{sortControl.label ?? "Sort"}</span>
+                      <select
+                        id={sortSelectId}
+                        name={sortControl.name ?? "sort"}
+                        className="ef-sort-select"
+                        aria-label={sortControl.label ?? "Sort"}
+                        value={sortValue}
+                        onChange={(e) => {
+                          const nextVal = e.currentTarget.value;
+                          setSortValue(nextVal);
+                          dispatchSubmitRef.current({
+                            [sortControl.name ?? "sort"]: nextVal,
+                          });
+                        }}
+                      >
+                        {sortControl.options.map((opt) => (
+                          <option key={opt.value || "__default"} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                  {children ? (
+                    <button
+                      type="button"
+                      className="ef-filter-toggle-btn"
+                      aria-expanded={panelOpen}
+                      aria-controls={panelId}
+                      onClick={() => setPanelOpen((prev) => !prev)}
+                    >
+                      <s-icon type="filter" size="small" />
+                      <span>Filters</span>
+                      {extraFilterCount > 0 ? (
+                        <span className="ef-filter-count-badge">{extraFilterCount}</span>
+                      ) : null}
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>
