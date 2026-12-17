@@ -137,6 +137,7 @@ interface PageHeaderBandProps {
   primaryAction?: HeaderBandAction;
   secondaryActions?: HeaderBandAction[];
   extraActions?: ReactNode;
+  compact?: boolean;
   children?: ReactNode;
 }
 
@@ -192,12 +193,13 @@ export function PageHeaderBand({
   primaryAction,
   secondaryActions = [],
   extraActions,
+  compact = false,
   children,
 }: PageHeaderBandProps) {
   const hasActions = Boolean(primaryAction || secondaryActions.length > 0 || extraActions);
 
   return (
-    <header className="ef-header-band">
+    <header className={compact ? "ef-header-band ef-header-band--compact" : "ef-header-band"}>
       <div className="ef-header-band-top">
         <div className="ef-header-band-main">
           {eyebrow ? <p className="ef-header-band-eyebrow">{eyebrow}</p> : null}

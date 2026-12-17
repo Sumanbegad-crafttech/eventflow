@@ -171,6 +171,15 @@
   box-shadow: var(--ef-shadow-md);
 }
 
+.ef-header-band--compact {
+  padding: 16px 22px;
+}
+
+.ef-header-band--compact .ef-header-band-extra {
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
 .ef-header-band-top {
   display: flex;
   flex-wrap: wrap;
@@ -666,9 +675,14 @@
 .ef-stepper {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   flex-wrap: wrap;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.ef-stepper-arrow {
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 0.8125rem;
 }
 
 .ef-step-item {
@@ -677,7 +691,7 @@
   gap: 6px;
   font-size: 0.8125rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.84);
+  color: rgba(255, 255, 255, 0.76);
 }
 
 .ef-step-item--done {
@@ -685,17 +699,34 @@
   font-weight: 600;
 }
 
+.ef-step-item--done .ef-step-dot {
+  background: rgba(110, 231, 183, 0.16);
+}
+
 .ef-step-item--active {
   color: #ffffff;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .ef-step-item--active .ef-step-dot {
-  background: rgba(255, 255, 255, 0.18);
+  background: #ffffff;
+  color: #1e1b4b;
+  border-color: #ffffff;
 }
 
 .ef-step-item--cancelled {
   color: #fecaca;
+  font-weight: 600;
+}
+
+.ef-step-item--cancelled .ef-step-dot {
+  background: rgba(248, 113, 113, 0.24);
+  color: #fecaca;
+  border-color: #fecaca;
+}
+
+.ef-step-item--cancelled.ef-step-item--active {
+  font-weight: 700;
 }
 
 .ef-step-dot {
@@ -1072,6 +1103,10 @@
 @media (max-width: 640px) {
   .ef-header-band {
     padding: 16px;
+  }
+
+  .ef-header-band--compact {
+    padding: 14px 16px;
   }
 
   .ef-header-band-title {

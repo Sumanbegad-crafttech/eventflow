@@ -292,26 +292,8 @@ export default function BookingDetailPage() {
       {/* Top Summary & Status Progress Stepper */}
       <s-stack direction="block" gap="base">
         <PageHeaderBand
-          eyebrow={booking.shopifyOrder ? `Order ${booking.shopifyOrder.orderName}` : "Manual Booking"}
+          compact
           title={booking.customerName}
-          subtitle={`${booking.eventType} · ${booking.packageTitle}`}
-          badges={
-            <>
-              <BookingStatusBadge status={booking.status} />
-              <ShopifyPaymentBadge status={booking.shopifyOrder?.financialStatus} />
-            </>
-          }
-          meta={
-            <span className="ef-header-band-meta-item">
-              Booking ID: <code>{booking.id}</code> · Created{" "}
-              <time
-                className="ef-header-band-meta-time"
-                dateTime={typeof booking.createdAt === "string" ? booking.createdAt : undefined}
-              >
-                {formatDate(booking.createdAt, shop.ianaTimezone)}
-              </time>
-            </span>
-          }
           secondaryActions={[
             { label: "Back to Bookings", href: "/app/bookings", icon: "arrow-left" },
           ]}
@@ -335,22 +317,25 @@ export default function BookingDetailPage() {
           }
         >
           <div className="ef-stepper" aria-label="Booking progress">
-            <div
-              className={`ef-step-item ${
-                booking.status === "CANCELLED" ? "ef-step-item--cancelled" : "ef-step-item--done"
-              }`}
-            >
-              <span className="ef-step-dot">1</span>
-              <span>Booked</span>
-            </div>
-            <span aria-hidden="true">→</span>
             {booking.status === "CANCELLED" ? (
-              <div className="ef-step-item ef-step-item--cancelled">
-                <span className="ef-step-dot">×</span>
-                <span>Cancelled</span>
-              </div>
+              <>
+                <div className="ef-step-item ef-step-item--cancelled">
+                  <span className="ef-step-dot">1</span>
+                  <span>Booked</span>
+                </div>
+                <span className="ef-stepper-arrow" aria-hidden="true">→</span>
+                <div className="ef-step-item ef-step-item--cancelled ef-step-item--active">
+                  <span className="ef-step-dot">×</span>
+                  <span>Cancelled</span>
+                </div>
+              </>
             ) : (
               <>
+                <div className="ef-step-item ef-step-item--done">
+                  <span className="ef-step-dot">1</span>
+                  <span>Booked</span>
+                </div>
+                <span className="ef-stepper-arrow" aria-hidden="true">→</span>
                 <div
                   className={`ef-step-item ${
                     booking.status === "CONFIRMED" || booking.event
@@ -361,7 +346,7 @@ export default function BookingDetailPage() {
                   <span className="ef-step-dot">2</span>
                   <span>Confirmed</span>
                 </div>
-                <span aria-hidden="true">→</span>
+                <span className="ef-stepper-arrow" aria-hidden="true">→</span>
                 <div
                   className={`ef-step-item ${
                     booking.event
@@ -628,6 +613,20 @@ export default function BookingDetailPage() {
                   <s-text color="subdued">Payment Status</s-text>
                   <ShopifyPaymentBadge status={booking.shopifyOrder?.financialStatus} />
                 </s-stack>
+                <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+                  <s-text color="subdued">Booking ID</s-text>
+                  <code style={{ fontSize: "0.78rem", wordBreak: "break-all" }}>{booking.id}</code>
+                </s-stack>
+                <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                  <s-text color="subdued">Created</s-text>
+                  <DateDisplay value={booking.createdAt} ianaTimezone={shop.ianaTimezone} />
+                </s-stack>
+                {!booking.shopifyOrder ? (
+                  <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                    <s-text color="subdued">Source</s-text>
+                    <s-text>Manual Booking</s-text>
+                  </s-stack>
+                ) : null}
               </s-stack>
 
               {booking.status === "CONFIRMED" && !booking.event && !booking.eventDate ? (
