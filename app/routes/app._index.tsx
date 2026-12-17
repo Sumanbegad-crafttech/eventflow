@@ -316,9 +316,6 @@ export default function DashboardPage() {
   };
   const isUpdatingSetup = fetcher.state !== "idle";
 
-  const shopDisplayName = shop.name || shop.shopDomain.replace(".myshopify.com", "");
-  const summaryLine = `${attention.eventsNext7DaysCount} event(s) in the next 7 days · ${attention.overdueTasksCount} task(s) overdue · ${attention.pendingBookingsCount} pending booking(s)`;
-
   return (
     <s-page heading="EventFlow Dashboard" inlineSize="large">
       {showPendingPopup && attention.pendingBookingsCount > 0 && pendingBookingsPreview.length > 0 ? (
@@ -379,8 +376,7 @@ export default function DashboardPage() {
       <s-stack direction="block" gap="base">
       <PageHeaderBand
         eyebrow="EventFlow Overview"
-        title={`${greeting}, ${shopDisplayName}`}
-        subtitle={summaryLine}
+        title={greeting}
         primaryAction={{ label: "Create Event", href: "/app/events/new", icon: "plus" }}
         secondaryActions={[{ label: "View Bookings", href: "/app/bookings", icon: "order" }]}
       >

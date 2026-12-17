@@ -364,4 +364,32 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     expect(html).toContain("/app/tasks?status=OVERDUE");
     expect(html).toContain("Star Decor");
   });
+
+  it("Item 9: shows greeting without shop name or descriptive subtitle while keeping chips and buttons", async () => {
+    const dash = await getDashboardData(
+      shopId,
+      "Asia/Kolkata",
+      prisma,
+      new Date("2026-12-10T04:00:00.000Z"), // 09:30 IST -> Good morning
+    );
+    mockState.loaderData = JSON.parse(
+      JSON.stringify({
+        shop: mockState.shop,
+        ...dash,
+      }),
+    );
+
+    const html = renderToString(wrapRouter(React.createElement(DashboardPage))).replace(
+      /<!--\s*-->/g,
+      "",
+    );
+    expect(html).toContain(">Good morning</h1>");
+    expect(html).not.toContain("Good morning, Part 3 Studio");
+    expect(html).not.toContain("in the next 7 days ·");
+    expect(html).toContain("Pending Bookings");
+    expect(html).toContain("Overdue Tasks");
+    expect(html).toContain("Next 7 Days Events");
+    expect(html).toContain("Create Event");
+    expect(html).toContain("View Bookings");
+  });
 });
