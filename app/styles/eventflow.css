@@ -186,7 +186,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--ef-band-subtext);
+  color: rgba(255, 255, 255, 0.86);
 }
 
 .ef-header-band-title-row {
@@ -216,7 +216,7 @@
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.45;
-  color: var(--ef-band-subtext);
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .ef-header-band-meta {
@@ -224,15 +224,51 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  margin-top: 2px;
-  font-size: 0.8125rem;
-  color: rgba(255, 255, 255, 0.88);
+  margin-top: 4px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color-scheme: dark;
+  color: rgba(255, 255, 255, 0.86);
+  --p-color-text: rgba(255, 255, 255, 0.86);
+  --p-color-text-subdued: rgba(255, 255, 255, 0.86);
+  --p-color-icon: rgba(255, 255, 255, 0.86);
+  --p-color-text-link: #ffffff;
+  --s-color-text: rgba(255, 255, 255, 0.86);
+  --s-color-icon: rgba(255, 255, 255, 0.86);
 }
 
 .ef-header-band-meta-item {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.ef-header-band-meta s-text,
+.ef-header-band-meta s-icon {
+  color: rgba(255, 255, 255, 0.86);
+  --p-color-text: rgba(255, 255, 255, 0.86);
+  --p-color-icon: rgba(255, 255, 255, 0.86);
+  --s-color-text: rgba(255, 255, 255, 0.86);
+  --s-color-icon: rgba(255, 255, 255, 0.86);
+}
+
+.ef-header-band-meta code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 0.8em;
+}
+
+.ef-header-band-meta a,
+.ef-header-band-meta s-link {
+  color: #ffffff;
+  --p-color-text-link: #ffffff;
+  text-decoration: underline;
 }
 
 .ef-header-band-pill {
