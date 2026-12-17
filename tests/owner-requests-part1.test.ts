@@ -504,7 +504,7 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
     expect(growthHtml).toContain("Fully paid");
     expect(growthHtml).not.toContain("Balance ₹6,000.00 to pay");
 
-    // Free view: loader contains NO per-vendor balance/pendingAmount, still shows Fully paid, lock cue, and prefill works
+    // Free view: loader contains NO isFullyPaid and NO per-vendor balance/pendingAmount; compact card hides Fully paid and Balance lock cue; prefill works
     mockState.shop = {
       ...mockState.shop!,
       subscriptionPlanKey: "free",
@@ -517,16 +517,17 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
     } as never);
     expect(freeRaw.event.financials.pendingVendorPayments).toBeNull();
     expect(freeRaw.event.financials.vendorBreakdowns.every((vb) => vb.pendingAmount === null)).toBe(true);
+    expect(freeRaw.event.financials.vendorBreakdowns.every((vb) => !("isFullyPaid" in vb))).toBe(true);
+    expect("isFullyPaid" in freeRaw.event.assignedVendors[0]).toBe(false);
+    expect("isFullyPaid" in freeRaw.event.assignedVendors[1]).toBe(false);
     expect(freeRaw.event.assignedVendors[0]).toMatchObject({
       vendorName: "Ravi Decor",
       pendingAmount: null,
-      isFullyPaid: false,
     });
     expect(freeRaw.event.assignedVendors[1]).toMatchObject({
       vendorName: "Sunil Sound",
       agreedCharge: "5000.00",
       pendingAmount: null,
-      isFullyPaid: true,
     });
     // Prefill works on Free when unpaid or partially paid using loader values
     expect(
@@ -541,8 +542,11 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
       /<!--\s*-->/g,
       "",
     );
-    expect(freeHtml).toContain("Balance · Available on Pro");
-    expect(freeHtml).toContain("Fully paid");
+    expect(freeHtml).toContain("Ravi Decor");
+    expect(freeHtml).toContain("Sunil Sound");
+    expect(freeHtml).toContain("Details");
+    expect(freeHtml).not.toContain("Balance · Available on Pro");
+    expect(freeHtml).not.toContain("Fully paid");
     expect(freeHtml).not.toContain("Balance ₹6,000.00 to pay");
   });
 });
