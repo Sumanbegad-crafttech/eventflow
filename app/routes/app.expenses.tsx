@@ -83,7 +83,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     to,
   });
 
-  const [events, vendors, expenses, allShopExpenses] = await Promise.all([
+  const carouselWhere = buildExpensesListWhere({
+    shopId: shop.id,
+    q,
+    category: categoryParam,
+    from,
+    to,
+  });
+
+  const [events, vendors, expenses, carouselExpenses] = await Promise.all([
     prisma.event.findMany({
       where: { shopId: shop.id },
       orderBy: { eventDate: "asc" },
@@ -103,7 +111,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       },
     }),
     prisma.expense.findMany({
-      where: { shopId: shop.id },
+      where: carouselWhere,
       select: {
         amount: true,
         eventId: true,
@@ -112,10 +120,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }),
   ]);
 
-  const allExpensesTotal = sumDecimals(allShopExpenses.map((ex) => ex.amount)).toFixed(2);
+  const allExpensesTotal = sumDecimals(carouselExpenses.map((ex) => ex.amount)).toFixed(2);
   const allByVendor = new Map<string, Prisma.Decimal[]>();
   const allByEvent = new Map<string, Prisma.Decimal[]>();
-  for (const ex of allShopExpenses) {
+  for (const ex of carouselExpenses) {
     const evArr = allByEvent.get(ex.eventId) ?? [];
     evArr.push(ex.amount);
     allByEvent.set(ex.eventId, evArr);
@@ -707,14 +715,14 @@ export default function ExpensesPage() {
                 <div className="ef-view-toggle" role="group" aria-label="View expenses by">
                   <span className="ef-view-toggle-label">View by:</span>
                   <Link
-                    to={buildExpensesHref({ view: "vendor" })}
+                    to={buildExpensesHref({ view: "vendor", eventId: "" })}
                     className={`ef-view-toggle-btn ${filters.view === "vendor" ? "ef-view-toggle-btn--active" : ""}`}
                     aria-current={filters.view === "vendor" ? "page" : undefined}
                   >
                     Vendor
                   </Link>
                   <Link
-                    to={buildExpensesHref({ view: "event" })}
+                    to={buildExpensesHref({ view: "event", vendorId: "" })}
                     className={`ef-view-toggle-btn ${filters.view === "event" ? "ef-view-toggle-btn--active" : ""}`}
                     aria-current={filters.view === "event" ? "page" : undefined}
                   >
@@ -751,7 +759,7 @@ export default function ExpensesPage() {
                 {filters.view === "vendor" ? (
                   <>
                     <Link
-                      to={buildExpensesHref({ view: "vendor", vendorId: "" })}
+                      to={buildExpensesHref({ view: "vendor", vendorId: "", eventId: "" })}
                       className={`ef-carousel-card ${!filters.vendorId ? "ef-carousel-card--active" : ""}`}
                     >
                       <span className="ef-carousel-card-title">All vendors</span>
@@ -765,7 +773,7 @@ export default function ExpensesPage() {
                       return (
                         <Link
                           key={vc.id}
-                          to={buildExpensesHref({ view: "vendor", vendorId: vc.id })}
+                          to={buildExpensesHref({ view: "vendor", vendorId: vc.id, eventId: "" })}
                           className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
                         >
                           <span className="ef-carousel-card-title">{vc.vendorName}</span>
@@ -780,7 +788,7 @@ export default function ExpensesPage() {
                 ) : (
                   <>
                     <Link
-                      to={buildExpensesHref({ view: "event", eventId: "" })}
+                      to={buildExpensesHref({ view: "event", eventId: "", vendorId: "" })}
                       className={`ef-carousel-card ${!filters.eventId ? "ef-carousel-card--active" : ""}`}
                     >
                       <span className="ef-carousel-card-title">All events</span>
@@ -794,7 +802,7 @@ export default function ExpensesPage() {
                       return (
                         <Link
                           key={ec.id}
-                          to={buildExpensesHref({ view: "event", eventId: ec.id })}
+                          to={buildExpensesHref({ view: "event", eventId: ec.id, vendorId: "" })}
                           className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
                         >
                           <span className="ef-carousel-card-title">{ec.name}</span>

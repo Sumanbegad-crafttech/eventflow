@@ -413,17 +413,72 @@ describe("Owner Change Requests — Part 2 (Items 5-7)", () => {
       ],
     });
 
-    // Default vendor view with ?vendorId=v1 still keeps all vendor cards clickable
+    // Other shop isolation check
+    const otherShop = await prisma.shop.create({
+      data: {
+        shopDomain: "part2-other-isolated.myshopify.com",
+        name: "Other Shop",
+        currencyCode: "INR",
+        ianaTimezone: "Asia/Kolkata",
+      },
+    });
+    const otherCustomer = await prisma.customer.create({
+      data: { shopId: otherShop.id, fullName: "Other Buyer" },
+    });
+    const otherEvent = await prisma.event.create({
+      data: {
+        shopId: otherShop.id,
+        customerId: otherCustomer.id,
+        name: "Foreign Event",
+        eventType: "Party",
+        eventDate: new Date("2027-03-10T00:00:00.000Z"),
+        eventLocation: "Delhi",
+        guestCount: 20,
+        sellingAmount: new Prisma.Decimal("20000"),
+        estimatedBudget: new Prisma.Decimal("10000"),
+        currencyCode: "INR",
+      },
+    });
+    const otherVendor = await prisma.vendor.create({
+      data: {
+        shopId: otherShop.id,
+        vendorName: "Foreign Vendor",
+        businessName: "Foreign Co",
+        contactNumber: "9000000000",
+        serviceCategory: "DJ",
+        charges: new Prisma.Decimal("5000"),
+        currencyCode: "INR",
+      },
+    });
+    const otherEvVendor = await prisma.eventVendor.create({
+      data: { shopId: otherShop.id, eventId: otherEvent.id, vendorId: otherVendor.id, currencyCode: "INR" },
+    });
+    await prisma.expense.create({
+      data: {
+        shopId: otherShop.id,
+        eventId: otherEvent.id,
+        eventVendorId: otherEvVendor.id,
+        title: "Foreign Expense",
+        category: "DECORATION",
+        amount: new Prisma.Decimal("9999"),
+        currencyCode: "INR",
+        expenseDate: new Date("2027-02-27T00:00:00.000Z"),
+      },
+    });
+
+    // Default vendor view with ?vendorId=v1&category=DECORATION: toggle link to Event drops vendorId while keeping category
     const vendorViewData = await expensesLoader({
-      request: new Request(`https://app.example/app/expenses?vendorId=${v1.id}`),
+      request: new Request(`https://app.example/app/expenses?vendorId=${v1.id}&category=DECORATION`),
       params: {},
       context: {},
     } as never);
     expect(vendorViewData.filters.view).toBe("vendor");
     expect(vendorViewData.expenses).toHaveLength(1);
-    expect(vendorViewData.vendorCards.map((c) => c.vendorName)).toContain(v1.vendorName);
+    expect(vendorViewData.filteredTotal).toBe("7500.00");
+    expect(vendorViewData.allExpensesTotal).toBe("7500.00");
+    expect(vendorViewData.vendorCards.find((c) => c.id === v1.id)?.totalPaid).toBe("7500.00");
+    expect(vendorViewData.vendorCards.map((c) => c.vendorName)).not.toContain("Foreign Vendor");
     expect(vendorViewData.vendorCards.map((c) => c.vendorName)).toContain(v2.vendorName);
-    expect(vendorViewData.allExpensesTotal).toBe("10000.00");
 
     mockState.loaderData = JSON.parse(JSON.stringify(vendorViewData));
     const vendorHtml = renderToString(wrapRouter(React.createElement(ExpensesPage))).replace(
@@ -434,9 +489,10 @@ describe("Owner Change Requests — Part 2 (Items 5-7)", () => {
     expect(vendorHtml).toContain("All vendors");
     expect(vendorHtml).toContain("Lakshmi Florist");
     expect(vendorHtml).toContain("Florist");
+    expect(vendorHtml).toContain("/app/expenses?view=event&amp;category=DECORATION\"");
     expect(vendorHtml).not.toContain("Total Paid per Vendor (matching filter)");
 
-    // Event view (?view=event)
+    // Event view (?view=event&eventId=ev1): card total equals filtered list sum, toggle link to Vendor clears eventId
     const eventViewData = await expensesLoader({
       request: new Request(`https://app.example/app/expenses?view=event&eventId=${ev1.id}`),
       params: {},
@@ -444,7 +500,11 @@ describe("Owner Change Requests — Part 2 (Items 5-7)", () => {
     } as never);
     expect(eventViewData.filters.view).toBe("event");
     expect(eventViewData.expenses).toHaveLength(2);
+    expect(eventViewData.filteredTotal).toBe("10000.00");
     expect(eventViewData.eventCards).toHaveLength(1);
+    expect(eventViewData.eventCards[0].totalExpenses).toBe(eventViewData.filteredTotal);
+    expect(eventViewData.eventCards.map((c) => c.name)).not.toContain("Foreign Event");
+
     mockState.loaderData = JSON.parse(JSON.stringify(eventViewData));
     const eventHtml = renderToString(wrapRouter(React.createElement(ExpensesPage))).replace(
       /<!--\s*-->/g,
@@ -452,6 +512,8 @@ describe("Owner Change Requests — Part 2 (Items 5-7)", () => {
     );
     expect(eventHtml).toContain("All events");
     expect(eventHtml).toContain("Desai Reception");
+    expect(eventHtml).toContain(`/app/expenses?view=event&amp;eventId=${ev1.id}`);
+    expect(eventHtml).not.toContain(`vendorId=${v1.id}`);
   });
 
   it("Item 7: returns up to 3 newest pending bookings in Dashboard pendingBookingsPreview and empty when none", async () => {
