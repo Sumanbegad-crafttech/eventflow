@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { Link, useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
-import type { TaskStatus } from "@prisma/client";
+import type { TaskPriority, TaskStatus } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import {
   buildTasksWhere,
-  sortTasksPendingFirst,
+  normalizeTaskSort,
+  sortTasks,
 } from "../models/list-queries.server";
 import { createTask, deleteTask, updateTask, updateTaskStatus } from "../models/task.server";
 import { parseFormWithSchema, taskFormSchema, taskStatusEnum } from "../lib/validation.server";
@@ -65,6 +66,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const statusParam = url.searchParams.get("status")?.trim() ?? "";
   const priorityParam = url.searchParams.get("priority")?.trim() ?? "";
   const eventIdParam = url.searchParams.get("eventId")?.trim() ?? "";
+  const sort = normalizeTaskSort(url.searchParams.get("sort"));
 
   const todayStart = getShopTodayStartUtc(shop.ianaTimezone);
 
@@ -90,7 +92,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }),
   ]);
 
-  const orderedTasks = sortTasksPendingFirst(tasks);
+  const orderedTasks = sortTasks(tasks, sort);
   const serialized = orderedTasks.map((t) => ({
     id: t.id,
     title: t.title,
@@ -108,7 +110,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shop,
     events,
-    filters: { q, status: statusParam, priority: priorityParam, eventId: eventIdParam },
+    filters: { q, status: statusParam, priority: priorityParam, eventId: eventIdParam, sort },
     overdueTasks: serialized.filter((t) => t.isOverdue),
     tasks: serialized,
   };
@@ -150,7 +152,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return Response.json({
       ok: true,
       intent,
-      toast: "Task status updated.",
+      toast: parsedStatus.data === "COMPLETED" ? "Task marked done." : "Task marked pending.",
     } satisfies ActionResponse);
   }
 
@@ -196,6 +198,123 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   );
 };
 
+interface SerializedTaskRow {
+  id: string;
+  title: string;
+  description: string;
+  eventId: string;
+  eventName: string;
+  dueDate: string | null;
+  dueDateYmd: string;
+  priority: TaskPriority;
+  status: TaskStatus;
+  isOverdue: boolean;
+  relativeDueLabel: string | null;
+}
+
+function TaskRowItem({
+  task,
+  index,
+  ianaTimezone,
+  modalId,
+  onEdit,
+  onRequestDelete,
+  onActionError,
+}: {
+  task: SerializedTaskRow;
+  index: number;
+  ianaTimezone: string | null | undefined;
+  modalId: string;
+  onEdit: (task: SerializedTaskRow) => void;
+  onRequestDelete: (target: { id: string; title: string }) => void;
+  onActionError: (message: string | null) => void;
+}) {
+  const rowFetcher = useFetcher<ActionResponse>();
+  const shopify = useAppBridge();
+
+  useEffect(() => {
+    if (rowFetcher.state !== "idle") return;
+    if (rowFetcher.data?.ok && rowFetcher.data.toast) {
+      onActionError(null);
+      shopify.toast.show(rowFetcher.data.toast);
+    } else if (rowFetcher.data && !rowFetcher.data.ok && rowFetcher.data.formError) {
+      onActionError(rowFetcher.data.formError);
+      shopify.toast.show(rowFetcher.data.formError, { isError: true });
+    }
+  }, [rowFetcher.state, rowFetcher.data, shopify, onActionError]);
+
+  const submittedStatus = rowFetcher.formData?.get("status");
+  const displayStatus =
+    typeof submittedStatus === "string" && submittedStatus ? submittedStatus : task.status;
+  const isDone = displayStatus === "COMPLETED";
+  const isOverdue = task.isOverdue && !isDone;
+
+  return (
+    <div
+      className={`ef-list-card ef-task-row ${isOverdue ? "ef-list-card--overdue" : ""} ${isDone ? "ef-task-row--done" : ""}`}
+    >
+      <div className="ef-task-row-main">
+        <span className="ef-task-num ef-tabular">#{index + 1}</span>
+        <span className={`ef-task-title ${isDone ? "ef-strikethrough ef-muted" : ""}`}>
+          {task.title}
+        </span>
+        <Link to={`/app/events/${task.eventId}`} className="ef-task-event-link">
+          <s-icon type="calendar" size="small" />
+          <span>{task.eventName}</span>
+        </Link>
+        <span className={`ef-task-due ${isOverdue ? "ef-task-due--overdue" : ""}`}>
+          <s-icon type="clock" size="small" />
+          <DateDisplay value={task.dueDate} ianaTimezone={ianaTimezone} />
+          {task.relativeDueLabel ? <span>({task.relativeDueLabel})</span> : null}
+        </span>
+        <span className="ef-task-badges">
+          {isOverdue ? <OverdueBadge /> : null}
+          <TaskPriorityBadge priority={task.priority} />
+          <TaskStatusBadge status={displayStatus} />
+        </span>
+      </div>
+
+      <div className="ef-task-row-actions">
+        <s-stack direction="inline" gap="small-100">
+          <s-button variant="secondary" icon="edit" onClick={() => onEdit(task)}>
+            Edit
+          </s-button>
+          <s-button
+            variant="tertiary"
+            tone="critical"
+            commandFor={modalId}
+            command="--show"
+            onClick={() => onRequestDelete({ id: task.id, title: task.title })}
+          >
+            Delete
+          </s-button>
+        </s-stack>
+
+        <label
+          className={`ef-task-done-control ${isDone ? "ef-task-done-control--checked" : ""}`}
+          title={isDone ? "Click to undo completion" : "Mark task done"}
+        >
+          <input
+            type="checkbox"
+            className="ef-task-checkbox"
+            checked={isDone}
+            aria-label={isDone ? `Undo ${task.title}` : `Mark ${task.title} done`}
+            onChange={(e) => {
+              const nextStatus = e.currentTarget.checked ? "COMPLETED" : "TODO";
+              onActionError(null);
+              rowFetcher.submit(
+                { intent: "updateStatus", taskId: task.id, status: nextStatus },
+                { method: "post" },
+              );
+            }}
+          />
+          <span>{isDone ? "Done" : "Done"}</span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
 export default function TasksPage() {
   const { shop, events, filters, overdueTasks, tasks } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
@@ -203,6 +322,7 @@ export default function TasksPage() {
 
   const [eventFilter, setEventFilter] = useState(filters.eventId);
   const [priorityFilter, setPriorityFilter] = useState(filters.priority);
+  const [rowActionError, setRowActionError] = useState<string | null>(null);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -308,84 +428,18 @@ export default function TasksPage() {
 
   const renderTaskRows = (rows: typeof tasks, modalId: string) => (
     <s-stack direction="block" gap="small-200">
-      {rows.map((t, idx) => {
-        const isDone = t.status === "COMPLETED";
-        return (
-                <div
-                  key={t.id}
-                  className={`ef-list-card ${t.isOverdue ? "ef-list-card--overdue" : ""}`}
-                  style={isDone ? { opacity: 0.72 } : undefined}
-                >
-            <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
-              <s-stack direction="inline" alignItems="start" gap="small-200">
-                {!isDone ? (
-                  <s-button
-                    variant="secondary"
-                    icon="check-circle"
-                    accessibilityLabel={`Mark ${t.title} complete`}
-                    onClick={() =>
-                      submitForm({
-                        intent: "updateStatus",
-                        taskId: t.id,
-                        status: "COMPLETED",
-                      })
-                    }
-                  >
-                    Complete
-                  </s-button>
-                ) : (
-                  <s-badge tone="success" icon="check-circle">
-                    Done
-                  </s-badge>
-                )}
-
-                <s-stack direction="block" gap="small-100">
-                  <s-stack direction="inline" alignItems="center" gap="small-200">
-                    <s-text color="subdued">#{idx + 1}</s-text>
-                    <span className={isDone ? "ef-strikethrough ef-muted" : undefined}>
-                      <s-heading>{t.title}</s-heading>
-                    </span>
-                    {t.isOverdue ? <OverdueBadge /> : null}
-                    <TaskPriorityBadge priority={t.priority} />
-                    <TaskStatusBadge status={t.status} />
-                  </s-stack>
-
-                  <s-stack direction="inline" alignItems="center" gap="base">
-                    <s-stack direction="inline" alignItems="center" gap="small-100">
-                      <s-icon type="calendar" size="small" />
-                      <s-link href={`/app/events/${t.eventId}`}>{t.eventName}</s-link>
-                    </s-stack>
-                    <s-stack direction="inline" alignItems="center" gap="small-100">
-                      <s-icon type="clock" size="small" />
-                      <DateDisplay value={t.dueDate} ianaTimezone={shop.ianaTimezone} />
-                      {t.relativeDueLabel ? (
-                        <s-text color="subdued">({t.relativeDueLabel})</s-text>
-                      ) : null}
-                    </s-stack>
-                  </s-stack>
-
-                  {t.description ? <s-text color="subdued">{t.description}</s-text> : null}
-                </s-stack>
-              </s-stack>
-
-              <s-stack direction="inline" gap="small-100">
-                <s-button variant="secondary" icon="edit" onClick={() => openEditForm(t)}>
-                  Edit
-                </s-button>
-                <s-button
-                  variant="tertiary"
-                  tone="critical"
-                  commandFor={modalId}
-                  command="--show"
-                  onClick={() => setDeleteTarget({ id: t.id, title: t.title })}
-                >
-                  Delete
-                </s-button>
-              </s-stack>
-            </s-stack>
-          </div>
-        );
-      })}
+      {rows.map((t, idx) => (
+        <TaskRowItem
+          key={t.id}
+          task={t}
+          index={idx}
+          ianaTimezone={shop.ianaTimezone}
+          modalId={modalId}
+          onEdit={openEditForm}
+          onRequestDelete={setDeleteTarget}
+          onActionError={setRowActionError}
+        />
+      ))}
     </s-stack>
   );
 
@@ -394,6 +448,7 @@ export default function TasksPage() {
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
       ) : null}
+      {rowActionError ? <FormErrorBanner message={rowActionError} /> : null}
 
       <s-stack direction="block" gap="base">
         <PageHeaderBand
@@ -533,6 +588,16 @@ export default function TasksPage() {
           hiddenParams={{ status: filters.status }}
           extraFilterCount={extraFilterCount}
           chips={chips}
+          sortControl={{
+            name: "sort",
+            label: "Sort",
+            value: filters.sort,
+            options: [
+              { value: "due_date", label: "Due date (default)" },
+              { value: "priority", label: "Priority (High, Medium, Low)" },
+              { value: "recent", label: "Recently added" },
+            ],
+          }}
           onClearChip={(keys) => {
             if (keys.includes("eventId")) setEventFilter("");
             if (keys.includes("priority")) setPriorityFilter("");
