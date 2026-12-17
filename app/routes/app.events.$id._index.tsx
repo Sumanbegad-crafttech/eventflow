@@ -751,6 +751,8 @@ export default function EventDetailPage() {
     linkedExpensesCount: number;
     paidSoFar: string;
   } | null>(null);
+  const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
+  const triggerVendorRef = useRef<HTMLElement | null>(null);
 
   // Task inline state
   const [showTaskForm, setShowTaskForm] = useState(false);
@@ -790,6 +792,23 @@ export default function EventDetailPage() {
   useEffect(() => {
     setEventNotesInput(event.notes ?? "");
   }, [event.notes]);
+
+  const selectedVendor = selectedVendorId
+    ? event.assignedVendors.find((v) => v.id === selectedVendorId) ?? null
+    : null;
+
+  useEffect(() => {
+    if (!selectedVendor) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setSelectedVendorId(null);
+        triggerVendorRef.current?.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedVendor]);
 
   useEffect(() => {
     if (expenseFocusTick === 0 || !showExpenseForm) return;
@@ -1911,133 +1930,228 @@ export default function EventDetailPage() {
               }
             />
           ) : (
-            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(270px, 1fr))" gap="base">
+            <div className="ef-vendor-compact-grid">
               {event.assignedVendors.map((v) => (
-                <div key={v.id} className="ef-list-card">
-                  <s-stack direction="block" gap="small-200">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="small-200">
-                      <s-stack direction="inline" alignItems="center" gap="small-200">
-                        <InitialsAvatar name={v.vendorName} />
-                        <s-stack direction="block" gap="small-100">
-                          <s-heading>{v.vendorName}</s-heading>
-                          <s-text color="subdued">{v.businessName}</s-text>
-                        </s-stack>
-                      </s-stack>
-                      <VendorCategoryBadge category={v.serviceCategory} />
-                    </s-stack>
+                <div
+                  key={v.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`View details for ${v.vendorName}`}
+                  className="ef-list-card ef-vendor-compact-card"
+                  onClick={(e) => {
+                    const target = e.target as HTMLElement | null;
+                    if (target?.closest("a, s-link, button")) return;
+                    triggerVendorRef.current = e.currentTarget;
+                    setSelectedVendorId(v.id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      triggerVendorRef.current = e.currentTarget;
+                      setSelectedVendorId(v.id);
+                    }
+                  }}
+                >
+                  <div className="ef-vendor-compact-header">
+                    <div className="ef-vendor-compact-identity">
+                      <InitialsAvatar name={v.vendorName} />
+                      <div className="ef-vendor-compact-name">{v.vendorName}</div>
+                    </div>
+                    <VendorCategoryBadge category={v.serviceCategory} />
+                  </div>
 
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
-                      <s-button
-                        variant="secondary"
-                        icon="phone"
-                        href={`tel:${v.contactNumber}`}
-                      >
-                        {v.contactNumber}
-                      </s-button>
+                  <div className="ef-vendor-compact-footer">
+                    <div>
                       {v.isFullyPaid ? (
                         <s-badge tone="success" icon="check-circle">
                           Fully paid
                         </s-badge>
-                      ) : null}
-                    </s-stack>
-
-                    <s-grid gridTemplateColumns="repeat(3, minmax(0, 1fr))" gap="small-200">
-                      <s-stack direction="block" gap="small-100">
-                        <s-text color="subdued">Agreed charge</s-text>
-                        <MoneyDisplay
-                          amount={v.agreedCharge}
-                          currencyCode={v.currencyCode}
-                          emphasis="strong"
-                        />
-                      </s-stack>
-                      <s-stack direction="block" gap="small-100">
-                        <s-text color="subdued">Paid so far</s-text>
-                        <MoneyDisplay
-                          amount={v.paidSoFar}
-                          currencyCode={v.currencyCode}
-                        />
-                      </s-stack>
-                      <s-stack direction="block" gap="small-100">
-                        <s-text color="subdued">Balance to pay</s-text>
-                        <MoneyDisplay
-                          amount={v.pendingAmount}
-                          currencyCode={v.currencyCode}
-                          emphasis={v.isFullyPaid ? "positive" : "strong"}
-                        />
-                      </s-stack>
-                    </s-grid>
-
-                    {v.notes ? (
-                      <s-text color="subdued">{v.notes}</s-text>
-                    ) : null}
-
-                    <s-divider />
-
-                    <s-stack direction="inline" justifyContent="end" gap="small-100">
-                      <s-button
-                        variant="secondary"
-                        icon="receipt-rupee"
-                        onClick={() => {
-                          setEditingExpenseId(null);
-                          setExpenseVendorId(v.id);
-                          setExpenseTitle(
-                            `${v.vendorName} - ${VENDOR_CATEGORY_LABELS[v.serviceCategory] ?? v.serviceCategory}`,
-                          );
-                          setExpenseCategory(mapVendorCategoryToExpenseCategory(v.serviceCategory));
-                          setExpenseAmount(
-                            computeVendorExpensePrefillAmount(
-                              v.agreedCharge,
-                              v.paidSoFar,
-                              v.pendingAmount,
-                            ),
-                          );
-                          setExpenseDate(todayYmd);
-                          setExpenseDescription("");
-                          setShowExpenseForm(true);
-                          if (activeTab !== "all") {
-                            setActiveTab("expenses");
-                          }
-                          setExpenseFocusTick((prev) => prev + 1);
-                        }}
-                      >
-                        Add expense
-                      </s-button>
-                      <s-button
-                        variant="secondary"
-                        icon="edit"
-                        onClick={() => {
-                          setEditingEvId(v.id);
-                          setAgreedCharge(v.agreedCharge);
-                          setVendorNotes(v.notes);
-                          setShowAssignVendor(true);
-                        }}
-                      >
-                        Edit
-                      </s-button>
-                      <s-button
-                        variant="tertiary"
-                        tone="critical"
-                        commandFor="remove-vendor-modal"
-                        command="--show"
-                        onClick={() =>
-                          setRemoveVendorTarget({
-                            id: v.id,
-                            name: v.vendorName,
-                            linkedExpensesCount: v.linkedExpensesCount,
-                            paidSoFar: v.paidSoFar,
-                          })
-                        }
-                      >
-                        Remove
-                      </s-button>
-                    </s-stack>
-                  </s-stack>
+                      ) : v.pendingAmount !== null ? (
+                        <span className="ef-vendor-balance-line ef-tabular">
+                          Balance {formatMoney(v.pendingAmount, v.currencyCode)} to pay
+                        </span>
+                      ) : (
+                        <LockedInlineCue label="Balance" requiredPlan="Pro" />
+                      )}
+                    </div>
+                    <span className="ef-vendor-details-hint" aria-hidden="true">
+                      <span>Details</span>
+                      <s-icon type="chevron-right" size="small" />
+                    </span>
+                  </div>
                 </div>
               ))}
-            </s-grid>
+            </div>
           )}
             </s-stack>
           </div>
+      ) : null}
+
+      {selectedVendor ? (
+        <div
+          className="ef-vendor-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setSelectedVendorId(null);
+              triggerVendorRef.current?.focus({ preventScroll: true });
+            }
+          }}
+        >
+          <div
+            className="ef-vendor-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ef-vendor-modal-title"
+          >
+            <s-stack direction="block" gap="base">
+              <div className="ef-vendor-modal-header">
+                <s-stack direction="inline" alignItems="center" gap="small-200">
+                  <InitialsAvatar name={selectedVendor.vendorName} />
+                  <s-stack direction="block" gap="small-100">
+                    <h2 id="ef-vendor-modal-title" className="ef-section-title">
+                      {selectedVendor.vendorName}
+                    </h2>
+                    <s-text color="subdued">{selectedVendor.businessName}</s-text>
+                  </s-stack>
+                </s-stack>
+                <s-stack direction="inline" alignItems="center" gap="small-100">
+                  <VendorCategoryBadge category={selectedVendor.serviceCategory} />
+                  <button
+                    type="button"
+                    className="ef-vendor-modal-close"
+                    aria-label="Close vendor details"
+                    onClick={() => {
+                      setSelectedVendorId(null);
+                      triggerVendorRef.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    ×
+                  </button>
+                </s-stack>
+              </div>
+
+              <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
+                <s-button
+                  variant="secondary"
+                  icon="phone"
+                  href={`tel:${selectedVendor.contactNumber}`}
+                >
+                  {selectedVendor.contactNumber}
+                </s-button>
+                {selectedVendor.isFullyPaid ? (
+                  <s-badge tone="success" icon="check-circle">
+                    Fully paid
+                  </s-badge>
+                ) : null}
+              </s-stack>
+
+              <div className="ef-vendor-metrics-row">
+                <span className="ef-vendor-metric-label">Agreed charge</span>
+                <span className="ef-vendor-metric-label">Paid so far</span>
+                <span className="ef-vendor-metric-label">Balance to pay</span>
+
+                <div className="ef-vendor-metric-value">
+                  <MoneyDisplay
+                    amount={selectedVendor.agreedCharge}
+                    currencyCode={selectedVendor.currencyCode}
+                    emphasis="strong"
+                  />
+                </div>
+                <div className="ef-vendor-metric-value">
+                  <MoneyDisplay
+                    amount={selectedVendor.paidSoFar}
+                    currencyCode={selectedVendor.currencyCode}
+                  />
+                </div>
+                <div className="ef-vendor-metric-value">
+                  {selectedVendor.pendingAmount !== null ? (
+                    <MoneyDisplay
+                      amount={selectedVendor.pendingAmount}
+                      currencyCode={selectedVendor.currencyCode}
+                      emphasis={selectedVendor.isFullyPaid ? "positive" : "strong"}
+                    />
+                  ) : (
+                    <LockedInlineCue label="Balance" requiredPlan="Pro" />
+                  )}
+                </div>
+              </div>
+
+              {selectedVendor.notes ? (
+                <s-text color="subdued">{selectedVendor.notes}</s-text>
+              ) : null}
+
+              <s-divider />
+
+              <s-stack direction="inline" justifyContent="end" gap="small-100">
+                <s-button
+                  variant="secondary"
+                  icon="receipt-rupee"
+                  onClick={() => {
+                    const targetVendor = selectedVendor;
+                    setSelectedVendorId(null);
+                    setEditingExpenseId(null);
+                    setExpenseVendorId(targetVendor.id);
+                    setExpenseTitle(
+                      `${targetVendor.vendorName} - ${VENDOR_CATEGORY_LABELS[targetVendor.serviceCategory] ?? targetVendor.serviceCategory}`,
+                    );
+                    setExpenseCategory(
+                      mapVendorCategoryToExpenseCategory(targetVendor.serviceCategory),
+                    );
+                    setExpenseAmount(
+                      computeVendorExpensePrefillAmount(
+                        targetVendor.agreedCharge,
+                        targetVendor.paidSoFar,
+                        targetVendor.pendingAmount,
+                      ),
+                    );
+                    setExpenseDate(todayYmd);
+                    setExpenseDescription("");
+                    setShowExpenseForm(true);
+                    if (activeTab !== "all") {
+                      setActiveTab("expenses");
+                    }
+                    setExpenseFocusTick((prev) => prev + 1);
+                  }}
+                >
+                  Add expense
+                </s-button>
+                <s-button
+                  variant="secondary"
+                  icon="edit"
+                  onClick={() => {
+                    const targetVendor = selectedVendor;
+                    setSelectedVendorId(null);
+                    setEditingEvId(targetVendor.id);
+                    setAgreedCharge(targetVendor.agreedCharge);
+                    setVendorNotes(targetVendor.notes);
+                    setShowAssignVendor(true);
+                  }}
+                >
+                  Edit
+                </s-button>
+                <s-button
+                  variant="tertiary"
+                  tone="critical"
+                  commandFor="remove-vendor-modal"
+                  command="--show"
+                  onClick={() => {
+                    const targetVendor = selectedVendor;
+                    setRemoveVendorTarget({
+                      id: targetVendor.id,
+                      name: targetVendor.vendorName,
+                      linkedExpensesCount: targetVendor.linkedExpensesCount,
+                      paidSoFar: targetVendor.paidSoFar,
+                    });
+                    requestAnimationFrame(() => setSelectedVendorId(null));
+                  }}
+                >
+                  Remove
+                </s-button>
+              </s-stack>
+            </s-stack>
+          </div>
+        </div>
       ) : null}
 
       {showTasks ? (
