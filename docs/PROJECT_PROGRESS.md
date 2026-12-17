@@ -1,11 +1,11 @@
 # EventFlow — Project Progress
 
 > **Current State and Next Step**
-> - **Current State:** **Phase 11 (Billing & Plan Limits) COMPLETE (Batches 1–6, 2026-12-16)** on local `main` (not pushed; dev & test DBs only; test billing charges only via `BILLING_TEST_MODE=true`). Includes Free plan tweak (`calendar`, `printableSummary`, `whatsapp` included on Free), scope-free `AppInstallation` metafield for the Free-only `"Powered by EventFlow"` storefront badge, full test matrix, and Git secret scan.
-> - **Next Step:** Owner verification of test subscription checklist on dev store, fixing the known `/app/plans` 400 upgrade bug before launch, running `shopify app deploy` when ready to publish the `app_subscriptions/update` webhook and Theme App Extension, and `git push` when approved.
+> - **Current State:** **Owner Change Requests Round COMPLETE (Parts 1–3 + display/UX fixes, 2026-12-17)** on local `main` (not pushed; dev & test DBs only; `BILLING_TEST_MODE=true`). Includes Tasks priority default sort & one-click Done, Event detail compact vendor cards with Pro-gated per-vendor balance + prefill, Booking cancel confirmation & re-accept, Expenses exclusive carousel + edge arrows + auto-scroll, Dashboard pending popup + Activity & Breakdown charts + scope-safe greeting, PageHeaderBand light contrast fix, Booking detail compact stepper header, and Plans `$49/$490` / `$99/$990` pricing + redesigned cards & grouped comparison (`24` test files, `107` tests passing).
+> - **Next Step:** Owner click-by-click verification on dev store (`shopify app dev`), fixing the known `/app/plans` 400 upgrade bug before launch, running `shopify app deploy` when ready to publish config/extension updates, and `git push` when approved.
 
 **Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
-**Overall Status:** Phase 11 Complete on Local `main` (2026-12-16).
+**Overall Status:** Phase 11 + Owner Change Requests Complete on Local `main` (2026-12-17).
 
 ---
 
