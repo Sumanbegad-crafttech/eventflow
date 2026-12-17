@@ -1966,19 +1966,21 @@ export default function EventDetailPage() {
                   </div>
 
                   <div className="ef-vendor-compact-footer">
-                    <div>
-                      {v.isFullyPaid ? (
-                        <s-badge tone="success" icon="check-circle">
-                          Fully paid
-                        </s-badge>
-                      ) : v.pendingAmount !== null ? (
-                        <span className="ef-vendor-balance-line ef-tabular">
-                          Balance {formatMoney(v.pendingAmount, v.currencyCode)} to pay
-                        </span>
-                      ) : (
-                        <LockedInlineCue label="Balance" requiredPlan="Pro" />
-                      )}
-                    </div>
+                    {planContext.planKey !== "free" ? (
+                      <div>
+                        {v.isFullyPaid ? (
+                          <s-badge tone="success" icon="check-circle">
+                            Fully paid
+                          </s-badge>
+                        ) : v.pendingAmount !== null ? (
+                          <span className="ef-vendor-balance-line ef-tabular">
+                            Balance {formatMoney(v.pendingAmount, v.currencyCode)} to pay
+                          </span>
+                        ) : (
+                          <LockedInlineCue label="Balance" requiredPlan="Pro" />
+                        )}
+                      </div>
+                    ) : null}
                     <span className="ef-vendor-details-hint" aria-hidden="true">
                       <span>Details</span>
                       <s-icon type="chevron-right" size="small" />
