@@ -125,8 +125,8 @@ export const PLAN_DEFINITIONS: Record<PlanKey, PlanDefinition> = {
     key: "growth",
     name: "Growth",
     tagline: "For active planners managing regular client bookings & vendors",
-    monthlyPriceUsd: 19,
-    yearlyPriceUsd: 190,
+    monthlyPriceUsd: 49,
+    yearlyPriceUsd: 490,
     trialDays: 14,
     limits: {
       activeEvents: 15,
@@ -149,8 +149,8 @@ export const PLAN_DEFINITIONS: Record<PlanKey, PlanDefinition> = {
     key: "pro",
     name: "Pro",
     tagline: "Full financial visibility, calendar, exports, and unlimited events",
-    monthlyPriceUsd: 39,
-    yearlyPriceUsd: 390,
+    monthlyPriceUsd: 99,
+    yearlyPriceUsd: 990,
     trialDays: 14,
     limits: {
       activeEvents: null,

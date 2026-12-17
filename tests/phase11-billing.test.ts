@@ -115,20 +115,20 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
     expect(PLAN_DEFINITIONS.free.monthlyPriceUsd).toBe(0);
     expect(PLAN_DEFINITIONS.free.limits).toEqual({ activeEvents: 2, vendors: 10 });
 
-    expect(PLAN_DEFINITIONS.growth.monthlyPriceUsd).toBe(19);
-    expect(PLAN_DEFINITIONS.growth.yearlyPriceUsd).toBe(190);
+    expect(PLAN_DEFINITIONS.growth.monthlyPriceUsd).toBe(49);
+    expect(PLAN_DEFINITIONS.growth.yearlyPriceUsd).toBe(490);
     expect(PLAN_DEFINITIONS.growth.trialDays).toBe(14);
     expect(PLAN_DEFINITIONS.growth.limits).toEqual({ activeEvents: 15, vendors: null });
 
-    expect(PLAN_DEFINITIONS.pro.monthlyPriceUsd).toBe(39);
-    expect(PLAN_DEFINITIONS.pro.yearlyPriceUsd).toBe(390);
+    expect(PLAN_DEFINITIONS.pro.monthlyPriceUsd).toBe(99);
+    expect(PLAN_DEFINITIONS.pro.yearlyPriceUsd).toBe(990);
     expect(PLAN_DEFINITIONS.pro.trialDays).toBe(14);
     expect(PLAN_DEFINITIONS.pro.limits).toEqual({ activeEvents: null, vendors: null });
 
-    expect(getDiscountedPrice(19, true)).toBe(13.3);
-    expect(getDiscountedPrice(190, true)).toBe(133);
-    expect(getDiscountedPrice(39, true)).toBe(27.3);
-    expect(getDiscountedPrice(390, false)).toBe(390);
+    expect(getDiscountedPrice(49, true)).toBe(34.3);
+    expect(getDiscountedPrice(490, true)).toBe(343);
+    expect(getDiscountedPrice(99, true)).toBe(69.3);
+    expect(getDiscountedPrice(990, false)).toBe(990);
 
     expect(COMING_SOON_FEATURES.customTemplates).toBe(true);
     expect(isFeatureImplemented("customTemplates")).toBe(false);
@@ -385,7 +385,7 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
           };
         };
       }>;
-      expect(lineItems[0].plan.appRecurringPricingDetails.price.amount).toBe(390);
+      expect(lineItems[0].plan.appRecurringPricingDetails.price.amount).toBe(990);
       expect(lineItems[0].plan.appRecurringPricingDetails.interval).toBe("ANNUAL");
       expect(lineItems[0].plan.appRecurringPricingDetails.discount).toEqual({
         durationLimitInIntervals: 1,

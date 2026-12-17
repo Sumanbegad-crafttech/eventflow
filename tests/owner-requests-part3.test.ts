@@ -32,6 +32,14 @@ vi.mock("../app/db.server", () => ({
 vi.mock("../app/models/shop.server", () => ({
   requireAuthenticatedShop: async () => ({
     shop: mockState.shop,
+    billing: {
+      planKey: (mockState.shop?.subscriptionPlanKey as "free" | "growth" | "pro") ?? "free",
+      subscriptionStatus: mockState.shop?.subscriptionStatus ?? "FREE",
+      subscriptionInterval: null,
+      subscriptionTrialEndsAt: null,
+      subscriptionCheckedAt: null,
+      foundingDiscountApplied: false,
+    },
     admin: {},
     redirect: (to: string) => new Response(null, { status: 302, headers: { Location: to } }),
   }),
@@ -63,6 +71,7 @@ vi.mock("@shopify/app-bridge-react", () => ({
 }));
 
 import DashboardPage from "../app/routes/app._index";
+import PlansPage, { loader as plansLoader } from "../app/routes/app.plans";
 import { loader as bookingsListLoader } from "../app/routes/app.bookings._index";
 
 const prisma = new PrismaClient({
@@ -391,5 +400,23 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     expect(html).toContain("Next 7 Days Events");
     expect(html).toContain("Create Event");
     expect(html).toContain("View Bookings");
+  });
+
+  it("Item 10: sets Growth ($49/$490) and Pro ($99/$990) prices with 30% founding discount on Plans page", async () => {
+    const plansRaw = await plansLoader({
+      request: new Request("https://app.example/app/plans"),
+      params: {},
+      context: {},
+    } as never);
+    mockState.loaderData = JSON.parse(JSON.stringify(plansRaw));
+
+    const html = renderToString(wrapRouter(React.createElement(PlansPage))).replace(
+      /<!--\s*-->/g,
+      "",
+    );
+    expect(html).toContain("$34.30");
+    expect(html).toContain("$49");
+    expect(html).toContain("$69.30");
+    expect(html).toContain("$99");
   });
 });

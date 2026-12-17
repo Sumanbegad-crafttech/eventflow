@@ -482,7 +482,10 @@ export default function PlansPage() {
 
                       <div className="ef-plan-price-row">
                         <span className="ef-plan-price">
-                          ${showDiscount ? discountedPrice : basePrice}
+                          $
+                          {Number.isInteger(showDiscount ? discountedPrice : basePrice)
+                            ? String(showDiscount ? discountedPrice : basePrice)
+                            : (showDiscount ? discountedPrice : basePrice).toFixed(2)}
                         </span>
                         {showDiscount && basePrice > 0 ? (
                           <span className="ef-plan-strike">${basePrice}</span>
