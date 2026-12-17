@@ -593,8 +593,8 @@ export default function TasksPage() {
             label: "Sort",
             value: filters.sort,
             options: [
-              { value: "due_date", label: "Due date (default)" },
-              { value: "priority", label: "Priority (High, Medium, Low)" },
+              { value: "priority", label: "Priority (default)" },
+              { value: "due_date", label: "Due date" },
               { value: "recent", label: "Recently added" },
             ],
           }}

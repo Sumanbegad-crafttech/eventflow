@@ -141,9 +141,9 @@ const TASK_PRIORITY_RANK: Record<string, number> = {
 
 export function normalizeTaskSort(raw?: string | null): TaskSortOption {
   const value = raw?.trim();
-  if (value === "priority") return "priority";
+  if (value === "due_date") return "due_date";
   if (value === "recent") return "recent";
-  return "due_date";
+  return "priority";
 }
 
 function compareDueDateAsc(aDue: Date | null, bDue: Date | null): number {
