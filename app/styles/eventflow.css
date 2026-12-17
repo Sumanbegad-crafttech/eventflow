@@ -2669,6 +2669,13 @@
 }
 
 /* Expenses Vendor / Event Carousel */
+.ef-expense-summary-card,
+.ef-recorded-expenses-card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
 .ef-recorded-expenses-card {
   scroll-margin-top: 16px;
 }
@@ -2677,6 +2684,9 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .ef-expense-carousel-header {
@@ -2734,6 +2744,9 @@
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .ef-carousel-viewport--fade-left::before,
@@ -2776,7 +2789,13 @@
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(15, 18, 34, 0.16);
   transition: border-color var(--ef-transition), background-color var(--ef-transition),
-    box-shadow var(--ef-transition);
+    box-shadow var(--ef-transition), opacity var(--ef-transition);
+}
+
+.ef-carousel-edge-btn--hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .ef-carousel-edge-btn--prev {
@@ -2799,16 +2818,25 @@
 }
 
 .ef-carousel-track {
-  display: flex;
-  align-items: stretch;
-  gap: 12px;
+  display: block;
+  flex: 1 1 0%;
+  min-width: 0;
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
-  scroll-snap-type: x proximity;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   padding: 4px 2px;
   scrollbar-width: none;
   -ms-overflow-style: none;
+}
+
+.ef-carousel-track-inner {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: max-content;
+  min-width: 100%;
 }
 
 .ef-carousel-track::-webkit-scrollbar {

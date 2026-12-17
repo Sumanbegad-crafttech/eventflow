@@ -76,12 +76,12 @@ describe("Phase 7 Display Helpers", () => {
       computeCarouselArrowVisibility({ scrollLeft: 200, scrollWidth: 900, clientWidth: 400 }),
     ).toEqual({ showLeft: true, showRight: true });
 
-    // At far right end (and within 2px tolerance): only left arrow visible
+    // At far right end (and within 1px tolerance): only left arrow visible
     expect(
       computeCarouselArrowVisibility({ scrollLeft: 500, scrollWidth: 900, clientWidth: 400 }),
     ).toEqual({ showLeft: true, showRight: false });
     expect(
-      computeCarouselArrowVisibility({ scrollLeft: 498.5, scrollWidth: 900, clientWidth: 400 }),
+      computeCarouselArrowVisibility({ scrollLeft: 499.2, scrollWidth: 900, clientWidth: 400 }),
     ).toEqual({ showLeft: true, showRight: false });
 
     // Cards fit inside viewport: neither arrow visible

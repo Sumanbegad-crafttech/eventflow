@@ -204,13 +204,13 @@ export interface CarouselArrowVisibility {
 /**
  * Computes left/right carousel arrow visibility from scroll geometry.
  * Starts hidden when cards fit without overflow; hides left at start
- * and hides right at the far end (with a 2px DPR tolerance).
+ * and hides right at the far end (with a 1px tolerance for fractional pixels).
  */
 export function computeCarouselArrowVisibility({
   scrollLeft,
   scrollWidth,
   clientWidth,
-  threshold = 2,
+  threshold = 1,
 }: {
   scrollLeft: number;
   scrollWidth: number;
@@ -228,7 +228,91 @@ export function computeCarouselArrowVisibility({
     : 0;
   return {
     showLeft: clampedScrollLeft > threshold,
-    showRight: clampedScrollLeft < maxScrollLeft - threshold,
+    showRight: clampedScrollLeft + safeClientWidth < safeScrollWidth - threshold,
+  };
+}
+
+export interface CarouselObserverHost {
+  scroller: {
+    scrollLeft: number;
+    scrollWidth: number;
+    clientWidth: number;
+    addEventListener(type: string, listener: () => void, options?: { passive?: boolean }): void;
+    removeEventListener(type: string, listener: () => void): void;
+  };
+  content?: unknown;
+  onMeasure: () => void;
+  targetWindow?: {
+    addEventListener(type: string, listener: () => void): void;
+    removeEventListener(type: string, listener: () => void): void;
+    requestAnimationFrame?(cb: () => void): number;
+    cancelAnimationFrame?(id: number): void;
+  };
+  targetDocument?: {
+    fonts?: {
+      ready?: Promise<unknown>;
+    };
+  };
+  ResizeObserverImpl?: new (cb: () => void) => {
+    observe(target: unknown): void;
+    disconnect(): void;
+  };
+}
+
+/**
+ * Binds scroll, scrollend, ResizeObserver (scroller + content), rAF, window resize/load,
+ * and document.fonts.ready listeners to keep carousel arrows synced with layout.
+ */
+export function observeCarouselScroll({
+  scroller,
+  content,
+  onMeasure,
+  targetWindow,
+  targetDocument,
+  ResizeObserverImpl,
+}: CarouselObserverHost): () => void {
+  let disposed = false;
+  const safeMeasure = () => {
+    if (!disposed) {
+      onMeasure();
+    }
+  };
+
+  safeMeasure();
+
+  let rafId: number | null = null;
+  if (targetWindow?.requestAnimationFrame) {
+    rafId = targetWindow.requestAnimationFrame(safeMeasure);
+  }
+
+  scroller.addEventListener("scroll", safeMeasure, { passive: true });
+  scroller.addEventListener("scrollend", safeMeasure, { passive: true });
+  targetWindow?.addEventListener("resize", safeMeasure);
+  targetWindow?.addEventListener("load", safeMeasure);
+
+  if (targetDocument?.fonts?.ready) {
+    void targetDocument.fonts.ready.then(safeMeasure);
+  }
+
+  let observer: { observe(target: unknown): void; disconnect(): void } | null = null;
+  if (ResizeObserverImpl) {
+    observer = new ResizeObserverImpl(safeMeasure);
+    observer.observe(scroller);
+    if (content) {
+      observer.observe(content);
+    }
+  }
+
+  return () => {
+    disposed = true;
+    if (rafId !== null && targetWindow?.cancelAnimationFrame) {
+      targetWindow.cancelAnimationFrame(rafId);
+    }
+    scroller.removeEventListener("scroll", safeMeasure);
+    scroller.removeEventListener("scrollend", safeMeasure);
+    targetWindow?.removeEventListener("resize", safeMeasure);
+    targetWindow?.removeEventListener("load", safeMeasure);
+    observer?.disconnect();
   };
 }
 

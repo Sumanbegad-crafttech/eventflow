@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Link, useFetcher, useLoaderData } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { Prisma } from "@prisma/client";
@@ -43,14 +43,8 @@ import { ConfirmModal } from "../components/ConfirmModal";
 import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 import { LockedInlineCue } from "../components/PlanLock";
 import { CategoryBreakdownChart, type CategoryDatum } from "../components/MiniCharts";
-import {
-  computeCarouselArrowVisibility,
-  computeCarouselScrollStep,
-  getReducedMotionScrollBehavior,
-} from "../lib/display-helpers";
-
-const useIsomorphicLayoutEffect =
-  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+import { ExpensesCarousel } from "../components/ExpensesCarousel";
+import { getReducedMotionScrollBehavior } from "../lib/display-helpers";
 
 const EXPENSE_CHART_TONES: Record<string, CategoryDatum["tone"]> = {
   DECORATION: "accent",
@@ -356,9 +350,9 @@ export default function ExpensesPage() {
   } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
-  const carouselRef = useRef<HTMLDivElement | null>(null);
   const recordedExpensesRef = useRef<HTMLElement | null>(null);
   const pendingScrollToListRef = useRef(false);
+  const [carouselResetNonce, setCarouselResetNonce] = useState(0);
 
   const [eventFilter, setEventFilter] = useState(filters.eventId);
   const [vendorFilter, setVendorFilter] = useState(filters.vendorId);
@@ -546,65 +540,10 @@ export default function ExpensesPage() {
     return qs ? `/app/expenses?${qs}` : "/app/expenses";
   };
 
-  const [arrowVisibility, setArrowVisibility] = useState({
-    showLeft: false,
-    showRight: false,
-  });
-
-  const updateCarouselScrollState = useCallback(() => {
-    const el = carouselRef.current;
-    if (!el) {
-      setArrowVisibility({ showLeft: false, showRight: false });
-      return;
-    }
-    const next = computeCarouselArrowVisibility({
-      scrollLeft: el.scrollLeft,
-      scrollWidth: el.scrollWidth,
-      clientWidth: el.clientWidth,
-    });
-    setArrowVisibility((prev) =>
-      prev.showLeft === next.showLeft && prev.showRight === next.showRight ? prev : next,
-    );
-  }, []);
-
-  useIsomorphicLayoutEffect(() => {
-    const el = carouselRef.current;
-    if (el) {
-      el.scrollLeft = 0;
-    }
-  }, [
-    filters.view,
-    filters.vendorId,
-    filters.eventId,
-    filters.q,
-    filters.category,
-    filters.from,
-    filters.to,
-  ]);
-
-  useIsomorphicLayoutEffect(() => {
-    updateCarouselScrollState();
-    window.addEventListener("resize", updateCarouselScrollState);
-    const el = carouselRef.current;
-    let observer: ResizeObserver | null = null;
-    if (el && typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(updateCarouselScrollState);
-      observer.observe(el);
-    }
-    return () => {
-      window.removeEventListener("resize", updateCarouselScrollState);
-      observer?.disconnect();
-    };
-  }, [updateCarouselScrollState, filters.view, vendorCards, eventCards]);
-
   useEffect(() => {
     if (!pendingScrollToListRef.current) return;
     pendingScrollToListRef.current = false;
-    const el = carouselRef.current;
-    if (el) {
-      el.scrollLeft = 0;
-      updateCarouselScrollState();
-    }
+    setCarouselResetNonce((n) => n + 1);
     const target = recordedExpensesRef.current;
     if (!target || typeof window === "undefined") return;
     const prefersReducedMotion =
@@ -615,7 +554,7 @@ export default function ExpensesPage() {
       target.scrollIntoView({ behavior, block: "start" });
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [expenses, filters.view, filters.vendorId, filters.eventId, updateCarouselScrollState]);
+  }, [expenses, filters.view, filters.vendorId, filters.eventId]);
 
   const handleViewToggleClick = () => {
     pendingScrollToListRef.current = false;
@@ -625,20 +564,16 @@ export default function ExpensesPage() {
     pendingScrollToListRef.current = true;
   };
 
-  const scrollCarousel = (direction: -1 | 1) => {
-    const el = carouselRef.current;
-    if (!el) return;
-    const firstCard = el.querySelector<HTMLElement>(".ef-carousel-card");
-    const step = computeCarouselScrollStep(firstCard?.offsetWidth);
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollBy({
-      left: direction * step,
-      behavior: getReducedMotionScrollBehavior(prefersReducedMotion),
-    });
-  };
+  const carouselResetKey = [
+    filters.view,
+    filters.vendorId,
+    filters.eventId,
+    filters.q,
+    filters.category,
+    filters.from,
+    filters.to,
+    carouselResetNonce,
+  ].join("|");
 
   const topCategory = categoryBreakdown[0] ?? null;
 
@@ -771,11 +706,7 @@ export default function ExpensesPage() {
           </div>
         ) : null}
 
-        <section
-          ref={recordedExpensesRef}
-          id="recorded-expenses"
-          className="ef-card ef-recorded-expenses-card"
-        >
+        <section className="ef-card ef-expense-summary-card">
           <s-stack direction="block" gap="base">
             <SectionHeader
               title="Expense Summary"
@@ -813,135 +744,19 @@ export default function ExpensesPage() {
               />
             ) : null}
 
-            <div className="ef-expense-carousel-section">
-              <div className="ef-expense-carousel-header">
-                <div className="ef-view-toggle" role="group" aria-label="View expenses by">
-                  <span className="ef-view-toggle-label">View by:</span>
-                  <Link
-                    to={buildExpensesHref({ view: "vendor", eventId: "" })}
-                    preventScrollReset
-                    onClick={handleViewToggleClick}
-                    className={`ef-view-toggle-btn ${filters.view === "vendor" ? "ef-view-toggle-btn--active" : ""}`}
-                    aria-current={filters.view === "vendor" ? "page" : undefined}
-                  >
-                    Vendor
-                  </Link>
-                  <Link
-                    to={buildExpensesHref({ view: "event", vendorId: "" })}
-                    preventScrollReset
-                    onClick={handleViewToggleClick}
-                    className={`ef-view-toggle-btn ${filters.view === "event" ? "ef-view-toggle-btn--active" : ""}`}
-                    aria-current={filters.view === "event" ? "page" : undefined}
-                  >
-                    Event
-                  </Link>
-                </div>
-              </div>
-
-              <div
-                className={`ef-carousel-viewport ${arrowVisibility.showLeft ? "ef-carousel-viewport--fade-left" : ""} ${arrowVisibility.showRight ? "ef-carousel-viewport--fade-right" : ""}`}
-              >
-                {arrowVisibility.showLeft ? (
-                  <button
-                    type="button"
-                    className="ef-carousel-edge-btn ef-carousel-edge-btn--prev"
-                    aria-label="Previous"
-                    title="Previous"
-                    onClick={() => scrollCarousel(-1)}
-                  >
-                    ‹
-                  </button>
-                ) : null}
-
-                <div
-                  ref={carouselRef}
-                  className="ef-carousel-track"
-                  role="region"
-                  aria-label={filters.view === "vendor" ? "Vendor expense cards" : "Event expense cards"}
-                  onScroll={updateCarouselScrollState}
-                >
-                  {filters.view === "vendor" ? (
-                    <>
-                      <Link
-                        to={buildExpensesHref({ view: "vendor", vendorId: "", eventId: "" })}
-                        preventScrollReset
-                        onClick={handleCarouselCardClick}
-                        className={`ef-carousel-card ${!filters.vendorId ? "ef-carousel-card--active" : ""}`}
-                      >
-                        <span className="ef-carousel-card-title">All vendors</span>
-                        <span className="ef-carousel-card-sub">All categories</span>
-                        <span className="ef-carousel-card-amount ef-tabular">
-                          {formatMoney(allExpensesTotal, shop.currencyCode)}
-                        </span>
-                      </Link>
-                      {vendorCards.map((vc) => {
-                        const isActive = filters.vendorId === vc.id;
-                        return (
-                          <Link
-                            key={vc.id}
-                            to={buildExpensesHref({ view: "vendor", vendorId: vc.id, eventId: "" })}
-                            preventScrollReset
-                            onClick={handleCarouselCardClick}
-                            className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
-                          >
-                            <span className="ef-carousel-card-title">{vc.vendorName}</span>
-                            <span className="ef-carousel-card-sub">{vc.categoryLabel}</span>
-                            <span className="ef-carousel-card-amount ef-tabular">
-                              {formatMoney(vc.totalPaid, shop.currencyCode)}
-                            </span>
-                          </Link>
-                        );
-                      })}
-                    </>
-                  ) : (
-                    <>
-                      <Link
-                        to={buildExpensesHref({ view: "event", eventId: "", vendorId: "" })}
-                        preventScrollReset
-                        onClick={handleCarouselCardClick}
-                        className={`ef-carousel-card ${!filters.eventId ? "ef-carousel-card--active" : ""}`}
-                      >
-                        <span className="ef-carousel-card-title">All events</span>
-                        <span className="ef-carousel-card-sub">All dates</span>
-                        <span className="ef-carousel-card-amount ef-tabular">
-                          {formatMoney(allExpensesTotal, shop.currencyCode)}
-                        </span>
-                      </Link>
-                      {eventCards.map((ec) => {
-                        const isActive = filters.eventId === ec.id;
-                        return (
-                          <Link
-                            key={ec.id}
-                            to={buildExpensesHref({ view: "event", eventId: ec.id, vendorId: "" })}
-                            preventScrollReset
-                            onClick={handleCarouselCardClick}
-                            className={`ef-carousel-card ${isActive ? "ef-carousel-card--active" : ""}`}
-                          >
-                            <span className="ef-carousel-card-title">{ec.name}</span>
-                            <span className="ef-carousel-card-sub">{ec.dateFormatted}</span>
-                            <span className="ef-carousel-card-amount ef-tabular">
-                              {formatMoney(ec.totalExpenses, shop.currencyCode)}
-                            </span>
-                          </Link>
-                        );
-                      })}
-                    </>
-                  )}
-                </div>
-
-                {arrowVisibility.showRight ? (
-                  <button
-                    type="button"
-                    className="ef-carousel-edge-btn ef-carousel-edge-btn--next"
-                    aria-label="Next"
-                    title="Next"
-                    onClick={() => scrollCarousel(1)}
-                  >
-                    ›
-                  </button>
-                ) : null}
-              </div>
-            </div>
+            <ExpensesCarousel
+              view={filters.view === "event" ? "event" : "vendor"}
+              activeVendorId={filters.vendorId}
+              activeEventId={filters.eventId}
+              resetKey={carouselResetKey}
+              allExpensesTotal={allExpensesTotal}
+              currencyCode={shop.currencyCode}
+              vendorCards={vendorCards}
+              eventCards={eventCards}
+              buildHref={buildExpensesHref}
+              onViewToggleClick={handleViewToggleClick}
+              onCardClick={handleCarouselCardClick}
+            />
           </s-stack>
         </section>
 
