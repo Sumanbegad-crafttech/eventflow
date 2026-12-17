@@ -70,9 +70,9 @@ export const PLAN_FEATURE_LABELS: Record<
     description: "Clean storefront booking form without EventFlow branding",
   },
   advancedMoney: {
-    label: "Projected profit, total vendor dues & risk alerts",
+    label: "Projected profit, vendor dues & risk alerts",
     description:
-      "Projected profit, cross-event pending vendor totals, and events-at-risk",
+      "Projected profit, per-vendor balances & pending payouts, and events-at-risk",
   },
   customerPayments: {
     label: "Customer payments & balance due tracking",

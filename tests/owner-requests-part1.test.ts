@@ -365,7 +365,7 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
     expect(afterReload.map((t) => t.id)).toEqual(["b"]);
   });
 
-  it("Item 3 & 4: shows per-vendor Balance to pay & Fully paid on Free and Pro, keeps aggregated pending Pro-gated, and uses standard charge when agreedCharge is null", async () => {
+  it("Item 3 & 4 (Part A & B): renders compact vendor cards, gates per-vendor balance to Pro in loaders, keeps Fully paid & prefill on Free/Growth/Pro", async () => {
     expect(computeVendorExpensePrefillAmount("10000.00", "0.00", null)).toBe("10000.00");
     expect(computeVendorExpensePrefillAmount("10000.00", "4000.00", null)).toBe("6000.00");
     expect(computeVendorExpensePrefillAmount("10000.00", "10000.00", null)).toBe("");
@@ -440,7 +440,7 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
       ],
     });
 
-    // Pro view: sees Balance to pay, aggregated pendingVendorPayments, Fully paid for Sunil only
+    // Pro view: loader includes per-vendor pendingAmount & aggregated pendingVendorPayments, compact card shows Balance ₹6,000.00 to pay & Fully paid
     mockState.routeParams = { id: eventId };
     const proRaw = await eventDetailLoader({
       request: new Request(`https://app.example/app/events/${eventId}`),
@@ -448,6 +448,7 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
       context: {},
     } as never);
     expect(proRaw.event.financials.pendingVendorPayments).toBe("6000.00");
+    expect(proRaw.event.financials.vendorBreakdowns[0].pendingAmount).toBe("6000.00");
     expect(proRaw.event.assignedVendors[0]).toMatchObject({
       vendorName: "Ravi Decor",
       pendingAmount: "6000.00",
@@ -460,13 +461,50 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
       isFullyPaid: true,
     });
     mockState.loaderData = JSON.parse(JSON.stringify(proRaw));
-    const proHtml = renderToString(wrapRouter(React.createElement(EventDetailPage)));
-    expect(proHtml).toContain("Balance to pay");
-    expect(proHtml).toContain("6,000.00");
+    const proHtml = renderToString(wrapRouter(React.createElement(EventDetailPage))).replace(
+      /<!--\s*-->/g,
+      "",
+    );
+    expect(proHtml).toContain("ef-vendor-compact-grid");
+    expect(proHtml).toContain("Balance ₹6,000.00 to pay");
     expect(proHtml).toContain("Fully paid");
+    expect(proHtml).toContain("Details");
     expect(proHtml).not.toContain("ef-vendor-calc");
 
-    // Free view: still sees per-vendor Balance to pay & Fully paid badge, while aggregated pendingVendorPayments stays null
+    // Growth view: loader contains NO per-vendor balance/pendingAmount, still shows Fully paid & Balance · Available on Pro
+    mockState.shop = {
+      ...mockState.shop!,
+      subscriptionPlanKey: "growth",
+      subscriptionStatus: "ACTIVE",
+    };
+    const growthRaw = await eventDetailLoader({
+      request: new Request(`https://app.example/app/events/${eventId}`),
+      params: { id: eventId },
+      context: {},
+    } as never);
+    expect(growthRaw.event.financials.pendingVendorPayments).toBeNull();
+    expect(growthRaw.event.financials.vendorBreakdowns.every((vb) => vb.pendingAmount === null)).toBe(true);
+    expect(growthRaw.event.assignedVendors[0]).toMatchObject({
+      vendorName: "Ravi Decor",
+      pendingAmount: null,
+      isFullyPaid: false,
+    });
+    expect(growthRaw.event.assignedVendors[1]).toMatchObject({
+      vendorName: "Sunil Sound",
+      agreedCharge: "5000.00",
+      pendingAmount: null,
+      isFullyPaid: true,
+    });
+    mockState.loaderData = JSON.parse(JSON.stringify(growthRaw));
+    const growthHtml = renderToString(wrapRouter(React.createElement(EventDetailPage))).replace(
+      /<!--\s*-->/g,
+      "",
+    );
+    expect(growthHtml).toContain("Balance · Available on Pro");
+    expect(growthHtml).toContain("Fully paid");
+    expect(growthHtml).not.toContain("Balance ₹6,000.00 to pay");
+
+    // Free view: loader contains NO per-vendor balance/pendingAmount, still shows Fully paid, lock cue, and prefill works
     mockState.shop = {
       ...mockState.shop!,
       subscriptionPlanKey: "free",
@@ -478,22 +516,33 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
       context: {},
     } as never);
     expect(freeRaw.event.financials.pendingVendorPayments).toBeNull();
+    expect(freeRaw.event.financials.vendorBreakdowns.every((vb) => vb.pendingAmount === null)).toBe(true);
     expect(freeRaw.event.assignedVendors[0]).toMatchObject({
       vendorName: "Ravi Decor",
-      pendingAmount: "6000.00",
+      pendingAmount: null,
       isFullyPaid: false,
     });
     expect(freeRaw.event.assignedVendors[1]).toMatchObject({
       vendorName: "Sunil Sound",
       agreedCharge: "5000.00",
-      pendingAmount: "0.00",
+      pendingAmount: null,
       isFullyPaid: true,
     });
+    // Prefill works on Free when unpaid or partially paid using loader values
+    expect(
+      computeVendorExpensePrefillAmount(
+        freeRaw.event.assignedVendors[0].agreedCharge,
+        freeRaw.event.assignedVendors[0].paidSoFar,
+        freeRaw.event.assignedVendors[0].pendingAmount,
+      ),
+    ).toBe("6000.00");
     mockState.loaderData = JSON.parse(JSON.stringify(freeRaw));
-    const freeHtml = renderToString(wrapRouter(React.createElement(EventDetailPage)));
-    expect(freeHtml).toContain("Balance to pay");
-    expect(freeHtml).toContain("6,000.00");
+    const freeHtml = renderToString(wrapRouter(React.createElement(EventDetailPage))).replace(
+      /<!--\s*-->/g,
+      "",
+    );
+    expect(freeHtml).toContain("Balance · Available on Pro");
     expect(freeHtml).toContain("Fully paid");
-    expect(freeHtml).not.toContain("ef-vendor-calc");
+    expect(freeHtml).not.toContain("Balance ₹6,000.00 to pay");
   });
 });

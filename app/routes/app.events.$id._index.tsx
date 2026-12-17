@@ -244,6 +244,10 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     pendingVendorPayments: features.advancedMoney
       ? rawFinancials.pendingVendorPayments
       : null,
+    vendorBreakdowns: rawFinancials.vendorBreakdowns.map((vb) => ({
+      ...vb,
+      pendingAmount: features.advancedMoney ? vb.pendingAmount : null,
+    })),
   };
   const profitFinancials = rawProfitFinancials
     ? {
@@ -359,8 +363,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           serviceCategory: ev.vendor.serviceCategory,
           agreedCharge: vb?.agreedCharge ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
           paidSoFar: vb?.paidSoFar ?? "0.00",
-          pendingAmount:
-            vb?.pendingAmount ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2),
+          pendingAmount: features.advancedMoney
+            ? (vb?.pendingAmount ?? (ev.agreedCharge ?? ev.vendor.charges).toFixed(2))
+            : null,
           linkedExpensesCount: vb?.linkedExpensesCount ?? 0,
           isFullyPaid: vb?.isFullyPaid ?? false,
           currencyCode: ev.currencyCode,
