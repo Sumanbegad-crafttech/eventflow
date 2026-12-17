@@ -16,7 +16,7 @@ import {
   setupChecklistDismissSchema,
   setupChecklistStepSchema,
 } from "../lib/validation.server";
-import { formatMoney } from "../lib/format";
+import { formatDate, formatMoney } from "../lib/format";
 import { SummaryCard } from "../components/SummaryCard";
 import {
   BookingStatusBadge,
@@ -236,6 +236,7 @@ export default function DashboardPage() {
     stats,
     profitStats,
     recentBookings,
+    pendingBookingsPreview,
     recentEvents,
     upcomingCalendarEvents,
     pendingTasks,
@@ -246,7 +247,25 @@ export default function DashboardPage() {
   const [taskOverrides, setTaskOverrides] = useState<
     Record<string, DashboardTaskOverride<DashboardTaskItem>>
   >({});
+  const [showPendingPopup, setShowPendingPopup] = useState(false);
   const shopify = useAppBridge();
+  const pendingPopupStorageKey = `ef_pending_booking_popup_seen:${shop.id}`;
+
+  useEffect(() => {
+    if (attention.pendingBookingsCount <= 0 || pendingBookingsPreview.length === 0) {
+      setShowPendingPopup(false);
+      return;
+    }
+    try {
+      const seen = window.sessionStorage.getItem(pendingPopupStorageKey);
+      if (!seen) {
+        window.sessionStorage.setItem(pendingPopupStorageKey, "1");
+        setShowPendingPopup(true);
+      }
+    } catch {
+      setShowPendingPopup(true);
+    }
+  }, [pendingPopupStorageKey, attention.pendingBookingsCount, pendingBookingsPreview.length]);
 
   const handleOptimisticTaskStatus = useCallback(
     (task: DashboardTaskItem, nextStatus: string) => {
@@ -300,6 +319,55 @@ export default function DashboardPage() {
 
   return (
     <s-page heading="EventFlow Dashboard" inlineSize="large">
+      {showPendingPopup && attention.pendingBookingsCount > 0 && pendingBookingsPreview.length > 0 ? (
+        <aside
+          className="ef-pending-popup"
+          role="status"
+          aria-live="polite"
+          aria-label="Pending bookings notification"
+        >
+          <div className="ef-pending-popup-header">
+            <div className="ef-pending-popup-title">
+              <s-icon type="clock" tone="warning" size="small" />
+              <span>{attention.pendingBookingsCount} pending booking(s)</span>
+            </div>
+            <button
+              type="button"
+              className="ef-pending-popup-close"
+              aria-label="Dismiss pending bookings notification"
+              onClick={() => setShowPendingPopup(false)}
+            >
+              ×
+            </button>
+          </div>
+          <div className="ef-pending-popup-list">
+            {pendingBookingsPreview.map((b) => (
+              <Link
+                key={b.id}
+                to={`/app/bookings/${b.id}`}
+                className="ef-pending-popup-row"
+                onClick={() => setShowPendingPopup(false)}
+              >
+                <span className="ef-pending-popup-customer">{b.customerName}</span>
+                <span className="ef-pending-popup-meta">
+                  {b.eventLabel} ·{" "}
+                  {b.eventDate ? formatDate(b.eventDate, shop.ianaTimezone) : "Date TBD"}
+                </span>
+              </Link>
+            ))}
+          </div>
+          <div className="ef-pending-popup-footer">
+            <Link
+              to="/app/bookings?status=PENDING"
+              className="ef-inline-link"
+              onClick={() => setShowPendingPopup(false)}
+            >
+              View all
+            </Link>
+          </div>
+        </aside>
+      ) : null}
+
       {!shop.metadataSyncedAt ? (
         <s-banner tone="warning" heading="Store currency & timezone pending sync">
           EventFlow could not fetch your store currency and timezone from Shopify Admin yet. Reload the page to retry.

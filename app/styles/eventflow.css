@@ -2654,8 +2654,121 @@
   color: var(--ef-indigo-deep);
 }
 
+/* Dashboard Pending Bookings Top-Right Notification Card */
+.ef-pending-popup {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 50;
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  background: var(--ef-surface);
+  border: 1px solid var(--ef-warning-border);
+  border-left: 4px solid var(--ef-warning);
+  border-radius: var(--ef-radius-lg);
+  box-shadow: var(--ef-shadow-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ef-pending-popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ef-pending-popup-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: var(--ef-text);
+}
+
+.ef-pending-popup-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-sm);
+  background: var(--ef-surface-muted);
+  color: var(--ef-text);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ef-pending-popup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ef-pending-popup-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: var(--ef-radius-sm);
+  background: var(--ef-surface-muted);
+  text-decoration: none;
+  color: var(--ef-text);
+}
+
+.ef-pending-popup-row:hover {
+  background: var(--ef-surface-hover);
+}
+
+.ef-pending-popup-customer {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ef-indigo-deep);
+}
+
+.ef-pending-popup-meta {
+  font-size: 0.75rem;
+  color: var(--ef-text-subdued);
+}
+
+.ef-pending-popup-footer {
+  display: flex;
+  justify-content: flex-end;
+  font-size: 0.8125rem;
+}
+
 @media (max-width: 640px) {
   .ef-carousel-card {
     flex: 0 0 185px;
+  }
+
+  .ef-pending-popup {
+    top: 10px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-kpi-card,
+  .ef-chip-link-wrap,
+  .ef-list-card,
+  .ef-progress-fill,
+  .ef-skeleton,
+  .ef-tab-btn,
+  .ef-filter-toggle-btn,
+  .ef-cal-event-pill,
+  .ef-cal-strip-row,
+  .ef-public-nav-link,
+  .ef-band-btn {
+    transition: none;
+    animation: none;
   }
 }

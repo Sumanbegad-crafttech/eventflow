@@ -108,6 +108,7 @@ export async function getDashboardData(
     bookingsLast6Months,
     expensesGroupedByCategory,
     eventsGroupedByStatus,
+    pendingBookingsPreview,
   ] = await Promise.all([
     db.shop.findUnique({
       where: { id: shopId },
@@ -246,6 +247,18 @@ export async function getDashboardData(
       by: ["status"],
       where: { shopId },
       _count: { _all: true },
+    }),
+    db.booking.findMany({
+      where: { shopId, status: "PENDING" },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: {
+        id: true,
+        customerName: true,
+        eventType: true,
+        packageTitle: true,
+        eventDate: true,
+      },
     }),
   ]);
 
@@ -395,6 +408,12 @@ export async function getDashboardData(
       currencyCode: b.currencyCode,
       status: b.status,
       orderName: b.shopifyOrder?.orderName ?? "Manual",
+    })),
+    pendingBookingsPreview: pendingBookingsPreview.map((b) => ({
+      id: b.id,
+      customerName: b.customerName,
+      eventLabel: b.eventType || b.packageTitle || "Event Booking",
+      eventDate: b.eventDate?.toISOString() ?? null,
     })),
     recentEvents: recentEvents.map((e) => ({
       id: e.id,
