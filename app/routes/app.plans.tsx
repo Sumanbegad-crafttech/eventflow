@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData, useRouteError } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -160,7 +160,52 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   );
 };
 
-const FEATURE_KEYS = Object.keys(PLAN_FEATURE_LABELS) as PlanFeatureKey[];
+const PLAN_BENEFIT_BULLETS: Record<PlanKey, string[]> = {
+  free: [
+    "Manage up to 2 active events and 10 vendor contacts",
+    "Capture storefront bookings and track tasks & expenses",
+    "Share printable run-sheets, view Month Calendar, and message clients on WhatsApp",
+  ],
+  growth: [
+    "Run up to 15 active events with unlimited vendor contacts",
+    "Never double-book a vendor with automatic date conflict checks",
+    "Launch events faster with auto-created task checklists",
+    "Remove the \"Powered by EventFlow\" badge from your storefront form",
+  ],
+  pro: [
+    "Scale with unlimited active events and unlimited vendors",
+    "Know exactly what each event earns with projected profit & risk alerts",
+    "Track per-vendor balances and pending payouts before event completion",
+    "Collect and track customer payments & remaining balance due",
+    "Export filtered events and expenses to CSV anytime",
+  ],
+};
+
+const COMPARISON_GROUPS: Array<{
+  id: string;
+  heading: string;
+  features: PlanFeatureKey[];
+}> = [
+  {
+    id: "planning",
+    heading: "Planning and vendors",
+    features: ["vendorAvailability", "defaultTasks", "calendar", "customTemplates"],
+  },
+  {
+    id: "money",
+    heading: "Money and payments",
+    features: ["advancedMoney", "customerPayments"],
+  },
+  {
+    id: "sharing",
+    heading: "Sharing and exports",
+    features: ["hideBadge", "csvExport", "printableSummary", "whatsapp"],
+  },
+];
+
+function formatUsdDisplay(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
 
 export default function PlansPage() {
   const {
@@ -321,14 +366,23 @@ export default function PlansPage() {
         />
 
         {discountEligible || billing.foundingDiscountApplied ? (
-          <s-banner
-            tone="success"
-            heading={`Founding Merchant Offer: ${FOUNDING_DISCOUNT.percentLabel}% off for ${FOUNDING_DISCOUNT.months} months`}
-          >
-            {billing.foundingDiscountApplied
-              ? "Your store has locked in the 30% Founding Merchant discount for the first 12 months."
-              : `First ${FOUNDING_DISCOUNT.maxMerchants} merchants get ${FOUNDING_DISCOUNT.percentLabel}% off Growth or Pro for their first ${FOUNDING_DISCOUNT.months} months (${remainingFoundingSpots} spot(s) remaining). Applied automatically at checkout.`}
-          </s-banner>
+          <div className="ef-founding-ribbon" role="status">
+            <div className="ef-founding-ribbon-main">
+              <s-badge tone="success" icon="discount">
+                Founding 30% offer
+              </s-badge>
+              <span className="ef-founding-ribbon-title">
+                {billing.foundingDiscountApplied
+                  ? `30% off Growth or Pro locked in for your first ${FOUNDING_DISCOUNT.months} months`
+                  : `First ${FOUNDING_DISCOUNT.maxMerchants} merchants save ${FOUNDING_DISCOUNT.percentLabel}% on Growth or Pro for ${FOUNDING_DISCOUNT.months} months`}
+              </span>
+            </div>
+            {!billing.foundingDiscountApplied ? (
+              <span className="ef-founding-ribbon-meta ef-tabular">
+                {remainingFoundingSpots} spot(s) left · Applied automatically at checkout
+              </span>
+            ) : null}
+          </div>
         ) : null}
 
         <section className="ef-card">
@@ -406,15 +460,10 @@ export default function PlansPage() {
 
         <section className="ef-card">
           <s-stack direction="block" gap="base">
-            <s-stack
-              direction="inline"
-              justifyContent="space-between"
-              alignItems="center"
-              gap="base"
-            >
+            <div className="ef-plans-header-row">
               <SectionHeader
                 title="Choose your plan"
-                subtitle="Upgrade or downgrade anytime. Existing events and bookings are always preserved."
+                subtitle="14-day free trial on paid plans, cancel anytime. Existing events and bookings stay safe."
                 icon="credit-card"
               />
               <div className="ef-view-toggle" role="group" aria-label="Billing interval">
@@ -438,10 +487,10 @@ export default function PlansPage() {
                   }
                   onClick={() => setInterval("ANNUAL")}
                 >
-                  Yearly (save ~17%)
+                  Yearly · 2 months free
                 </button>
               </div>
-            </s-stack>
+            </div>
 
             <div className="ef-plans-grid">
               {PLAN_ORDER.map((planKey) => {
@@ -452,40 +501,39 @@ export default function PlansPage() {
                   (discountEligible || billing.foundingDiscountApplied);
                 const discountedPrice = getDiscountedPrice(basePrice, showDiscount);
                 const isCurrent = isCurrentSelection(planKey);
+                const isCurrentPlan = billing.planKey === planKey;
                 const label = planActionLabel(planKey);
+                const cardClassName = [
+                  "ef-plan-card",
+                  planKey === "growth" ? "ef-plan-card--popular" : "",
+                  isCurrentPlan ? "ef-plan-card--current" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
 
                 return (
-                  <div
-                    key={planKey}
-                    className={
-                      billing.planKey === planKey
-                        ? "ef-plan-card ef-plan-card--current"
-                        : "ef-plan-card"
-                    }
-                  >
+                  <div key={planKey} className={cardClassName}>
                     <s-stack direction="block" gap="small-200">
-                      <s-stack
-                        direction="inline"
-                        justifyContent="space-between"
-                        alignItems="center"
-                        gap="small-200"
-                      >
+                      <div className="ef-plan-card-header">
                         <s-heading>{plan.name}</s-heading>
-                        {billing.planKey === planKey ? (
-                          <s-badge tone="info">Current plan</s-badge>
-                        ) : plan.trialDays > 0 ? (
-                          <s-badge tone="success">{plan.trialDays}-day free trial</s-badge>
-                        ) : null}
-                      </s-stack>
+                        <div className="ef-plan-badges">
+                          {planKey === "growth" ? (
+                            <s-badge tone="info">Most popular</s-badge>
+                          ) : null}
+                          {planKey === "pro" ? (
+                            <s-badge tone="success">Best for growing planners</s-badge>
+                          ) : null}
+                          {isCurrentPlan ? (
+                            <s-badge tone="neutral">Current plan</s-badge>
+                          ) : null}
+                        </div>
+                      </div>
 
                       <s-text color="subdued">{plan.tagline}</s-text>
 
                       <div className="ef-plan-price-row">
                         <span className="ef-plan-price">
-                          $
-                          {Number.isInteger(showDiscount ? discountedPrice : basePrice)
-                            ? String(showDiscount ? discountedPrice : basePrice)
-                            : (showDiscount ? discountedPrice : basePrice).toFixed(2)}
+                          ${formatUsdDisplay(showDiscount ? discountedPrice : basePrice)}
                         </span>
                         {showDiscount && basePrice > 0 ? (
                           <span className="ef-plan-strike">${basePrice}</span>
@@ -494,43 +542,27 @@ export default function PlansPage() {
                           {planKey === "free"
                             ? "forever"
                             : interval === "ANNUAL"
-                              ? "/ year (first 12 mos)"
-                              : "/ month (first 12 mos)"}
+                              ? showDiscount
+                                ? "/ year (first 12 mos)"
+                                : "/ year"
+                              : showDiscount
+                                ? "/ month (first 12 mos)"
+                                : "/ month"}
                         </s-text>
                       </div>
 
+                      {plan.trialDays > 0 ? (
+                        <p className="ef-plan-trial">
+                          {plan.trialDays}-day free trial, cancel anytime
+                        </p>
+                      ) : (
+                        <p className="ef-plan-trial">No credit card required</p>
+                      )}
+
                       <ul className="ef-plan-feature-list">
-                        <li>
-                          {plan.limits.activeEvents !== null
-                            ? `Up to ${plan.limits.activeEvents} active events`
-                            : "Unlimited active events"}
-                        </li>
-                        <li>
-                          {plan.limits.vendors !== null
-                            ? `Up to ${plan.limits.vendors} vendors`
-                            : "Unlimited vendors"}
-                        </li>
-                        {planKey === "free" ? (
-                          <>
-                            <li>Core bookings, events, tasks &amp; expenses</li>
-                            <li>Month calendar, printable summary &amp; WhatsApp</li>
-                          </>
-                        ) : null}
-                        {planKey === "growth" ? (
-                          <>
-                            <li>Everything in Free</li>
-                            <li>Vendor availability &amp; conflict blocking</li>
-                            <li>Auto-created event tasks</li>
-                            <li>No Powered by EventFlow storefront badge</li>
-                          </>
-                        ) : null}
-                        {planKey === "pro" ? (
-                          <>
-                            <li>Everything in Growth</li>
-                            <li>Projected profit, vendor dues &amp; risk alerts</li>
-                            <li>Customer payments &amp; CSV export</li>
-                          </>
-                        ) : null}
+                        {PLAN_BENEFIT_BULLETS[planKey].map((bullet) => (
+                          <li key={bullet}>{bullet}</li>
+                        ))}
                       </ul>
                     </s-stack>
 
@@ -589,6 +621,14 @@ export default function PlansPage() {
                 </s-table-header-row>
                 <s-table-body>
                   <s-table-row>
+                    <s-table-cell>
+                      <span className="ef-table-group-heading">Limits</span>
+                    </s-table-cell>
+                    <s-table-cell />
+                    <s-table-cell />
+                    <s-table-cell />
+                  </s-table-row>
+                  <s-table-row>
                     <s-table-cell>Active events (excl. Completed &amp; Cancelled)</s-table-cell>
                     {PLAN_ORDER.map((planKey) => {
                       const limit = PLAN_DEFINITIONS[planKey].limits.activeEvents;
@@ -610,39 +650,51 @@ export default function PlansPage() {
                       );
                     })}
                   </s-table-row>
-                  {FEATURE_KEYS.map((featureKey) => {
-                    const meta = PLAN_FEATURE_LABELS[featureKey];
-                    const isComingSoon = COMING_SOON_FEATURES[featureKey];
-                    return (
-                      <s-table-row key={featureKey}>
+                  {COMPARISON_GROUPS.map((group) => (
+                    <Fragment key={group.id}>
+                      <s-table-row>
                         <s-table-cell>
-                          <s-stack direction="block" gap="none">
-                            <s-text>{meta.label}</s-text>
-                            <s-text color="subdued">{meta.description}</s-text>
-                          </s-stack>
+                          <span className="ef-table-group-heading">{group.heading}</span>
                         </s-table-cell>
-                        {PLAN_ORDER.map((planKey) => {
-                          const enabledInConfig =
-                            PLAN_DEFINITIONS[planKey].features[featureKey];
-                          return (
-                            <s-table-cell key={planKey}>
-                              {enabledInConfig ? (
-                                isComingSoon ? (
-                                  <s-badge tone="info">Coming soon</s-badge>
-                                ) : (
-                                  <s-badge tone="success" icon="check-circle">
-                                    Included
-                                  </s-badge>
-                                )
-                              ) : (
-                                <s-text color="subdued">—</s-text>
-                              )}
-                            </s-table-cell>
-                          );
-                        })}
+                        <s-table-cell />
+                        <s-table-cell />
+                        <s-table-cell />
                       </s-table-row>
-                    );
-                  })}
+                      {group.features.map((featureKey) => {
+                        const meta = PLAN_FEATURE_LABELS[featureKey];
+                        const isComingSoon = COMING_SOON_FEATURES[featureKey];
+                        return (
+                          <s-table-row key={featureKey}>
+                            <s-table-cell>
+                              <s-stack direction="block" gap="none">
+                                <s-text>{meta.label}</s-text>
+                                <s-text color="subdued">{meta.description}</s-text>
+                              </s-stack>
+                            </s-table-cell>
+                            {PLAN_ORDER.map((planKey) => {
+                              const enabledInConfig =
+                                PLAN_DEFINITIONS[planKey].features[featureKey];
+                              return (
+                                <s-table-cell key={planKey}>
+                                  {enabledInConfig ? (
+                                    isComingSoon ? (
+                                      <s-badge tone="info">Coming soon</s-badge>
+                                    ) : (
+                                      <s-badge tone="success" icon="check-circle">
+                                        Included
+                                      </s-badge>
+                                    )
+                                  ) : (
+                                    <s-text color="subdued">—</s-text>
+                                  )}
+                                </s-table-cell>
+                              );
+                            })}
+                          </s-table-row>
+                        );
+                      })}
+                    </Fragment>
+                  ))}
                 </s-table-body>
               </s-table>
             </div>

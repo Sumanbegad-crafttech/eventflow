@@ -206,8 +206,12 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
       data: {
         shopId,
         customerId,
+        shopifyLineItemId: "line-part3-1",
         customerName: "Pending User",
+        customerEmail: "pending@example.com",
+        customerPhone: "9000000001",
         eventType: "Birthday",
+        eventLocation: "Mumbai",
         packageTitle: "Basic",
         bookingAmount: new Prisma.Decimal("5000"),
         currencyCode: "INR",
@@ -218,8 +222,12 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
       data: {
         shopId,
         customerId,
+        shopifyLineItemId: "line-part3-2",
         customerName: "Confirmed User",
+        customerEmail: "confirmed@example.com",
+        customerPhone: "9000000002",
         eventType: "Wedding",
+        eventLocation: "Mumbai",
         packageTitle: "Gold",
         bookingAmount: new Prisma.Decimal("25000"),
         currencyCode: "INR",
@@ -230,8 +238,12 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
       data: {
         shopId,
         customerId,
+        shopifyLineItemId: "line-part3-3",
         customerName: "Converted User",
+        customerEmail: "converted@example.com",
+        customerPhone: "9000000003",
         eventType: "Sangeet",
+        eventLocation: "Mumbai",
         packageTitle: "Platinum",
         bookingAmount: new Prisma.Decimal("50000"),
         currencyCode: "INR",
@@ -246,8 +258,12 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
       data: {
         shopId,
         customerId,
+        shopifyLineItemId: "line-part3-4",
         customerName: "Cancelled User",
+        customerEmail: "cancelled@example.com",
+        customerPhone: "9000000004",
         eventType: "Party",
+        eventLocation: "Mumbai",
         packageTitle: "Basic",
         bookingAmount: new Prisma.Decimal("4000"),
         currencyCode: "INR",
@@ -418,5 +434,19 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     expect(html).toContain("$49");
     expect(html).toContain("$69.30");
     expect(html).toContain("$99");
+
+    // Item 11: benefit-led copy, badges, Founding ribbon, yearly 2 months free, grouped comparison headings
+    expect(html).toContain("Most popular");
+    expect(html).toContain("Best for growing planners");
+    expect(html).toContain("Current plan");
+    expect(html).toContain("Yearly · 2 months free");
+    expect(html).toContain("14-day free trial, cancel anytime");
+    expect(html).toContain("Founding 30% offer");
+    expect(html).toContain("Never double-book a vendor");
+    expect(html).toContain("Limits");
+    expect(html).toContain("Planning and vendors");
+    expect(html).toContain("Money and payments");
+    expect(html).toContain("Sharing and exports");
+    expect(html).toContain("Coming soon");
   });
 });

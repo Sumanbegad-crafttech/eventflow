@@ -2260,10 +2260,50 @@
   padding: 14px 18px;
 }
 
+.ef-founding-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-radius: var(--ef-radius-lg);
+  background: var(--ef-success-soft);
+  border: 1px solid var(--ef-success-border);
+  color: var(--ef-text);
+}
+
+.ef-founding-ribbon-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.ef-founding-ribbon-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ef-text);
+}
+
+.ef-founding-ribbon-meta {
+  font-size: 0.8125rem;
+  color: var(--ef-text-subdued);
+}
+
+.ef-plans-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
 .ef-plans-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+  align-items: stretch;
 }
 
 .ef-plan-card {
@@ -2278,9 +2318,28 @@
   box-shadow: var(--ef-shadow-card);
 }
 
+.ef-plan-card--popular {
+  border-color: var(--ef-accent-border);
+}
+
 .ef-plan-card--current {
   border-color: var(--ef-accent);
   box-shadow: 0 0 0 2px var(--ef-accent-soft), var(--ef-shadow-card);
+}
+
+.ef-plan-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ef-plan-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .ef-plan-price-row {
@@ -2304,6 +2363,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.ef-plan-trial {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ef-text-subdued);
+}
+
 .ef-plan-feature-list {
   margin: 0;
   padding: 0 0 0 18px;
@@ -2312,6 +2378,18 @@
   gap: 6px;
   font-size: 0.875rem;
   color: var(--ef-text);
+}
+
+.ef-table-group-heading {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ef-indigo-deep);
+}
+
+.ef-table-wrap s-table-row:has(.ef-table-group-heading) {
+  background: var(--ef-surface-subdued);
 }
 
 .ef-locked-card {
