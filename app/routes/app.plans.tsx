@@ -382,7 +382,7 @@ export default function PlansPage() {
                 Founding 30% offer
               </s-badge>
               <span className="ef-founding-ribbon-title">
-                Founding offer: 30% off your first month (monthly) or first year (yearly). First 50 merchants.
+                Founding offer: 30% off on your first order. First 50 merchants.
               </span>
             </div>
           </div>
@@ -575,12 +575,8 @@ export default function PlansPage() {
                           {planKey === "free"
                             ? "forever"
                             : interval === "ANNUAL"
-                              ? showDiscount
-                                ? "/ first year"
-                                : "/ year"
-                              : showDiscount
-                                ? "/ first month"
-                                : "/ month"}
+                              ? "/ year"
+                              : "/ month"}
                         </s-text>
                       </div>
 

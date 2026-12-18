@@ -458,8 +458,12 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     expect(html).toContain("14-day free trial, cancel anytime");
     expect(html).toContain("Founding 30% offer");
     expect(html).toContain(
-      "Founding offer: 30% off your first month (monthly) or first year (yearly). First 50 merchants.",
+      "Founding offer: 30% off on your first order. First 50 merchants.",
     );
+    expect(html).not.toContain("first month");
+    expect(html).not.toContain("first year");
+    expect(html).not.toContain("12 months");
+    expect(html).not.toContain("first 12 mos");
     expect(html).toContain("Never double-book a vendor");
     expect(html).toContain("Current plan: Free");
     expect(html).toContain("Limits");
