@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { Link, useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -30,7 +30,6 @@ import {
 import {
   OverdueBadge,
   TaskPriorityBadge,
-  TaskStatusBadge,
 } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
@@ -136,11 +135,37 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "updateStatus") {
     const taskId = String(formData.get("taskId") ?? "").trim();
+    const source = String(formData.get("source") ?? "").trim();
     const parsedStatus = taskStatusEnum.safeParse(String(formData.get("status") ?? ""));
     if (!parsedStatus.success) {
       return Response.json(
         { ok: false, intent, formError: "Invalid task status." } satisfies ActionResponse,
         { status: 400 },
+      );
+    }
+    const existing = await prisma.task.findFirst({
+      where: { id: taskId, shopId: shop.id },
+      select: { id: true, status: true },
+    });
+    if (!existing) {
+      return Response.json(
+        { ok: false, intent, formError: "Task not found." } satisfies ActionResponse,
+        { status: 404 },
+      );
+    }
+    if (
+      existing.status === "COMPLETED" &&
+      parsedStatus.data !== "COMPLETED" &&
+      source !== "dashboard"
+    ) {
+      return Response.json(
+        {
+          ok: false,
+          intent,
+          formError:
+            "Completed tasks are locked in the list. Open the task and click \"Mark as not done\" to reopen it.",
+        } satisfies ActionResponse,
+        { status: 409 },
       );
     }
     const ok = await updateTaskStatus(shop.id, taskId, parsedStatus.data as TaskStatus);
@@ -154,6 +179,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       ok: true,
       intent,
       toast: parsedStatus.data === "COMPLETED" ? "Task marked done." : "Task marked pending.",
+    } satisfies ActionResponse);
+  }
+
+  if (intent === "reopenTask") {
+    const taskId = String(formData.get("taskId") ?? "").trim();
+    const ok = await updateTaskStatus(shop.id, taskId, "TODO");
+    if (!ok) {
+      return Response.json(
+        { ok: false, intent, formError: "Task not found." } satisfies ActionResponse,
+        { status: 404 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Task marked as not done.",
     } satisfies ActionResponse);
   }
 
@@ -217,17 +258,13 @@ function TaskRowItem({
   task,
   index,
   ianaTimezone,
-  modalId,
   onEdit,
-  onRequestDelete,
   onActionError,
 }: {
   task: SerializedTaskRow;
   index: number;
   ianaTimezone: string | null | undefined;
-  modalId: string;
   onEdit: (task: SerializedTaskRow) => void;
-  onRequestDelete: (target: { id: string; title: string }) => void;
   onActionError: (message: string | null) => void;
 }) {
   const rowFetcher = useFetcher<ActionResponse>();
@@ -251,68 +288,110 @@ function TaskRowItem({
   const isOverdue = task.isOverdue && !isDone;
 
   return (
-    <div
-      className={`ef-list-card ef-task-row ${isOverdue ? "ef-list-card--overdue" : ""} ${isDone ? "ef-task-row--done" : ""}`}
+    <tr
+      className={`ef-tasks-tr ${isOverdue ? "ef-tasks-tr--overdue" : ""} ${isDone ? "ef-tasks-tr--done" : ""}`}
     >
-      <div className="ef-task-row-main">
-        <span className="ef-task-num ef-tabular">#{index + 1}</span>
-        <span className={`ef-task-title ${isDone ? "ef-strikethrough ef-muted" : ""}`}>
+      <td className="ef-task-col-num ef-tabular">#{index + 1}</td>
+
+      <td className="ef-task-col-title">
+        <button
+          type="button"
+          className={`ef-task-title-btn ${isDone ? "ef-strikethrough ef-muted" : ""}`}
+          onClick={() => onEdit(task)}
+          title={`Open "${task.title}"`}
+        >
           {task.title}
-        </span>
+        </button>
+
+        <div className="ef-task-mobile-meta">
+          <span className="ef-tabular ef-muted">#{index + 1}</span>
+          <Link to={`/app/events/${task.eventId}`} className="ef-task-event-link">
+            {task.eventName}
+          </Link>
+          <span className={`ef-task-due ${isOverdue ? "ef-task-due--overdue" : ""}`}>
+            <DateDisplay value={task.dueDate} ianaTimezone={ianaTimezone} />
+            {task.relativeDueLabel ? <span>({task.relativeDueLabel})</span> : null}
+          </span>
+          {!isDone ? (
+            isOverdue ? (
+              <OverdueBadge />
+            ) : (
+              <s-badge tone="neutral" icon="clock">
+                Pending
+              </s-badge>
+            )
+          ) : null}
+        </div>
+      </td>
+
+      <td className="ef-task-col-event">
         <Link to={`/app/events/${task.eventId}`} className="ef-task-event-link">
-          <s-icon type="calendar" size="small" />
-          <span>{task.eventName}</span>
+          {task.eventName}
         </Link>
+      </td>
+
+      <td className="ef-task-col-due">
         <span className={`ef-task-due ${isOverdue ? "ef-task-due--overdue" : ""}`}>
-          <s-icon type="clock" size="small" />
           <DateDisplay value={task.dueDate} ianaTimezone={ianaTimezone} />
           {task.relativeDueLabel ? <span>({task.relativeDueLabel})</span> : null}
         </span>
-        <span className="ef-task-badges">
-          {isOverdue ? <OverdueBadge /> : null}
-          <TaskPriorityBadge priority={task.priority} />
-          <TaskStatusBadge status={displayStatus} />
-        </span>
-      </div>
+      </td>
 
-      <div className="ef-task-row-actions">
-        <s-stack direction="inline" gap="small-100">
-          <s-button variant="secondary" icon="edit" onClick={() => onEdit(task)}>
-            Edit
-          </s-button>
-          <s-button
-            variant="tertiary"
-            tone="critical"
-            commandFor={modalId}
-            command="--show"
-            onClick={() => onRequestDelete({ id: task.id, title: task.title })}
+      <td className="ef-task-col-priority">
+        <TaskPriorityBadge priority={task.priority} />
+      </td>
+
+      <td className="ef-task-col-status">
+        {isDone ? (
+          <span className="ef-muted">—</span>
+        ) : isOverdue ? (
+          <OverdueBadge />
+        ) : (
+          <s-badge tone="neutral" icon="clock">
+            Pending
+          </s-badge>
+        )}
+      </td>
+
+      <td className="ef-task-col-done">
+        {isDone ? (
+          <span
+            className="ef-task-done-control ef-task-done-control--locked"
+            title="Completed. Open task to mark as not done."
+            aria-label={`${task.title} completed and locked`}
           >
-            Delete
-          </s-button>
-        </s-stack>
-
-        <label
-          className={`ef-task-done-control ${isDone ? "ef-task-done-control--checked" : ""}`}
-          title={isDone ? "Click to undo completion" : "Mark task done"}
-        >
-          <input
-            type="checkbox"
-            className="ef-task-checkbox"
-            checked={isDone}
-            aria-label={isDone ? `Undo ${task.title}` : `Mark ${task.title} done`}
-            onChange={(e) => {
-              const nextStatus = e.currentTarget.checked ? "COMPLETED" : "TODO";
-              onActionError(null);
-              rowFetcher.submit(
-                { intent: "updateStatus", taskId: task.id, status: nextStatus },
-                { method: "post" },
-              );
-            }}
-          />
-          <span>{isDone ? "Done" : "Done"}</span>
-        </label>
-      </div>
-    </div>
+            <input
+              type="checkbox"
+              className="ef-task-checkbox"
+              checked
+              disabled
+              readOnly
+              aria-label={`${task.title} completed (locked)`}
+            />
+            <s-icon type="lock" size="small" />
+          </span>
+        ) : (
+          <label className="ef-task-done-control" title="Mark task done">
+            <input
+              type="checkbox"
+              className="ef-task-checkbox"
+              checked={false}
+              disabled={rowFetcher.state !== "idle"}
+              aria-label={`Mark ${task.title} done`}
+              onChange={(e) => {
+                if (!e.currentTarget.checked) return;
+                onActionError(null);
+                rowFetcher.submit(
+                  { intent: "updateStatus", taskId: task.id, status: "COMPLETED" },
+                  { method: "post" },
+                );
+              }}
+            />
+            <span>Done</span>
+          </label>
+        )}
+      </td>
+    </tr>
   );
 }
 
@@ -327,6 +406,7 @@ export default function TasksPage() {
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const formCardRef = useRef<HTMLDivElement | null>(null);
   const [eventId, setEventId] = useState(events[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -343,7 +423,11 @@ export default function TasksPage() {
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) {
       if (fetcher.data.toast) shopify.toast.show(fetcher.data.toast);
-      if (fetcher.data.intent === "create" || fetcher.data.intent === "update") {
+      if (
+        fetcher.data.intent === "create" ||
+        fetcher.data.intent === "update" ||
+        fetcher.data.intent === "reopenTask"
+      ) {
         setShowForm(false);
         setEditingId(null);
         setTitle("");
@@ -352,6 +436,8 @@ export default function TasksPage() {
       }
       if (fetcher.data.intent === "delete") {
         setDeleteTarget(null);
+        setShowForm(false);
+        setEditingId(null);
       }
     }
   }, [fetcher.state, fetcher.data, shopify]);
@@ -419,6 +505,15 @@ export default function TasksPage() {
     setPriority(t.priority);
     setStatus(t.status);
     setShowForm(true);
+    requestAnimationFrame(() => {
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      formCardRef.current?.scrollIntoView({
+        behavior: reduced ? "auto" : "smooth",
+        block: "nearest",
+      });
+    });
   };
 
   const submitForm = (entries: Record<string, string>) => {
@@ -427,21 +522,34 @@ export default function TasksPage() {
     fetcher.submit(fd, { method: "post" });
   };
 
-  const renderTaskRows = (rows: typeof tasks, modalId: string) => (
-    <s-stack direction="block" gap="small-200">
-      {rows.map((t, idx) => (
-        <TaskRowItem
-          key={t.id}
-          task={t}
-          index={idx}
-          ianaTimezone={shop.ianaTimezone}
-          modalId={modalId}
-          onEdit={openEditForm}
-          onRequestDelete={setDeleteTarget}
-          onActionError={setRowActionError}
-        />
-      ))}
-    </s-stack>
+  const renderTaskRows = (rows: typeof tasks) => (
+    <div className="ef-tasks-table-wrap">
+      <table className="ef-tasks-table">
+        <thead>
+          <tr>
+            <th className="ef-task-col-num">#</th>
+            <th className="ef-task-col-title">Task</th>
+            <th className="ef-task-col-event">Event</th>
+            <th className="ef-task-col-due">Due date</th>
+            <th className="ef-task-col-priority">Priority</th>
+            <th className="ef-task-col-status">Status</th>
+            <th className="ef-task-col-done">Done</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((t, idx) => (
+            <TaskRowItem
+              key={t.id}
+              task={t}
+              index={idx}
+              ianaTimezone={shop.ianaTimezone}
+              onEdit={openEditForm}
+              onActionError={setRowActionError}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 
   return (
@@ -464,7 +572,7 @@ export default function TasksPage() {
         />
 
         {showForm ? (
-          <div className="ef-card">
+          <div ref={formCardRef} className="ef-card">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={editingId ? "Edit Task" : "Add New Task"}
@@ -529,7 +637,7 @@ export default function TasksPage() {
                 rows={2}
                 onInput={(e) => setDescription(e.currentTarget.value ?? "")}
               />
-              <s-stack direction="inline" gap="base">
+              <s-stack direction="inline" gap="base" alignItems="center">
                 <s-button
                   variant="primary"
                   icon="check-circle"
@@ -549,6 +657,34 @@ export default function TasksPage() {
                 >
                   {editingId ? "Save Changes" : "Create Task"}
                 </s-button>
+                {editingId && status === "COMPLETED" ? (
+                  <s-button
+                    variant="secondary"
+                    icon="undo"
+                    disabled={isSubmitting}
+                    onClick={() =>
+                      submitForm({
+                        intent: "reopenTask",
+                        taskId: editingId,
+                      })
+                    }
+                  >
+                    Mark as not done
+                  </s-button>
+                ) : null}
+                {editingId ? (
+                  <s-button
+                    variant="tertiary"
+                    tone="critical"
+                    commandFor="delete-task-modal"
+                    command="--show"
+                    onClick={() =>
+                      setDeleteTarget({ id: editingId, title })
+                    }
+                  >
+                    Delete
+                  </s-button>
+                ) : null}
                 <s-button variant="tertiary" onClick={() => setShowForm(false)}>
                   Cancel
                 </s-button>
@@ -573,7 +709,7 @@ export default function TasksPage() {
               </s-badge>
             </s-stack>
             {overdueTasks.length > 0
-              ? renderTaskRows(overdueTasks, "delete-task-modal")
+              ? renderTaskRows(overdueTasks)
               : null}
           </s-stack>
         </div>
@@ -678,7 +814,7 @@ export default function TasksPage() {
                 }
               />
             ) : (
-              renderTaskRows(tasks, "delete-task-modal")
+              renderTaskRows(tasks)
             )}
           </s-stack>
         </section>

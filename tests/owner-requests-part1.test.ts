@@ -263,8 +263,8 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
     expect(html).toContain("Recently added");
   });
 
-  it("Item 2 & 3: updates task status shop-scoped (done and undo) and renders Done checkboxes on Tasks and Dashboard", async () => {
-    // Mark task done
+  it("Item 2 & 3: enforces completed lock in Tasks one-click toggle, supports explicit Mark as not done, and keeps Dashboard checkbox undoable", async () => {
+    // 1) Tasks list one-click mark done succeeds (shop-scoped)
     const doneFd = new FormData();
     doneFd.set("intent", "updateStatus");
     doneFd.set("taskId", taskIds[0]);
@@ -282,20 +282,71 @@ describe("Owner Change Requests — Part 1 (Items 1-4)", () => {
     expect(updated?.status).toBe("COMPLETED");
     expect(updated?.completedAt).not.toBeNull();
 
-    // Undo back to TODO
-    const undoFd = new FormData();
-    undoFd.set("intent", "updateStatus");
-    undoFd.set("taskId", taskIds[0]);
-    undoFd.set("status", "TODO");
-    const undoRes = await tasksAction({
-      request: new Request("https://app.example/app/tasks", { method: "POST", body: undoFd }),
+    // 2) Tasks list one-click toggle CANNOT un-complete a completed task (server returns 409)
+    const lockedUndoFd = new FormData();
+    lockedUndoFd.set("intent", "updateStatus");
+    lockedUndoFd.set("taskId", taskIds[0]);
+    lockedUndoFd.set("status", "TODO");
+    const lockedUndoRes = await tasksAction({
+      request: new Request("https://app.example/app/tasks", { method: "POST", body: lockedUndoFd }),
       params: {},
       context: {},
     } as never);
-    expect(undoRes.status).toBe(200);
-    const reverted = await prisma.task.findUnique({ where: { id: taskIds[0] } });
-    expect(reverted?.status).toBe("TODO");
-    expect(reverted?.completedAt).toBeNull();
+    expect(lockedUndoRes.status).toBe(409);
+    const stillCompleted = await prisma.task.findUnique({ where: { id: taskIds[0] } });
+    expect(stillCompleted?.status).toBe("COMPLETED");
+
+    // 3) Rendered Tasks page locks completed rows (checked disabled + lock icon), omits "Completed" row badge, keeps aligned table columns
+    const listRaw = await tasksLoader({
+      request: new Request("https://app.example/app/tasks"),
+      params: {},
+      context: {},
+    } as never);
+    mockState.loaderData = JSON.parse(JSON.stringify(listRaw));
+    const listHtml = renderToString(wrapRouter(React.createElement(TasksPage)));
+    expect(listHtml).toContain("ef-tasks-table");
+    expect(listHtml).toContain("ef-task-done-control--locked");
+    expect(listHtml).toContain('type="lock"');
+    expect(listHtml).not.toContain('tone="success" icon="check-circle-filled">Completed</s-badge>');
+
+    // 4) Dashboard checkbox source keeps undo behaviour via existing endpoint
+    const dashUndoFd = new FormData();
+    dashUndoFd.set("intent", "updateStatus");
+    dashUndoFd.set("taskId", taskIds[0]);
+    dashUndoFd.set("status", "TODO");
+    dashUndoFd.set("source", "dashboard");
+    const dashUndoRes = await tasksAction({
+      request: new Request("https://app.example/app/tasks", { method: "POST", body: dashUndoFd }),
+      params: {},
+      context: {},
+    } as never);
+    expect(dashUndoRes.status).toBe(200);
+    const revertedDash = await prisma.task.findUnique({ where: { id: taskIds[0] } });
+    expect(revertedDash?.status).toBe("TODO");
+    expect(revertedDash?.completedAt).toBeNull();
+
+    // 5) Re-complete then undo via explicit "reopenTask" ("Mark as not done") action
+    const reDoneFd = new FormData();
+    reDoneFd.set("intent", "updateStatus");
+    reDoneFd.set("taskId", taskIds[0]);
+    reDoneFd.set("status", "COMPLETED");
+    await tasksAction({
+      request: new Request("https://app.example/app/tasks", { method: "POST", body: reDoneFd }),
+      params: {},
+      context: {},
+    } as never);
+    const reopenFd = new FormData();
+    reopenFd.set("intent", "reopenTask");
+    reopenFd.set("taskId", taskIds[0]);
+    const reopenRes = await tasksAction({
+      request: new Request("https://app.example/app/tasks", { method: "POST", body: reopenFd }),
+      params: {},
+      context: {},
+    } as never);
+    expect(reopenRes.status).toBe(200);
+    const revertedReopen = await prisma.task.findUnique({ where: { id: taskIds[0] } });
+    expect(revertedReopen?.status).toBe("TODO");
+    expect(revertedReopen?.completedAt).toBeNull();
 
     // Cross-shop isolation check
     const otherCustomer = await prisma.customer.create({
