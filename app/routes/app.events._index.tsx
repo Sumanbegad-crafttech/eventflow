@@ -29,7 +29,6 @@ import {
 } from "../lib/filter-controls";
 import { PaginatedTable } from "../components/PaginatedTable";
 import { EventStatusBadge } from "../components/StatusBadge";
-import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { DateBlockBadge, InitialsAvatar, PageHeaderBand } from "../components/DesignPrimitives";
@@ -435,8 +434,7 @@ export default function EventsListPage() {
                           <s-stack direction="block" gap="small-100">
                             <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
                             <s-text color="subdued">
-                              #{(filters.page - 1) * pageSize + idx + 1} ·{" "}
-                              <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
+                              #{(filters.page - 1) * pageSize + idx + 1}
                               {ev.startTimeFormatted ? ` · ${ev.startTimeFormatted}` : ""}
                             </s-text>
                           </s-stack>
@@ -496,6 +494,7 @@ export default function EventsListPage() {
                             </s-badge>
                           </s-stack>
                         ) : null}
+                        <s-link href={`/app/events/${ev.id}/edit`}>Edit</s-link>
                       </s-stack>
                     </s-stack>
                   </div>
@@ -532,11 +531,11 @@ export default function EventsListPage() {
                   <s-table-header>#</s-table-header>
                   <s-table-header>Event</s-table-header>
                   <s-table-header>Customer</s-table-header>
-                  <s-table-header>Date</s-table-header>
                   <s-table-header format="numeric">Selling Amount</s-table-header>
                   <s-table-header format="numeric">Actual Expenses</s-table-header>
                   {includeProfit ? <s-table-header format="numeric">Profit</s-table-header> : null}
                   <s-table-header>Status</s-table-header>
+                  <s-table-header>Action</s-table-header>
                 </s-table-header-row>
                 <s-table-body>
                   {events.map((ev, idx) => (
@@ -553,6 +552,12 @@ export default function EventsListPage() {
                               </s-badge>
                             </s-stack>
                             <s-stack direction="inline" alignItems="center" gap="small-200">
+                              {ev.startTimeFormatted ? (
+                                <s-stack direction="inline" alignItems="center" gap="small-100">
+                                  <s-icon type="clock" size="small" />
+                                  <s-text color="subdued">{ev.startTimeFormatted}</s-text>
+                                </s-stack>
+                              ) : null}
                               <s-stack direction="inline" alignItems="center" gap="small-100">
                                 <s-icon type="location" size="small" />
                                 <s-text color="subdued">{ev.eventLocation || "TBD"}</s-text>
@@ -569,14 +574,6 @@ export default function EventsListPage() {
                         <s-stack direction="inline" alignItems="center" gap="small-200">
                           <InitialsAvatar name={ev.customerName} />
                           <s-text>{ev.customerName}</s-text>
-                        </s-stack>
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-stack direction="block" gap="small-100">
-                          <DateDisplay value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                          {ev.startTimeFormatted ? (
-                            <s-text color="subdued">{ev.startTimeFormatted}</s-text>
-                          ) : null}
                         </s-stack>
                       </s-table-cell>
                       <s-table-cell>
@@ -608,6 +605,9 @@ export default function EventsListPage() {
                       ) : null}
                       <s-table-cell>
                         <EventStatusBadge status={ev.status} />
+                      </s-table-cell>
+                      <s-table-cell>
+                        <s-link href={`/app/events/${ev.id}/edit`}>Edit</s-link>
                       </s-table-cell>
                     </s-table-row>
                   ))}

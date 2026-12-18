@@ -603,20 +603,20 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  padding: 4px 8px;
+  min-width: 52px;
+  padding: 4px 6px;
   border-radius: var(--ef-radius-sm);
   border: 1px solid var(--ef-accent-border);
   background: var(--ef-accent-soft);
   text-align: center;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
 .ef-date-block-month {
   font-size: 0.65rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.03em;
   color: var(--ef-accent);
   line-height: 1.15;
 }

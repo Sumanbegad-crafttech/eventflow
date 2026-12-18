@@ -1,4 +1,4 @@
-import { getShopTodayStartUtc } from "./format";
+import { formatDateBlockParts, getShopTodayStartUtc } from "./format";
 
 export type AvatarTone =
   | "accent"
@@ -55,33 +55,7 @@ export function getDateBadgeParts(
   value: string | Date | null | undefined,
   ianaTimezone: string | null | undefined,
 ): { month: string; day: string; year: string } | null {
-  if (!value) return null;
-  const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return null;
-  const tz = ianaTimezone || "UTC";
-  try {
-    const month = new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      timeZone: tz,
-    })
-      .format(date)
-      .toUpperCase();
-    const day = new Intl.DateTimeFormat("en-US", {
-      day: "numeric",
-      timeZone: tz,
-    }).format(date);
-    const year = new Intl.DateTimeFormat("en-US", {
-      year: "numeric",
-      timeZone: tz,
-    }).format(date);
-    return { month, day, year };
-  } catch {
-    return {
-      month: date.toISOString().slice(5, 7),
-      day: date.toISOString().slice(8, 10),
-      year: date.toISOString().slice(0, 4),
-    };
-  }
+  return formatDateBlockParts(value, ianaTimezone);
 }
 
 function getDateCalendarStartUtc(

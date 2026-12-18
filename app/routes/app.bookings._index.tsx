@@ -24,7 +24,6 @@ import {
 } from "../lib/filter-controls";
 import { PaginatedTable } from "../components/PaginatedTable";
 import { BookingStatusBadge, ShopifyPaymentBadge } from "../components/StatusBadge";
-import { DateDisplay } from "../components/DateDisplay";
 import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
@@ -419,10 +418,7 @@ export default function BookingsListPage() {
                           </s-badge>
                         </s-table-cell>
                         <s-table-cell>
-                          <s-stack direction="inline" alignItems="center" gap="small-200">
-                            <DateBlockBadge value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
-                            <DateDisplay value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
-                          </s-stack>
+                          <DateBlockBadge value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
                         </s-table-cell>
                         <s-table-cell>{b.packageTitle}</s-table-cell>
                         <s-table-cell>

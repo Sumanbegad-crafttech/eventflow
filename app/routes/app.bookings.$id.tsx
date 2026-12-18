@@ -454,7 +454,6 @@ export default function BookingDetailPage() {
                   <DateBlockBadge value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
                   <s-stack direction="block" gap="small-100">
                     <s-text color="subdued">Event Date</s-text>
-                    <DateDisplay value={booking.eventDate} ianaTimezone={shop.ianaTimezone} />
                     {booking.startTimeFormatted ? (
                       <s-text color="subdued">{booking.startTimeFormatted}</s-text>
                     ) : null}

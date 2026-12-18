@@ -29,7 +29,7 @@ export function DateBlockBadge({
     );
   }
   return (
-    <span className="ef-date-block" title={`${parts.month} ${parts.day}, ${parts.year}`}>
+    <span className="ef-date-block" title={`${parts.month} (${parts.day}, ${parts.year})`}>
       <span className="ef-date-block-month">{parts.month}</span>
       <span className="ef-date-block-day">{parts.day}</span>
     </span>

@@ -75,6 +75,46 @@ export function formatDate(
 }
 
 /**
+ * Formats calendar date block parts (`"Dec, 26"` + `"17"`) in the shop's timezone
+ * using the shared formatter so every date badge matches across pages.
+ */
+export function formatDateBlockParts(
+  value: Date | string | null | undefined,
+  ianaTimezone: string | null | undefined,
+): { month: string; day: string; year: string } | null {
+  if (!value) return null;
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return null;
+  const tz = ianaTimezone || "UTC";
+  try {
+    const shortMonth = new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      timeZone: tz,
+    }).format(date);
+    const shortYear = new Intl.DateTimeFormat("en-US", {
+      year: "2-digit",
+      timeZone: tz,
+    }).format(date);
+    const day = new Intl.DateTimeFormat("en-US", {
+      day: "numeric",
+      timeZone: tz,
+    }).format(date);
+    const year = new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      timeZone: tz,
+    }).format(date);
+    return { month: `${shortMonth}, ${shortYear}`, day, year };
+  } catch {
+    const iso = date.toISOString();
+    return {
+      month: `${iso.slice(5, 7)}, ${iso.slice(2, 4)}`,
+      day: iso.slice(8, 10),
+      year: iso.slice(0, 4),
+    };
+  }
+}
+
+/**
  * Returns today's start-of-day UTC Date matching the calendar date in the shop's timezone,
  * used for consistent date-only comparisons (upcoming events, overdue tasks).
  */

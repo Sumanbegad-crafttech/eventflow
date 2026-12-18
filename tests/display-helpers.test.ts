@@ -37,7 +37,7 @@ describe("Phase 7 Display Helpers", () => {
   it("formats calendar date badge parts and countdown / relative due labels", () => {
     expect(
       getDateBadgeParts("2026-12-17T00:00:00.000Z", "Asia/Kolkata"),
-    ).toEqual({ month: "DEC", day: "17", year: "2026" });
+    ).toEqual({ month: "Dec, 26", day: "17", year: "2026" });
     expect(getDateBadgeParts(null, "Asia/Kolkata")).toBeNull();
 
     const now = new Date("2026-12-10T06:00:00.000Z"); // 11:30 IST on Dec 10
