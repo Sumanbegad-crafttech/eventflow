@@ -211,7 +211,7 @@ describe("Owner Change Requests — Part 2 (Items 5-7)", () => {
     expect(orderAfterCancel.financialStatus).toBe("PAID");
     expect(orderAfterCancel.totalPrice.toFixed(2)).toBe("55000.00");
 
-    // Detail & List render "Accept booking" and Edit while cancelled
+    // Detail renders "Accept booking" and Edit while cancelled; Bookings list shows only Edit (no "Accept booking")
     const cancelledDetailRaw = await bookingDetailLoader({
       request: new Request(`https://app.example/app/bookings/${booking.id}`),
       params: { id: booking.id },
@@ -229,7 +229,8 @@ describe("Owner Change Requests — Part 2 (Items 5-7)", () => {
     } as never);
     mockState.loaderData = JSON.parse(JSON.stringify(listRaw));
     const listHtml = renderToString(wrapRouter(React.createElement(BookingsListPage)));
-    expect(listHtml).toContain("Accept booking");
+    expect(listHtml).not.toContain("Accept booking");
+    expect(listHtml).toContain("Edit");
     expect(listHtml).toContain("Cancel this booking?");
 
     // Edit cancelled booking details -> succeeds

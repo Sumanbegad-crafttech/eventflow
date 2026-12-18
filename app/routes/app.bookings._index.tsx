@@ -452,20 +452,6 @@ export default function BookingsListPage() {
                               >
                                 Confirm
                               </s-button>
-                            ) : b.status === "CANCELLED" ? (
-                              <s-button
-                                variant="secondary"
-                                icon="check-circle"
-                                disabled={isSubmitting}
-                                onClick={() => {
-                                  const fd = new FormData();
-                                  fd.set("intent", "confirmBooking");
-                                  fd.set("bookingId", b.id);
-                                  fetcher.submit(fd, { method: "post" });
-                                }}
-                              >
-                                Accept booking
-                              </s-button>
                             ) : null}
                             {b.status === "PENDING" || b.status === "CONFIRMED" ? (
                               <s-button
@@ -480,7 +466,11 @@ export default function BookingsListPage() {
                                 Cancel
                               </s-button>
                             ) : null}
-                            <s-link href={`/app/bookings/${b.id}`}>Details</s-link>
+                            {b.status === "CANCELLED" ? (
+                              <s-link href={`/app/bookings/${b.id}`}>Edit</s-link>
+                            ) : (
+                              <s-link href={`/app/bookings/${b.id}`}>Details</s-link>
+                            )}
                           </s-stack>
                         </s-table-cell>
                       </s-table-row>
