@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData, useNavigate } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -341,6 +341,28 @@ const EMPTY_FORM: VendorFormState = {
   notes: "",
 };
 
+function VendorEditActionButton({ onEdit }: { onEdit: () => void }) {
+  const buttonRef = useRef<HTMLElement | null>(null);
+  const onEditRef = useRef(onEdit);
+  onEditRef.current = onEdit;
+
+  useEffect(() => {
+    const el = buttonRef.current;
+    if (!el) return;
+    const handleClick = () => onEditRef.current();
+    el.addEventListener("click", handleClick);
+    return () => {
+      el.removeEventListener("click", handleClick);
+    };
+  }, []);
+
+  return (
+    <s-button ref={buttonRef as never} variant="secondary" icon="edit">
+      Edit
+    </s-button>
+  );
+}
+
 export default function VendorsPage() {
   const {
     shop,
@@ -361,13 +383,16 @@ export default function VendorsPage() {
   const [showForm, setShowForm] = useState(false);
   const [formState, setFormState] = useState<VendorFormState>(EMPTY_FORM);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const formCardRef = useRef<HTMLDivElement | null>(null);
+  const errorBannerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setCategoryFilter(filters.category);
   }, [filters.category]);
 
   useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data?.ok) {
+    if (fetcher.state !== "idle") return;
+    if (fetcher.data?.ok) {
       if (fetcher.data.toast) {
         shopify.toast.show(fetcher.data.toast);
       }
@@ -378,6 +403,10 @@ export default function VendorsPage() {
       if (fetcher.data.intent === "delete") {
         setDeleteTarget(null);
       }
+    } else if (fetcher.data && !fetcher.data.ok) {
+      requestAnimationFrame(() => {
+        errorBannerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
     }
   }, [fetcher.state, fetcher.data, shopify]);
 
@@ -405,6 +434,15 @@ export default function VendorsPage() {
       notes: v.notes,
     });
     setShowForm(true);
+    requestAnimationFrame(() => {
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      formCardRef.current?.scrollIntoView({
+        behavior: reduced ? "auto" : "smooth",
+        block: "start",
+      });
+    });
   };
 
   const handleSaveVendor = () => {
@@ -478,10 +516,12 @@ export default function VendorsPage() {
   return (
     <s-page heading="Vendors" inlineSize="large">
       {fetcher.data && !fetcher.data.ok ? (
-        <FormErrorBanner
-          message={fetcher.data.formError}
-          actionHref={fetcher.data.upgradeUrl}
-        />
+        <div ref={errorBannerRef}>
+          <FormErrorBanner
+            message={fetcher.data.formError}
+            actionHref={fetcher.data.upgradeUrl}
+          />
+        </div>
       ) : null}
 
       <s-stack direction="block" gap="base">
@@ -506,7 +546,7 @@ export default function VendorsPage() {
         />
 
         {showForm ? (
-          <div className="ef-card">
+          <div ref={formCardRef} key={formState.id ?? "new"} className="ef-card">
             <s-stack direction="block" gap="base">
               <SectionHeader
                 title={formState.id ? "Edit Vendor" : "Add New Vendor"}
@@ -799,13 +839,7 @@ export default function VendorsPage() {
                       ) : null}
                       <s-table-cell>
                         <s-stack direction="inline" gap="small-100">
-                          <s-button
-                            variant="secondary"
-                            icon="edit"
-                            onClick={() => openEditForm(v)}
-                          >
-                            Edit
-                          </s-button>
+                          <VendorEditActionButton onEdit={() => openEditForm(v)} />
                           <s-button
                             variant="tertiary"
                             tone="critical"

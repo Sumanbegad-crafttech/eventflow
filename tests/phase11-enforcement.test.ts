@@ -380,8 +380,27 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
     expect(vJson.formError).toContain("10 of 10 vendors");
     expect(vJson.upgradeUrl).toBe("/app/plans");
 
-    // Existing vendor still editable
+    // Existing vendor still editable via route action & model even at 10/10 Free limit, and delete works
     const firstVendor = await prisma.vendor.findFirstOrThrow({ where: { shopId: shopFreeId } });
+    const updFd = new FormData();
+    updFd.set("intent", "update");
+    updFd.set("vendorId", firstVendor.id);
+    updFd.set("vendorName", "Vendor 1 Edited");
+    updFd.set("businessName", firstVendor.businessName);
+    updFd.set("contactNumber", firstVendor.contactNumber);
+    updFd.set("email", firstVendor.email ?? "");
+    updFd.set("serviceCategory", firstVendor.serviceCategory);
+    updFd.set("charges", "12500.00");
+    updFd.set("notes", "Updated at limit");
+    const updResp = (await vendorsAction({
+      request: new Request("https://app.example/app/vendors", { method: "POST", body: updFd }),
+      params: {},
+      context: {},
+    } as never)) as Response;
+    expect(updResp.status).toBe(200);
+    const updJson = (await updResp.json()) as { ok: boolean; intent?: string };
+    expect(updJson).toMatchObject({ ok: true, intent: "update" });
+
     const updated = await updateVendor(
       shopFreeId,
       firstVendor.id,
@@ -389,6 +408,23 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
       prisma,
     );
     expect(updated?.vendorName).toBe("Vendor 1 Updated");
+
+    // Delete works at 10/10 Free limit
+    const lastVendor = await prisma.vendor.findFirstOrThrow({
+      where: { shopId: shopFreeId, vendorName: "Vendor 10" },
+    });
+    const delFd = new FormData();
+    delFd.set("intent", "delete");
+    delFd.set("vendorId", lastVendor.id);
+    const delResp = (await vendorsAction({
+      request: new Request("https://app.example/app/vendors", { method: "POST", body: delFd }),
+      params: {},
+      context: {},
+    } as never)) as Response;
+    expect(delResp.status).toBe(200);
+    expect(await prisma.vendor.count({ where: { shopId: shopFreeId } })).toBe(9);
+    // Restore 10th vendor so downstream limit expectations remain exact
+    await createVendor(shopFreeId, "INR", makeVendorInput("Vendor 10"), prisma);
 
     // Growth allows > 10 vendors
     for (let i = 1; i <= 12; i++) {
