@@ -44,24 +44,10 @@ const EVENT_STATUS_CHART_COLORS: Record<string, string> = {
   CANCELLED: "var(--ef-neutral)",
 };
 
-function buildLastSixMonthBuckets(todayStart: Date): Array<{ key: string; label: string }> {
-  const buckets: Array<{ key: string; label: string }> = [];
-  const baseYear = todayStart.getUTCFullYear();
-  const baseMonth = todayStart.getUTCMonth();
-
-  for (let offset = 5; offset >= 0; offset--) {
-    const d = new Date(Date.UTC(baseYear, baseMonth - offset, 1));
-    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-    const label = new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      timeZone: "UTC",
-    }).format(d);
-    buckets.push({ key, label });
-  }
-  return buckets;
-}
-
-function getMonthKeyInTimezone(date: Date, ianaTimezone: string | null | undefined): string {
+function getZonedYearMonth(
+  date: Date,
+  ianaTimezone: string | null | undefined,
+): { year: number; month: number } {
   const tz = ianaTimezone || "UTC";
   try {
     const parts = new Intl.DateTimeFormat("en-CA", {
@@ -69,12 +55,117 @@ function getMonthKeyInTimezone(date: Date, ianaTimezone: string | null | undefin
       month: "2-digit",
       timeZone: tz,
     }).formatToParts(date);
-    const y = parts.find((p) => p.type === "year")?.value ?? "1970";
-    const m = parts.find((p) => p.type === "month")?.value ?? "01";
-    return `${y}-${m}`;
+    const year = Number.parseInt(parts.find((p) => p.type === "year")?.value ?? "1970", 10);
+    const month = Number.parseInt(parts.find((p) => p.type === "month")?.value ?? "1", 10);
+    return { year, month };
   } catch {
-    return date.toISOString().slice(0, 7);
+    return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
   }
+}
+
+function getZonedMonthStartUtc(
+  year: number,
+  month: number,
+  ianaTimezone: string | null | undefined,
+): Date {
+  const tz = ianaTimezone || "UTC";
+  const utcGuess = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
+  const readZonedOffsetMs = (target: Date): number => {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+      timeZone: tz,
+    }).formatToParts(target);
+    const get = (type: string) =>
+      Number.parseInt(parts.find((p) => p.type === type)?.value ?? "0", 10);
+    const zonedAsUtc = Date.UTC(
+      get("year"),
+      get("month") - 1,
+      get("day"),
+      get("hour") % 24,
+      get("minute"),
+      get("second"),
+    );
+    return zonedAsUtc - target.getTime();
+  };
+
+  try {
+    const firstApprox = new Date(utcGuess.getTime() - readZonedOffsetMs(utcGuess));
+    const refinedOffsetMs = readZonedOffsetMs(firstApprox);
+    return new Date(utcGuess.getTime() - refinedOffsetMs);
+  } catch {
+    return utcGuess;
+  }
+}
+
+function buildLastSixMonthBuckets(
+  now: Date,
+  ianaTimezone: string | null | undefined,
+): {
+  buckets: Array<{
+    key: string;
+    shortMonth: string;
+    year: number;
+    label: string;
+    isCurrent: boolean;
+  }>;
+  earliestStartUtc: Date;
+  nextMonthStartUtc: Date;
+} {
+  const { year: baseYear, month: baseMonth } = getZonedYearMonth(now, ianaTimezone);
+  const buckets: Array<{
+    key: string;
+    shortMonth: string;
+    year: number;
+    label: string;
+    isCurrent: boolean;
+  }> = [];
+
+  for (let idx = 0; idx < 6; idx++) {
+    const offset = 5 - idx;
+    const d = new Date(Date.UTC(baseYear, baseMonth - 1 - offset, 1));
+    const year = d.getUTCFullYear();
+    const month = d.getUTCMonth() + 1;
+    const key = `${year}-${String(month).padStart(2, "0")}`;
+    const shortMonth = new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      timeZone: "UTC",
+    }).format(d);
+    const showYear = idx === 0 || month === 1;
+    buckets.push({
+      key,
+      shortMonth,
+      year,
+      label: showYear ? `${shortMonth} ${year}` : shortMonth,
+      isCurrent: idx === 5,
+    });
+  }
+
+  const nextMonthRef = new Date(Date.UTC(baseYear, baseMonth, 1));
+  const earliestRef = new Date(Date.UTC(baseYear, baseMonth - 6, 1));
+  return {
+    buckets,
+    earliestStartUtc: getZonedMonthStartUtc(
+      earliestRef.getUTCFullYear(),
+      earliestRef.getUTCMonth() + 1,
+      ianaTimezone,
+    ),
+    nextMonthStartUtc: getZonedMonthStartUtc(
+      nextMonthRef.getUTCFullYear(),
+      nextMonthRef.getUTCMonth() + 1,
+      ianaTimezone,
+    ),
+  };
+}
+
+function getMonthKeyInTimezone(date: Date, ianaTimezone: string | null | undefined): string {
+  const { year, month } = getZonedYearMonth(date, ianaTimezone);
+  return `${year}-${String(month).padStart(2, "0")}`;
 }
 
 export async function getDashboardData(
@@ -89,8 +180,11 @@ export async function getDashboardData(
   const next7DaysEnd = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
   const next14DaysEnd = new Date(todayStart.getTime() + 14 * 24 * 60 * 60 * 1000);
   const next30DaysEnd = new Date(todayStart.getTime() + 30 * 24 * 60 * 60 * 1000);
-  const monthBuckets = buildLastSixMonthBuckets(todayStart);
-  const sixMonthsStart = new Date(`${monthBuckets[0].key}-01T00:00:00.000Z`);
+  const {
+    buckets: monthBuckets,
+    earliestStartUtc: sixMonthsStartUtc,
+    nextMonthStartUtc: currentMonthEndUtc,
+  } = buildLastSixMonthBuckets(now, ianaTimezone);
 
   const [
     shopRow,
@@ -118,7 +212,7 @@ export async function getDashboardData(
     allBookingsPipeline,
     expensesGroupedByCategory,
     eventsGroupedByStatus,
-    topVendorsRows,
+    vendorEventAssignments,
     pendingBookingsPreview,
   ] = await Promise.all([
     db.shop.findUnique({
@@ -276,7 +370,10 @@ export async function getDashboardData(
       include: { event: { select: { id: true, name: true } } },
     }),
     db.booking.findMany({
-      where: { shopId, createdAt: { gte: sixMonthsStart } },
+      where: {
+        shopId,
+        createdAt: { gte: sixMonthsStartUtc, lt: currentMonthEndUtc },
+      },
       select: { createdAt: true },
     }),
     db.booking.findMany({
@@ -296,16 +393,21 @@ export async function getDashboardData(
       where: { shopId },
       _count: { _all: true },
     }),
-    db.vendor.findMany({
-      where: { shopId },
-      select: {
-        id: true,
-        vendorName: true,
-        serviceCategory: true,
-        _count: { select: { eventVendors: true } },
+    db.eventVendor.findMany({
+      where: {
+        shopId,
+        event: { status: { not: "CANCELLED" } },
       },
-      orderBy: [{ eventVendors: { _count: "desc" } }, { vendorName: "asc" }],
-      take: 5,
+      select: {
+        eventId: true,
+        vendor: {
+          select: {
+            id: true,
+            vendorName: true,
+            serviceCategory: true,
+          },
+        },
+      },
     }),
     db.booking.findMany({
       where: { shopId, status: "PENDING" },
@@ -351,11 +453,16 @@ export async function getDashboardData(
     const k = getMonthKeyInTimezone(b.createdAt, ianaTimezone);
     monthCountMap.set(k, (monthCountMap.get(k) ?? 0) + 1);
   }
-  const bookingsByMonth: MonthlyDatum[] = monthBuckets.map((bucket) => ({
-    key: bucket.key,
-    label: bucket.label,
-    count: monthCountMap.get(bucket.key) ?? 0,
-  }));
+  const bookingsByMonth: MonthlyDatum[] = monthBuckets.map((bucket) => {
+    const count = monthCountMap.get(bucket.key) ?? 0;
+    return {
+      key: bucket.key,
+      label: bucket.label,
+      count,
+      isCurrent: bucket.isCurrent,
+      tooltip: `${bucket.shortMonth} ${bucket.year}: ${count} ${count === 1 ? "booking" : "bookings"}`,
+    };
+  });
 
   const expensesByCategory: CategoryDatum[] = expensesGroupedByCategory
     .map((row) => ({
@@ -456,14 +563,36 @@ export async function getDashboardData(
     },
   ];
 
-  const topVendorsByEvents: RankedDatum[] = topVendorsRows
-    .filter((v) => v._count.eventVendors > 0)
+  const vendorDistinctEvents = new Map<
+    string,
+    { id: string; vendorName: string; serviceCategory: string; eventIds: Set<string> }
+  >();
+  for (const row of vendorEventAssignments) {
+    let entry = vendorDistinctEvents.get(row.vendor.id);
+    if (!entry) {
+      entry = {
+        id: row.vendor.id,
+        vendorName: row.vendor.vendorName,
+        serviceCategory: row.vendor.serviceCategory,
+        eventIds: new Set<string>(),
+      };
+      vendorDistinctEvents.set(row.vendor.id, entry);
+    }
+    entry.eventIds.add(row.eventId);
+  }
+  const topVendorsByEvents: RankedDatum[] = Array.from(vendorDistinctEvents.values())
+    .sort((a, b) => {
+      const diff = b.eventIds.size - a.eventIds.size;
+      if (diff !== 0) return diff;
+      return a.vendorName.localeCompare(b.vendorName);
+    })
+    .slice(0, 5)
     .map((v) => ({
       key: v.id,
       label: v.vendorName,
       sublabel: VENDOR_CATEGORY_LABELS[v.serviceCategory] ?? v.serviceCategory,
-      count: v._count.eventVendors,
-      href: "/app/vendors",
+      count: v.eventIds.size,
+      href: `/app/vendors?q=${encodeURIComponent(v.vendorName)}`,
     }));
 
   const statusCountMap = new Map<string, number>();

@@ -6,6 +6,8 @@ export interface MonthlyDatum {
   key: string;
   label: string;
   count: number;
+  tooltip?: string;
+  isCurrent?: boolean;
 }
 
 export interface CategoryDatum {
@@ -49,21 +51,24 @@ export function MonthlyBarChart({
 }) {
   const maxVal = Math.max(...data.map((d) => d.count), 0);
   const total = data.reduce((acc, d) => acc + d.count, 0);
+  const hasCurrentHighlight = data.some((d) => d.isCurrent);
   const barWidth = 30;
-  const gap = data.length <= 4 ? 32 : 22;
+  const gap = data.length <= 4 ? 32 : 26;
   const chartWidth = Math.max(240, 28 + data.length * barWidth + Math.max(0, data.length - 1) * gap);
 
   return (
     <div className="ef-chart-card">
-      <s-stack direction="block" gap="small-200">
-        <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
+      <div className="ef-chart-card-head">
+        <div className="ef-chart-title-row">
           <h3 className="ef-section-title">{title}</h3>
           <span className="ef-kpi-sub ef-tabular">
             {total} {unitLabel}
           </span>
-        </s-stack>
+        </div>
         {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
+      </div>
 
+      <div className="ef-chart-card-body">
         {total === 0 ? (
           <EmptyStateCard
             heading={emptyHeading}
@@ -72,55 +77,77 @@ export function MonthlyBarChart({
           />
         ) : (
           <svg
-            viewBox={`0 0 ${chartWidth} 150`}
+            viewBox={`0 0 ${chartWidth} 162`}
             width="100%"
-            height="150"
+            height="162"
             role="img"
-            aria-label={`${title}: ${data.map((d) => `${d.label} ${d.count}`).join(", ")}`}
+            aria-label={`${title}: ${data.map((d) => d.tooltip ?? `${d.label} ${d.count}`).join(", ")}`}
           >
             {data.map((item, idx) => {
               const x = 14 + idx * (barWidth + gap);
               const chartBottom = 118;
               const maxBarHeight = 86;
               const barHeight =
-                maxVal > 0 ? Math.max(item.count > 0 ? 8 : 2, Math.round((item.count / maxVal) * maxBarHeight)) : 2;
+                item.count > 0 && maxVal > 0
+                  ? Math.max(8, Math.round((item.count / maxVal) * maxBarHeight))
+                  : 2;
               const y = chartBottom - barHeight;
+              const barFill =
+                item.count === 0
+                  ? "var(--ef-border-strong)"
+                  : item.isCurrent || !hasCurrentHighlight
+                    ? "var(--ef-accent)"
+                    : "var(--ef-accent-border)";
+              const labelParts = item.label.split(" ");
 
               return (
                 <g key={item.key}>
+                  <title>{item.tooltip ?? `${item.label}: ${item.count}`}</title>
                   <rect
                     x={x}
                     y={y}
                     width={barWidth}
                     height={barHeight}
-                    rx="5"
-                    fill={item.count > 0 ? "var(--ef-accent)" : "var(--ef-border)"}
+                    rx={item.count > 0 ? "5" : "1"}
+                    fill={barFill}
                   />
                   <text
                     x={x + barWidth / 2}
-                    y={y - 6}
+                    y={item.count > 0 ? y - 6 : chartBottom - 8}
                     textAnchor="middle"
                     fontSize="11"
-                    fontWeight="600"
-                    fill="var(--ef-text)"
+                    fontWeight={item.isCurrent ? "700" : "600"}
+                    fill={item.isCurrent ? "var(--ef-indigo-deep)" : "var(--ef-text)"}
                   >
                     {item.count}
                   </text>
                   <text
                     x={x + barWidth / 2}
-                    y="138"
+                    y="136"
                     textAnchor="middle"
                     fontSize="10.5"
-                    fill="var(--ef-text-subdued)"
+                    fontWeight={item.isCurrent ? "700" : "500"}
+                    fill={item.isCurrent ? "var(--ef-indigo-deep)" : "var(--ef-text-subdued)"}
                   >
-                    {item.label}
+                    {labelParts.length >= 2 ? (
+                      <>
+                        <tspan x={x + barWidth / 2} dy="0">
+                          {labelParts[0]}
+                        </tspan>
+                        <tspan x={x + barWidth / 2} dy="12" fontSize="9.5">
+                          {labelParts.slice(1).join(" ")}
+                        </tspan>
+                      </>
+                    ) : (
+                      item.label
+                    )}
                   </text>
                 </g>
               );
             })}
           </svg>
         )}
-      </s-stack>
+      </div>
     </div>
   );
 }
@@ -300,13 +327,15 @@ export function RankedBarChart({
 
   return (
     <div className="ef-chart-card">
-      <s-stack direction="block" gap="small-200">
-        <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
+      <div className="ef-chart-card-head">
+        <div className="ef-chart-title-row">
           <h3 className="ef-section-title">{title}</h3>
-          <span className="ef-kpi-sub ef-tabular">Top {data.length || 5}</span>
-        </s-stack>
+          <span className="ef-kpi-sub ef-tabular">Top {data.length}</span>
+        </div>
         {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
+      </div>
 
+      <div className="ef-chart-card-body">
         {data.length === 0 ? (
           <EmptyStateCard
             heading={emptyHeading}
@@ -318,7 +347,7 @@ export function RankedBarChart({
             {data.map((item) => {
               const pct = maxVal > 0 ? Math.max(8, Math.round((item.count / maxVal) * 100)) : 8;
               const labelNode = (
-                <span>
+                <span className="ef-chart-vendor-label">
                   {item.label}
                   {item.sublabel ? (
                     <span className="ef-muted"> · {item.sublabel}</span>
@@ -327,15 +356,15 @@ export function RankedBarChart({
               );
               return (
                 <div key={item.key}>
-                  <div className="ef-progress-header">
+                  <div className="ef-progress-header ef-chart-progress-header">
                     {item.href ? (
-                      <Link to={item.href} className="ef-inline-link">
+                      <Link to={item.href} className="ef-inline-link ef-chart-vendor-link">
                         {labelNode}
                       </Link>
                     ) : (
                       labelNode
                     )}
-                    <span className="ef-tabular">
+                    <span className="ef-tabular ef-chart-row-count">
                       {item.count} {item.count === 1 ? unitSingular : unitPlural}
                     </span>
                   </div>
@@ -350,7 +379,7 @@ export function RankedBarChart({
             })}
           </div>
         )}
-      </s-stack>
+      </div>
     </div>
   );
 }
