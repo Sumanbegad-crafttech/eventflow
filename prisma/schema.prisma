@@ -91,6 +91,7 @@ model Shop {
   setupProductTaggedDone Boolean   @default(false)
   setupTestOrderDone     Boolean   @default(false)
   autoCreateDefaultTasks Boolean   @default(true)
+  hideStorefrontBadge    Boolean   @default(false)
   subscriptionId          String?
   subscriptionPlanKey     String    @default("free")
   subscriptionStatus      String    @default("FREE")

@@ -16,6 +16,7 @@ import {
 } from "../app/lib/plans";
 import {
   cancelToFreePlan,
+  computeEffectiveHideBadge,
   createPlanSubscription,
   getShopActiveUsage,
   handleSubscriptionUpdateWebhook,
@@ -635,11 +636,23 @@ describe("Phase 11 Batch 2: Dashboard usage bar and 80% threshold nudge", () => 
 });
 
 describe("Phase 11 Batch 5: Storefront Powered by EventFlow badge & AppInstallation metafield sync", () => {
-  it("shows badge only on Free plan and syncs AppInstallation hide_badge metafield without extra scopes", async () => {
-    expect(shouldShowStorefrontBadge("free")).toBe(true);
-    expect(shouldShowStorefrontBadge("growth")).toBe(false);
-    expect(shouldShowStorefrontBadge("pro")).toBe(false);
+  it("keeps badge shown by default on Free/Growth/Pro, allows Pro opt-in hide, and syncs AppInstallation hide_badge metafield on plan changes", async () => {
+    expect(hasPlanFeature("free", "hideBadge")).toBe(false);
+    expect(hasPlanFeature("growth", "hideBadge")).toBe(false);
+    expect(hasPlanFeature("pro", "hideBadge")).toBe(true);
 
+    // Effective hideBadge requires Pro AND opt-in preference
+    expect(computeEffectiveHideBadge("free", true)).toBe(false);
+    expect(computeEffectiveHideBadge("growth", true)).toBe(false);
+    expect(computeEffectiveHideBadge("pro", false)).toBe(false);
+    expect(computeEffectiveHideBadge("pro", true)).toBe(true);
+
+    expect(shouldShowStorefrontBadge("free")).toBe(true);
+    expect(shouldShowStorefrontBadge("growth", true)).toBe(true);
+    expect(shouldShowStorefrontBadge("pro", false)).toBe(true);
+    expect(shouldShowStorefrontBadge("pro", true)).toBe(false);
+
+    let currentRemoteValue = "false";
     const graphqlCalls: Array<{ query: string; variables?: Record<string, unknown> }> = [];
     const adminMock = {
       graphql: vi.fn(async (query: string, opts?: { variables?: Record<string, unknown> }) => {
@@ -650,11 +663,15 @@ describe("Phase 11 Batch 5: Storefront Powered by EventFlow badge & AppInstallat
               data: {
                 currentAppInstallation: {
                   id: "gid://shopify/AppInstallation/101",
-                  metafield: { value: "false" },
+                  metafield: { value: currentRemoteValue },
                 },
               },
             }),
           };
+        }
+        const metafields = (opts?.variables as { metafields?: Array<{ value: string }> })?.metafields;
+        if (metafields?.[0]?.value) {
+          currentRemoteValue = metafields[0].value;
         }
         return {
           json: async () => ({
@@ -665,7 +682,7 @@ describe("Phase 11 Batch 5: Storefront Powered by EventFlow badge & AppInstallat
                     id: "gid://shopify/Metafield/555",
                     namespace: "eventflow",
                     key: "hide_badge",
-                    value: "true",
+                    value: currentRemoteValue,
                   },
                 ],
                 userErrors: [],
@@ -676,16 +693,33 @@ describe("Phase 11 Batch 5: Storefront Powered by EventFlow badge & AppInstallat
       }),
     };
 
-    // Free when already false -> skipped write
-    const freeSkipped = await syncStorefrontBadgeMetafield(adminMock, "free");
+    // Free & Growth even if preference somehow true -> skipped write when remote already false
+    const freeSkipped = await syncStorefrontBadgeMetafield(adminMock, "free", {
+      hideStorefrontBadge: true,
+    });
     expect(freeSkipped).toEqual({ synced: true, skipped: true, hideBadge: false });
     expect(graphqlCalls).toHaveLength(1);
 
-    // Growth when currently false -> writes metafieldsSet hide_badge="true"
-    const growthWritten = await syncStorefrontBadgeMetafield(adminMock, "growth");
-    expect(growthWritten).toEqual({ synced: true, skipped: false, hideBadge: true });
+    const growthSkipped = await syncStorefrontBadgeMetafield(adminMock, "growth", {
+      hideStorefrontBadge: true,
+    });
+    expect(growthSkipped).toEqual({ synced: true, skipped: true, hideBadge: false });
+    expect(graphqlCalls).toHaveLength(2);
+
+    // Pro default (opt-in OFF) keeps badge shown
+    const proDefault = await syncStorefrontBadgeMetafield(adminMock, "pro", {
+      hideStorefrontBadge: false,
+    });
+    expect(proDefault).toEqual({ synced: true, skipped: true, hideBadge: false });
     expect(graphqlCalls).toHaveLength(3);
-    expect(graphqlCalls[2].variables).toEqual({
+
+    // Pro with opt-in ON -> writes metafieldsSet hide_badge="true"
+    const proOptIn = await syncStorefrontBadgeMetafield(adminMock, "pro", {
+      hideStorefrontBadge: true,
+    });
+    expect(proOptIn).toEqual({ synced: true, skipped: false, hideBadge: true });
+    expect(graphqlCalls).toHaveLength(5);
+    expect(graphqlCalls[4].variables).toEqual({
       metafields: [
         {
           ownerId: "gid://shopify/AppInstallation/101",
@@ -696,6 +730,62 @@ describe("Phase 11 Batch 5: Storefront Powered by EventFlow badge & AppInstallat
         },
       ],
     });
+
+    // Save Pro opt-in on Shop in DB, then simulate downgrade webhook (CANCELLED) -> metafield resets to "false" while saved pref remains true
+    await prisma.shop.update({
+      where: { id: shopAId },
+      data: {
+        subscriptionPlanKey: "pro",
+        subscriptionStatus: "ACTIVE",
+        hideStorefrontBadge: true,
+      },
+    });
+    const cancelHook = await handleSubscriptionUpdateWebhook({
+      shopDomain: shopADomain,
+      webhookId: "wh-badge-downgrade-1",
+      topic: "app_subscriptions/update",
+      payload: {
+        admin_graphql_api_id: "gid://shopify/AppSubscription/9901",
+        name: "EventFlow Pro (Monthly)",
+        status: "CANCELLED",
+      },
+      db: prisma,
+    });
+    expect(cancelHook).toEqual({
+      status: "processed",
+      effectivePlanKey: "free",
+      subscriptionStatus: "CANCELLED",
+      hideStorefrontBadge: true,
+    });
+    const downgradedSync = await syncStorefrontBadgeMetafield(
+      adminMock,
+      cancelHook.effectivePlanKey!,
+      { hideStorefrontBadge: cancelHook.hideStorefrontBadge },
+    );
+    expect(downgradedSync).toEqual({ synced: true, skipped: false, hideBadge: false });
+    expect(currentRemoteValue).toBe("false");
+
+    // Re-upgrade to Pro via webhook -> restores saved hideStorefrontBadge choice
+    const reupgradeHook = await handleSubscriptionUpdateWebhook({
+      shopDomain: shopADomain,
+      webhookId: "wh-badge-reupgrade-1",
+      topic: "app_subscriptions/update",
+      payload: {
+        admin_graphql_api_id: "gid://shopify/AppSubscription/9902",
+        name: "EventFlow Pro (Monthly)",
+        status: "ACTIVE",
+      },
+      db: prisma,
+    });
+    expect(reupgradeHook.effectivePlanKey).toBe("pro");
+    expect(reupgradeHook.hideStorefrontBadge).toBe(true);
+    const restoredSync = await syncStorefrontBadgeMetafield(
+      adminMock,
+      reupgradeHook.effectivePlanKey!,
+      { hideStorefrontBadge: reupgradeHook.hideStorefrontBadge },
+    );
+    expect(restoredSync).toEqual({ synced: true, skipped: false, hideBadge: true });
+    expect(currentRemoteValue).toBe("true");
 
     // Verify Liquid block & TOML scopes stay minimal
     const liquidPath = path.resolve(

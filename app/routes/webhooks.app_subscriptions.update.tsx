@@ -26,6 +26,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     await syncStorefrontBadgeMetafield(
       admin as unknown as BillingGraphqlClient,
       result.effectivePlanKey,
+      {
+        hideStorefrontBadge: result.hideStorefrontBadge,
+        shopDomain: shop,
+      },
     );
   }
 

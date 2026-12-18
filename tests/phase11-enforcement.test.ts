@@ -29,6 +29,7 @@ const mockState = vi.hoisted(() => ({
     subscriptionStatus: string;
   },
   db: null as unknown as PrismaClient,
+  admin: {} as Record<string, unknown>,
 }));
 
 vi.mock("../app/db.server", () => ({
@@ -40,7 +41,7 @@ vi.mock("../app/db.server", () => ({
 vi.mock("../app/models/shop.server", () => ({
   requireAuthenticatedShop: async () => ({
     shop: mockState.shop,
-    admin: {},
+    admin: mockState.admin,
     redirect: (to: string) => new Response(null, { status: 302, headers: { Location: to } }),
   }),
 }));
@@ -660,7 +661,76 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
     expect(evNewFree.activeEventsUsage.atLimit).toBe(true);
     expect(expFree.planContext.features.csvExport).toBe(false);
     expect(setFree.planContext.features.defaultTasks).toBe(false);
+    expect(setFree.planContext.features.hideBadge).toBe(false);
+    expect(setFree.hideStorefrontBadge).toBe(false);
 
+    // Free & Growth cannot enable storefront badge toggle (server enforces 403)
+    const freeBadgeFd = new FormData();
+    freeBadgeFd.set("intent", "updateStorefrontBadge");
+    freeBadgeFd.set("hideStorefrontBadge", "true");
+    const freeBadgeResp = (await settingsAction({
+      request: new Request("https://app.example/app/settings", {
+        method: "POST",
+        body: freeBadgeFd,
+      }),
+      params: {},
+      context: {},
+    } as never)) as Response;
+    expect(freeBadgeResp.status).toBe(403);
+
+    mockState.shop = growthShop;
+    const setGrowth = await settingsLoader({
+      request: new Request("https://app.example/app/settings"),
+      params: {},
+      context: {},
+    } as never);
+    expect(setGrowth.planContext.features.hideBadge).toBe(false);
+    const growthBadgeFd = new FormData();
+    growthBadgeFd.set("intent", "updateStorefrontBadge");
+    growthBadgeFd.set("hideStorefrontBadge", "true");
+    const growthBadgeResp = (await settingsAction({
+      request: new Request("https://app.example/app/settings", {
+        method: "POST",
+        body: growthBadgeFd,
+      }),
+      params: {},
+      context: {},
+    } as never)) as Response;
+    expect(growthBadgeResp.status).toBe(403);
+    const growthShopAfter = await prisma.shop.findUniqueOrThrow({
+      where: { id: shopGrowthId },
+    });
+    expect(growthShopAfter.hideStorefrontBadge).toBe(false);
+
+    // Pro can toggle ON and OFF and syncs metafield
+    let badgeRemote = "false";
+    mockState.admin = {
+      graphql: async (query: string, opts?: { variables?: { metafields?: Array<{ value: string }> } }) => {
+        if (query.includes("EventFlowAppInstallationBadge")) {
+          return {
+            json: async () => ({
+              data: {
+                currentAppInstallation: {
+                  id: "gid://shopify/AppInstallation/777",
+                  metafield: { value: badgeRemote },
+                },
+              },
+            }),
+          };
+        }
+        badgeRemote = opts?.variables?.metafields?.[0]?.value ?? badgeRemote;
+        return {
+          json: async () => ({
+            data: {
+              metafieldsSet: {
+                metafields: [{ id: "gid://shopify/Metafield/1", namespace: "eventflow", key: "hide_badge", value: badgeRemote }],
+                userErrors: [],
+              },
+            },
+          }),
+        };
+      },
+    };
     mockState.shop = proShop;
     const setPro = await settingsLoader({
       request: new Request("https://app.example/app/settings"),
@@ -668,7 +738,40 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
       context: {},
     } as never);
     expect(setPro.planContext.features.defaultTasks).toBe(true);
+    expect(setPro.planContext.features.hideBadge).toBe(true);
     expect(setPro.planContext.features.customTemplates).toBe(false);
+    expect(setPro.hideStorefrontBadge).toBe(false);
+
+    const proOnFd = new FormData();
+    proOnFd.set("intent", "updateStorefrontBadge");
+    proOnFd.set("hideStorefrontBadge", "true");
+    const proOnResp = (await settingsAction({
+      request: new Request("https://app.example/app/settings", {
+        method: "POST",
+        body: proOnFd,
+      }),
+      params: {},
+      context: {},
+    } as never)) as Response;
+    expect(proOnResp.status).toBe(200);
+    expect(badgeRemote).toBe("true");
+    expect((await prisma.shop.findUniqueOrThrow({ where: { id: shopProId } })).hideStorefrontBadge).toBe(true);
+
+    const proOffFd = new FormData();
+    proOffFd.set("intent", "updateStorefrontBadge");
+    proOffFd.set("hideStorefrontBadge", "false");
+    const proOffResp = (await settingsAction({
+      request: new Request("https://app.example/app/settings", {
+        method: "POST",
+        body: proOffFd,
+      }),
+      params: {},
+      context: {},
+    } as never)) as Response;
+    expect(proOffResp.status).toBe(200);
+    expect(badgeRemote).toBe("false");
+    expect((await prisma.shop.findUniqueOrThrow({ where: { id: shopProId } })).hideStorefrontBadge).toBe(false);
+    mockState.admin = {};
   });
 
   it("Batch 6: verifies trial & cancelled downgrade states, over-limit order sync, shop isolation, and ?profit=1 gate across plans", async () => {

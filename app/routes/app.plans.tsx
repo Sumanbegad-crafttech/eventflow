@@ -170,7 +170,6 @@ const PLAN_BENEFIT_BULLETS: Record<PlanKey, string[]> = {
     "Run up to 15 active events with unlimited vendor contacts",
     "Never double-book a vendor with automatic date conflict checks",
     "Launch events faster with auto-created task checklists",
-    "Remove the \"Powered by EventFlow\" badge from your storefront form",
   ],
   pro: [
     "Scale with unlimited active events and unlimited vendors",
@@ -178,6 +177,7 @@ const PLAN_BENEFIT_BULLETS: Record<PlanKey, string[]> = {
     "Track per-vendor balances and pending payouts before event completion",
     "Collect and track customer payments & remaining balance due",
     "Export filtered events and expenses to CSV anytime",
+    "Optionally remove the \"Powered by EventFlow\" badge",
   ],
 };
 

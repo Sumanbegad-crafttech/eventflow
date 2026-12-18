@@ -335,6 +335,10 @@ export const shopSettingsSchema = z.object({
   autoCreateDefaultTasks: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
 
+export const storefrontBadgeSchema = z.object({
+  hideStorefrontBadge: z.enum(["true", "false"]).transform((v) => v === "true"),
+});
+
 export const bookingDetailsSchema = z.object({
   eventDate: optionalIsoDateField("Event date"),
   startTime: optionalStartTimeField("Start time"),

@@ -188,13 +188,28 @@ interface MetafieldsSetResponse {
   errors?: Array<{ message?: string }>;
 }
 
-export function shouldShowStorefrontBadge(planKey: PlanKey): boolean {
-  return !hasPlanFeature(planKey, "hideBadge");
+/**
+ * Computes whether the storefront "Powered by EventFlow" badge should actually be hidden:
+ * requires an active Pro plan AND explicit merchant opt-in (`hideStorefrontBadge === true`).
+ */
+export function computeEffectiveHideBadge(
+  planKey: PlanKey,
+  hideStorefrontBadge = false,
+): boolean {
+  return hasPlanFeature(planKey, "hideBadge") && Boolean(hideStorefrontBadge);
+}
+
+export function shouldShowStorefrontBadge(
+  planKey: PlanKey,
+  hideStorefrontBadge = false,
+): boolean {
+  return !computeEffectiveHideBadge(planKey, hideStorefrontBadge);
 }
 
 /**
  * Writes the app-owned AppInstallation metafield (`eventflow.hide_badge`) so the
- * Theme App Extension hides "Powered by EventFlow" on Growth/Pro without extra scopes.
+ * Theme App Extension hides "Powered by EventFlow" only on Pro when opted in,
+ * without requiring extra scopes.
  */
 export async function syncStorefrontBadgeMetafield(
   admin: BillingGraphqlClient,
@@ -202,16 +217,40 @@ export async function syncStorefrontBadgeMetafield(
   options?: {
     appInstallationId?: string | null;
     currentHideBadgeValue?: string | null;
+    hideStorefrontBadge?: boolean;
+    shopId?: string | null;
+    shopDomain?: string | null;
+    db?: typeof prisma;
   },
 ): Promise<{ synced: boolean; skipped?: boolean; hideBadge: boolean }> {
-  const hideBadge = hasPlanFeature(planKey, "hideBadge");
+  let hideStorefrontBadge = options?.hideStorefrontBadge;
+  if (hideStorefrontBadge === undefined) {
+    const db = options?.db ?? prisma;
+    if (options?.shopId) {
+      const s = await db.shop.findUnique({
+        where: { id: options.shopId },
+        select: { hideStorefrontBadge: true },
+      });
+      hideStorefrontBadge = s?.hideStorefrontBadge ?? false;
+    } else if (options?.shopDomain) {
+      const s = await db.shop.findUnique({
+        where: { shopDomain: options.shopDomain },
+        select: { hideStorefrontBadge: true },
+      });
+      hideStorefrontBadge = s?.hideStorefrontBadge ?? false;
+    } else {
+      hideStorefrontBadge = false;
+    }
+  }
+
+  const hideBadge = computeEffectiveHideBadge(planKey, hideStorefrontBadge);
   const targetValue = hideBadge ? "true" : "false";
 
   try {
     let appInstallationId = options?.appInstallationId ?? null;
     let currentValue = options?.currentHideBadgeValue ?? null;
 
-    if (!appInstallationId && !options) {
+    if (!appInstallationId && options?.appInstallationId === undefined) {
       const lookupRes = await admin.graphql(APP_INSTALLATION_BADGE_QUERY);
       const lookupJson = (await lookupRes?.json?.()) as ActiveSubscriptionsResponse | undefined;
       appInstallationId = lookupJson?.data?.currentAppInstallation?.id ?? null;
@@ -401,6 +440,7 @@ export async function syncShopSubscriptionState(
       subscriptionTrialEndsAt: true,
       subscriptionCheckedAt: true,
       foundingDiscountApplied: true,
+      hideStorefrontBadge: true,
     },
   });
 
@@ -445,6 +485,7 @@ export async function syncShopSubscriptionState(
       await syncStorefrontBadgeMetafield(admin, "free", {
         appInstallationId,
         currentHideBadgeValue,
+        hideStorefrontBadge: existing?.hideStorefrontBadge ?? false,
       });
 
       if (!existing) {
@@ -503,6 +544,7 @@ export async function syncShopSubscriptionState(
     await syncStorefrontBadgeMetafield(admin, effectivePlanForBadge, {
       appInstallationId,
       currentHideBadgeValue,
+      hideStorefrontBadge: existing?.hideStorefrontBadge ?? false,
     });
 
     if (!existing) {
@@ -781,7 +823,9 @@ export async function cancelToFreePlan(params: {
     },
   });
 
-  await syncStorefrontBadgeMetafield(params.admin, "free");
+  await syncStorefrontBadgeMetafield(params.admin, "free", {
+    hideStorefrontBadge: false,
+  });
 
   return extractBillingStateFromShop(updated);
 }
@@ -828,6 +872,7 @@ export async function handleSubscriptionUpdateWebhook(params: {
   status: "processed" | "duplicate_webhook" | "shop_not_found";
   effectivePlanKey?: PlanKey;
   subscriptionStatus?: string;
+  hideStorefrontBadge?: boolean;
 }> {
   const db = params.db ?? prisma;
   const sub = params.payload.app_subscription ?? params.payload;
@@ -865,6 +910,7 @@ export async function handleSubscriptionUpdateWebhook(params: {
         id: true,
         subscriptionPlanKey: true,
         foundingDiscountApplied: true,
+        hideStorefrontBadge: true,
       },
     });
     if (!shop) {
@@ -913,6 +959,7 @@ export async function handleSubscriptionUpdateWebhook(params: {
       status: "processed" as const,
       effectivePlanKey: effectivePlan,
       subscriptionStatus: normalizedStatus,
+      hideStorefrontBadge: shop.hideStorefrontBadge,
     };
   });
 }

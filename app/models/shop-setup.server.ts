@@ -148,3 +148,15 @@ export async function updateShopSettings(
   });
   return res.count > 0;
 }
+
+export async function updateStorefrontBadgePreference(
+  shopId: string,
+  input: { hideStorefrontBadge: boolean },
+  db = prisma,
+): Promise<boolean> {
+  const res = await db.shop.updateMany({
+    where: { id: shopId },
+    data: { hideStorefrontBadge: input.hideStorefrontBadge },
+  });
+  return res.count > 0;
+}

@@ -136,7 +136,7 @@ export const PLAN_DEFINITIONS: Record<PlanKey, PlanDefinition> = {
       vendorAvailability: true,
       defaultTasks: true,
       whatsapp: true,
-      hideBadge: true,
+      hideBadge: false,
       advancedMoney: false,
       customerPayments: false,
       calendar: true,

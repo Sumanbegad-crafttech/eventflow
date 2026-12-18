@@ -5,9 +5,20 @@ import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
-import { buildShopPlanContext } from "../models/billing.server";
-import { updateShopSettings } from "../models/shop-setup.server";
-import { parseFormWithSchema, shopSettingsSchema } from "../lib/validation.server";
+import {
+  buildShopPlanContext,
+  syncStorefrontBadgeMetafield,
+  type BillingGraphqlClient,
+} from "../models/billing.server";
+import {
+  updateShopSettings,
+  updateStorefrontBadgePreference,
+} from "../models/shop-setup.server";
+import {
+  parseFormWithSchema,
+  shopSettingsSchema,
+  storefrontBadgeSchema,
+} from "../lib/validation.server";
 import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { LockedInlineCue } from "../components/PlanLock";
@@ -24,18 +35,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const planContext = buildShopPlanContext(shop);
   const shopSettings = await prisma.shop.findUnique({
     where: { id: shop.id },
-    select: { autoCreateDefaultTasks: true },
+    select: { autoCreateDefaultTasks: true, hideStorefrontBadge: true },
   });
 
   return {
     shop,
     planContext,
     autoCreateDefaultTasks: shopSettings?.autoCreateDefaultTasks ?? true,
+    hideStorefrontBadge: shopSettings?.hideStorefrontBadge ?? false,
   };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop } = await requireAuthenticatedShop(request);
+  const { shop, admin } = await requireAuthenticatedShop(request);
   const planContext = buildShopPlanContext(shop);
   const formData = await request.formData();
   const intent = String(formData.get("intent") ?? "");
@@ -68,6 +80,44 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     } satisfies ActionResponse);
   }
 
+  if (intent === "updateStorefrontBadge") {
+    if (!planContext.features.hideBadge) {
+      return Response.json(
+        {
+          ok: false,
+          formError:
+            "Hiding the \"Powered by EventFlow\" badge is available on the Pro plan.",
+          upgradeUrl: "/app/plans",
+        } satisfies ActionResponse,
+        { status: 403 },
+      );
+    }
+    const parsed = parseFormWithSchema(formData, storefrontBadgeSchema);
+    if (!parsed.ok) {
+      return Response.json(
+        { ok: false, formError: parsed.formError } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    await updateStorefrontBadgePreference(shop.id, {
+      hideStorefrontBadge: parsed.data.hideStorefrontBadge,
+    });
+    await syncStorefrontBadgeMetafield(
+      admin as unknown as BillingGraphqlClient,
+      planContext.planKey,
+      {
+        hideStorefrontBadge: parsed.data.hideStorefrontBadge,
+        shopId: shop.id,
+      },
+    );
+    return Response.json({
+      ok: true,
+      toast: parsed.data.hideStorefrontBadge
+        ? "Storefront badge hidden."
+        : "Storefront badge shown.",
+    } satisfies ActionResponse);
+  }
+
   return Response.json(
     { ok: false, formError: "Unsupported action." } satisfies ActionResponse,
     { status: 400 },
@@ -75,16 +125,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function SettingsPage() {
-  const { shop, planContext, autoCreateDefaultTasks } =
+  const { shop, planContext, autoCreateDefaultTasks, hideStorefrontBadge } =
     useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
+  const badgeFetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
 
   const [autoTasks, setAutoTasks] = useState(autoCreateDefaultTasks);
+  const [hideBadge, setHideBadge] = useState(hideStorefrontBadge);
 
   useEffect(() => {
     setAutoTasks(autoCreateDefaultTasks);
   }, [autoCreateDefaultTasks]);
+
+  useEffect(() => {
+    setHideBadge(hideStorefrontBadge);
+  }, [hideStorefrontBadge]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok && fetcher.data.toast) {
@@ -92,7 +148,17 @@ export default function SettingsPage() {
     }
   }, [fetcher.state, fetcher.data, shopify]);
 
+  useEffect(() => {
+    if (badgeFetcher.state === "idle" && badgeFetcher.data?.ok && badgeFetcher.data.toast) {
+      shopify.toast.show(badgeFetcher.data.toast);
+    }
+  }, [badgeFetcher.state, badgeFetcher.data, shopify]);
+
   const isSubmitting = fetcher.state !== "idle";
+  const isBadgeSubmitting = badgeFetcher.state !== "idle";
+  const activeError =
+    (fetcher.data && !fetcher.data.ok ? fetcher.data : null) ??
+    (badgeFetcher.data && !badgeFetcher.data.ok ? badgeFetcher.data : null);
 
   const saveToggle = (nextValue: boolean) => {
     setAutoTasks(nextValue);
@@ -102,12 +168,20 @@ export default function SettingsPage() {
     fetcher.submit(fd, { method: "post" });
   };
 
+  const saveBadgeToggle = (nextValue: boolean) => {
+    setHideBadge(nextValue);
+    const fd = new FormData();
+    fd.set("intent", "updateStorefrontBadge");
+    fd.set("hideStorefrontBadge", nextValue ? "true" : "false");
+    badgeFetcher.submit(fd, { method: "post" });
+  };
+
   return (
     <s-page heading="Settings" inlineSize="large">
-      {fetcher.data && !fetcher.data.ok ? (
+      {activeError ? (
         <FormErrorBanner
-          message={fetcher.data.formError}
-          actionHref={fetcher.data.upgradeUrl}
+          message={activeError.formError}
+          actionHref={activeError.upgradeUrl}
         />
       ) : null}
 
@@ -166,6 +240,63 @@ export default function SettingsPage() {
                       label="Auto-created default tasks"
                       requiredPlan="Growth/Pro"
                     />
+                  )}
+                </s-stack>
+              </s-stack>
+            </div>
+          </s-stack>
+        </section>
+
+        <section className="ef-card">
+          <s-stack direction="block" gap="base">
+            <SectionHeader
+              title="Storefront Branding"
+              subtitle="Control whether your Shopify storefront booking widget displays EventFlow attribution"
+              icon="store"
+            />
+
+            <div className="ef-muted-panel">
+              <s-stack
+                direction="inline"
+                justifyContent="space-between"
+                alignItems="center"
+                gap="base"
+              >
+                <s-stack direction="block" gap="small-100">
+                  <s-heading>Hide &apos;Powered by EventFlow&apos; on my storefront booking form</s-heading>
+                  <s-text color="subdued">
+                    When turned on (Pro only), removes the &quot;Powered by EventFlow&quot; footer
+                    from your storefront booking widget. Keeps the badge visible by default and
+                    restores it automatically if your store leaves Pro.
+                  </s-text>
+                </s-stack>
+                <s-stack direction="inline" alignItems="center" gap="small-200">
+                  {planContext.features.hideBadge ? (
+                    <>
+                      <s-badge
+                        tone={hideBadge ? "success" : "neutral"}
+                        icon={hideBadge ? "check-circle" : "clock"}
+                      >
+                        {hideBadge ? "ON" : "OFF"}
+                      </s-badge>
+                      <s-button
+                        variant={hideBadge ? "secondary" : "primary"}
+                        disabled={isBadgeSubmitting}
+                        onClick={() => saveBadgeToggle(!hideBadge)}
+                      >
+                        {hideBadge ? "Turn Off" : "Turn On"}
+                      </s-button>
+                    </>
+                  ) : (
+                    <>
+                      <s-badge tone="neutral" icon="lock">
+                        OFF
+                      </s-badge>
+                      <LockedInlineCue
+                        label="Hide storefront badge"
+                        requiredPlan="Pro"
+                      />
+                    </>
                   )}
                 </s-stack>
               </s-stack>
