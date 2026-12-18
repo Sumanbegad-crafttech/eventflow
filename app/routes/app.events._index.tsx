@@ -494,7 +494,6 @@ export default function EventsListPage() {
                             </s-badge>
                           </s-stack>
                         ) : null}
-                        <s-link href={`/app/events/${ev.id}/edit`}>Edit</s-link>
                       </s-stack>
                     </s-stack>
                   </div>
@@ -535,7 +534,6 @@ export default function EventsListPage() {
                   <s-table-header format="numeric">Actual Expenses</s-table-header>
                   {includeProfit ? <s-table-header format="numeric">Profit</s-table-header> : null}
                   <s-table-header>Status</s-table-header>
-                  <s-table-header>Action</s-table-header>
                 </s-table-header-row>
                 <s-table-body>
                   {events.map((ev, idx) => (
@@ -605,9 +603,6 @@ export default function EventsListPage() {
                       ) : null}
                       <s-table-cell>
                         <EventStatusBadge status={ev.status} />
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-link href={`/app/events/${ev.id}/edit`}>Edit</s-link>
                       </s-table-cell>
                     </s-table-row>
                   ))}

@@ -1018,7 +1018,6 @@ export default function DashboardPage() {
                   <s-table-header>Date</s-table-header>
                   <s-table-header format="numeric">Amount</s-table-header>
                   <s-table-header>Status</s-table-header>
-                  <s-table-header>Action</s-table-header>
                 </s-table-header-row>
                 <s-table-body>
                   {recentBookings.map((b, idx) => (
@@ -1042,9 +1041,6 @@ export default function DashboardPage() {
                       </s-table-cell>
                       <s-table-cell>
                         <BookingStatusBadge status={b.status} />
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-link href={`/app/bookings/${b.id}`}>Edit</s-link>
                       </s-table-cell>
                     </s-table-row>
                   ))}
@@ -1084,7 +1080,6 @@ export default function DashboardPage() {
                   <s-table-header format="numeric">Amount</s-table-header>
                   <s-table-header>Source</s-table-header>
                   <s-table-header>Status</s-table-header>
-                  <s-table-header>Action</s-table-header>
                 </s-table-header-row>
                 <s-table-body>
                   {recentEvents.map((ev, idx) => (
@@ -1110,9 +1105,6 @@ export default function DashboardPage() {
                       </s-table-cell>
                       <s-table-cell>
                         <EventStatusBadge status={ev.status} />
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-link href={`/app/events/${ev.id}/edit`}>Edit</s-link>
                       </s-table-cell>
                     </s-table-row>
                   ))}
