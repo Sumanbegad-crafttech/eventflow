@@ -2724,6 +2724,88 @@
   text-decoration: underline;
 }
 
+/* Public Root Landing Page */
+.ef-landing-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ef-landing-hero {
+  text-align: center;
+  padding: 36px 28px;
+}
+
+.ef-landing-title {
+  margin: 0 0 10px;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--ef-indigo-deep);
+}
+
+.ef-landing-subtitle {
+  margin: 0 auto 16px;
+  max-width: 600px;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ef-text);
+}
+
+.ef-landing-install-note {
+  display: inline-block;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--ef-radius-md);
+  border: 1px solid var(--ef-accent-border);
+  background: var(--ef-accent-soft);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ef-indigo-deep);
+}
+
+.ef-landing-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ef-landing-feature-card {
+  background: var(--ef-surface);
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-lg);
+  padding: 20px;
+  box-shadow: var(--ef-shadow-sm);
+}
+
+.ef-landing-feature-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ef-indigo-deep);
+}
+
+.ef-landing-feature-desc {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--ef-text-subdued);
+}
+
+@media (max-width: 720px) {
+  .ef-landing-hero {
+    padding: 24px 18px;
+  }
+
+  .ef-landing-title {
+    font-size: 1.625rem;
+  }
+
+  .ef-landing-features {
+    grid-template-columns: 1fr;
+  }
+}
+
 .ef-usage-strip {
   padding: 14px 18px;
 }
