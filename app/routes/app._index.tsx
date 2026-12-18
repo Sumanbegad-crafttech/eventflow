@@ -849,21 +849,13 @@ export default function DashboardPage() {
         <s-stack direction="block" gap="base">
           <SectionHeader
             title="Activity & Breakdown"
-            subtitle="Booking trends, spending mix, and event lifecycle"
+            subtitle="Booking pipeline, task health, top vendors, and monthly bookings"
             icon="calendar-check"
           />
-          <div className="ef-chart-grid">
-            <MonthlyBarChart
-              title="Next 30 days"
-              subtitle="Events per week"
-              unitLabel="upcoming"
-              emptyHeading="No events in the next 30 days"
-              emptySubheading="Upcoming events over the next 4 weeks will appear here."
-              data={charts.upcomingEventsByWeek}
-            />
+          <div className="ef-chart-grid ef-chart-grid--2x2">
             <StatusBreakdownChart
               title="Booking pipeline"
-              subtitle="Counts by status · click any stage"
+              subtitle="Click any stage to view matching bookings"
               unitLabel="booking(s)"
               emptyHeading="No bookings yet"
               emptySubheading="Storefront and manual bookings will appear here."
@@ -877,15 +869,13 @@ export default function DashboardPage() {
               emptySubheading="Tasks across your events will appear here."
               data={charts.taskHealthBreakdown}
             />
-            <CategoryBreakdownChart
-              title="Expenses by Category"
-              subtitle="Recorded spend share"
-              data={charts.expensesByCategory}
-              currencyCode={shop.currencyCode}
-            />
             <RankedBarChart
-              title="Top vendors by events"
-              subtitle="Top 5 assigned event partners"
+              title={
+                charts.topVendorsByEvents.length > 0
+                  ? `Top ${charts.topVendorsByEvents.length} vendors by events`
+                  : "Top vendors by events"
+              }
+              subtitle="Vendors with the most events"
               data={charts.topVendorsByEvents}
             />
             <MonthlyBarChart
@@ -893,12 +883,37 @@ export default function DashboardPage() {
               subtitle="Last 6 months"
               data={charts.bookingsByMonth}
             />
-            <StatusBreakdownChart
-              title="Event Status Breakdown"
-              subtitle="All events across statuses"
-              data={charts.eventStatusBreakdown}
-            />
           </div>
+
+          <details className="ef-more-charts">
+            <summary className="ef-more-charts-summary">
+              <span className="ef-more-charts-title">More charts</span>
+              <span className="ef-more-charts-hint">
+                Next 30 days, Expenses by Category, Event Status Breakdown
+              </span>
+            </summary>
+            <div className="ef-chart-grid ef-more-charts-grid">
+              <MonthlyBarChart
+                title="Next 30 days"
+                subtitle="Events per week"
+                unitLabel="upcoming"
+                emptyHeading="No events in the next 30 days"
+                emptySubheading="Upcoming events over the next 4 weeks will appear here."
+                data={charts.upcomingEventsByWeek}
+              />
+              <CategoryBreakdownChart
+                title="Expenses by Category"
+                subtitle="Recorded spend share"
+                data={charts.expensesByCategory}
+                currencyCode={shop.currencyCode}
+              />
+              <StatusBreakdownChart
+                title="Event Status Breakdown"
+                subtitle="All events across statuses"
+                data={charts.eventStatusBreakdown}
+              />
+            </div>
+          </details>
         </s-stack>
       </section>
 

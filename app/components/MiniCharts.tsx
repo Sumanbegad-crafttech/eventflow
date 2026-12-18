@@ -167,13 +167,15 @@ export function CategoryBreakdownChart({
 
   return (
     <div className="ef-chart-card">
-      <s-stack direction="block" gap="small-200">
-        <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
+      <div className="ef-chart-card-head">
+        <div className="ef-chart-title-row">
           <h3 className="ef-section-title">{title}</h3>
           <span className="ef-kpi-sub ef-tabular">{formatMoney(total, currencyCode)}</span>
-        </s-stack>
+        </div>
         {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
+      </div>
 
+      <div className="ef-chart-card-body">
         {total <= 0 || data.length === 0 ? (
           <EmptyStateCard
             heading="No expenses recorded"
@@ -188,9 +190,9 @@ export function CategoryBreakdownChart({
                 item.tone === "neutral" ? "var(--ef-neutral)" : "var(--ef-accent)";
               return (
                 <div key={item.key}>
-                  <div className="ef-progress-header">
+                  <div className="ef-progress-header ef-chart-progress-header">
                     <span>{item.label}</span>
-                    <span className="ef-tabular">
+                    <span className="ef-tabular ef-chart-row-count">
                       {formatMoney(item.amount, currencyCode)} ({pct}%)
                     </span>
                   </div>
@@ -205,7 +207,7 @@ export function CategoryBreakdownChart({
             })}
           </div>
         )}
-      </s-stack>
+      </div>
     </div>
   );
 }
@@ -229,15 +231,17 @@ export function StatusBreakdownChart({
 
   return (
     <div className="ef-chart-card">
-      <s-stack direction="block" gap="small-200">
-        <s-stack direction="inline" justifyContent="space-between" alignItems="baseline">
+      <div className="ef-chart-card-head">
+        <div className="ef-chart-title-row">
           <h3 className="ef-section-title">{title}</h3>
           <span className="ef-kpi-sub ef-tabular">
             {total} {unitLabel}
           </span>
-        </s-stack>
+        </div>
         {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
+      </div>
 
+      <div className="ef-chart-card-body">
         {total === 0 ? (
           <EmptyStateCard
             heading={emptyHeading}
@@ -245,7 +249,7 @@ export function StatusBreakdownChart({
             tone="accent"
           />
         ) : (
-          <s-stack direction="block" gap="base">
+          <div className="ef-chart-status-body">
             <div
               className="ef-progress-track"
               style={{ height: "14px", display: "flex", gap: "2px", background: "transparent" }}
@@ -299,9 +303,9 @@ export function StatusBreakdownChart({
                 );
               })}
             </div>
-          </s-stack>
+          </div>
         )}
-      </s-stack>
+      </div>
     </div>
   );
 }

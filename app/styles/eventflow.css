@@ -1040,14 +1040,116 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 16px;
+  align-items: stretch;
+}
+
+.ef-chart-grid--2x2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .ef-chart-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
   border: 1px solid var(--ef-border);
   border-radius: var(--ef-radius-lg);
   background: var(--ef-surface);
   padding: 18px 20px;
   box-shadow: var(--ef-shadow-sm);
+}
+
+.ef-chart-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ef-chart-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ef-chart-card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 1 auto;
+}
+
+.ef-chart-status-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ef-chart-progress-header {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.ef-chart-vendor-link,
+.ef-chart-vendor-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ef-chart-row-count {
+  flex-shrink: 0;
+}
+
+.ef-more-charts {
+  border: 1px solid var(--ef-border);
+  border-radius: var(--ef-radius-md);
+  background: var(--ef-surface-muted);
+  padding: 10px 14px;
+}
+
+.ef-more-charts-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ef-indigo-deep);
+  list-style: none;
+}
+
+.ef-more-charts-summary::-webkit-details-marker {
+  display: none;
+}
+
+.ef-more-charts-title::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 6px;
+  transition: transform var(--ef-transition);
+}
+
+.ef-more-charts[open] .ef-more-charts-title::before {
+  transform: rotate(90deg);
+}
+
+.ef-more-charts-hint {
+  font-size: 0.78125rem;
+  font-weight: 400;
+  color: var(--ef-text-subdued);
+}
+
+.ef-more-charts-grid {
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .ef-chart-grid--2x2 {
+    grid-template-columns: 1fr;
+  }
 }
 
 .ef-chart-bars {
