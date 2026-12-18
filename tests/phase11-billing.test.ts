@@ -8,6 +8,7 @@ import {
   COMING_SOON_FEATURES,
   FOUNDING_DISCOUNT,
   getDiscountedPrice,
+  getPlanComparisonGroups,
   getUsageProgress,
   hasPlanFeature,
   isBillingTestMode,
@@ -149,6 +150,24 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
     expect(hasPlanFeature("free", "vendorAvailability")).toBe(false);
     expect(hasPlanFeature("free", "defaultTasks")).toBe(false);
     expect(hasPlanFeature("free", "advancedMoney")).toBe(false);
+
+    // Part C: comparison groups derive automatically from PLAN_DEFINITIONS flags
+    const groups = getPlanComparisonGroups();
+    expect(groups.map((g) => g.heading)).toEqual([
+      "Included in all plans",
+      "Growth adds",
+      "Pro adds",
+      "Coming soon",
+    ]);
+    expect(groups[0].features).toEqual(["calendar", "printableSummary", "whatsapp"]);
+    expect(groups[1].features).toEqual(["vendorAvailability", "defaultTasks"]);
+    expect(groups[2].features).toEqual([
+      "advancedMoney",
+      "customerPayments",
+      "csvExport",
+      "hideBadge",
+    ]);
+    expect(groups[3].features).toEqual(["customTemplates"]);
     expect(hasPlanFeature("free", "customerPayments")).toBe(false);
     expect(hasPlanFeature("free", "csvExport")).toBe(false);
   });

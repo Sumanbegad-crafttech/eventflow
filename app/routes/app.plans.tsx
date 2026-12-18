@@ -11,10 +11,10 @@ import {
   PLAN_FEATURE_LABELS,
   PLAN_ORDER,
   getDiscountedPrice,
+  getPlanComparisonGroups,
   getPlanPriceUsd,
   isBillingTestMode,
   type BillingInterval,
-  type PlanFeatureKey,
   type PlanKey,
 } from "../lib/plans";
 import {
@@ -27,7 +27,7 @@ import {
 import { getShopBillingEligibility } from "../models/billing-history.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { ConfirmModal } from "../components/ConfirmModal";
-import { PageHeaderBand, ProgressBar, SectionHeader } from "../components/DesignPrimitives";
+import { PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 
 interface PlanActionResponse {
@@ -175,30 +175,17 @@ const PLAN_BENEFIT_BULLETS: Record<PlanKey, string[]> = {
   ],
 };
 
-const COMPARISON_GROUPS: Array<{
-  id: string;
-  heading: string;
-  features: PlanFeatureKey[];
-}> = [
-  {
-    id: "planning",
-    heading: "Planning and vendors",
-    features: ["vendorAvailability", "defaultTasks", "calendar", "customTemplates"],
-  },
-  {
-    id: "money",
-    heading: "Money and payments",
-    features: ["advancedMoney", "customerPayments"],
-  },
-  {
-    id: "sharing",
-    heading: "Sharing and exports",
-    features: ["hideBadge", "csvExport", "printableSummary", "whatsapp"],
-  },
-];
-
 function formatUsdDisplay(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
+
+function getUsageToneClass(progress: {
+  atLimit: boolean;
+  nearLimit: boolean;
+}): string {
+  if (progress.atLimit) return "ef-progress-fill--critical";
+  if (progress.nearLimit) return "ef-progress-fill--warning";
+  return "ef-progress-fill--accent";
 }
 
 export default function PlansPage() {
@@ -267,6 +254,31 @@ export default function PlansPage() {
   }, [cancelFetcher.state, cancelFetcher.data, shopify]);
 
   const currentPlan = PLAN_DEFINITIONS[billing.planKey];
+  const comparisonGroups = getPlanComparisonGroups();
+  const isOverLimit =
+    (usage.activeEventsProgress.limit !== null &&
+      usage.activeEvents > usage.activeEventsProgress.limit) ||
+    (usage.vendorsProgress.limit !== null &&
+      usage.vendors > usage.vendorsProgress.limit);
+  const trialEndsChipLabel =
+    billing.planKey !== "free" && billing.subscriptionTrialEndsAt
+      ? `Trial ends ${formatDate(billing.subscriptionTrialEndsAt, shop.ianaTimezone)}`
+      : null;
+  const planStatusChipLabel = trialEndsChipLabel
+    ? trialEndsChipLabel
+    : billing.planKey === "free"
+      ? "Free"
+      : "Active";
+  const planStatusChipTone: "info" | "neutral" | "success" = trialEndsChipLabel
+    ? "info"
+    : billing.planKey === "free"
+      ? "neutral"
+      : "success";
+  const statusTooltip = `Subscription status: ${billing.subscriptionStatus}${
+    billing.subscriptionTrialEndsAt
+      ? ` · Trial ends ${formatDate(billing.subscriptionTrialEndsAt, shop.ianaTimezone)}`
+      : ""
+  }`;
   const isGrowthSubmitting = growthFetcher.state !== "idle";
   const isProSubmitting = proFetcher.state !== "idle";
   const isCancelSubmitting = cancelFetcher.state !== "idle";
@@ -376,77 +388,105 @@ export default function PlansPage() {
           </div>
         ) : null}
 
-        <section className="ef-card">
-          <s-stack direction="block" gap="base">
-            <SectionHeader
-              title="Current Plan & Usage"
-              subtitle={`Subscription status: ${billing.subscriptionStatus}${
-                billing.subscriptionTrialEndsAt
-                  ? ` · Trial ends ${formatDate(billing.subscriptionTrialEndsAt, shop.ianaTimezone)}`
-                  : ""
-              }`}
-              icon="chart-vertical"
-            />
-            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))" gap="base">
-              <div className="ef-list-card">
-                <s-stack direction="block" gap="small-200">
-                  <s-heading>Active events</s-heading>
-                  <s-text>
-                    {usage.activeEventsProgress.limit !== null
-                      ? `${usage.activeEvents} of ${usage.activeEventsProgress.limit} active events`
-                      : `${usage.activeEvents} active events (Unlimited)`}
-                  </s-text>
-                  {usage.activeEventsProgress.limit !== null ? (
-                    <ProgressBar
-                      value={usage.activeEvents}
-                      max={usage.activeEventsProgress.limit}
-                      label="Active events used"
-                      valueLabel={`${usage.activeEventsProgress.percent}%`}
-                      tone={
-                        usage.activeEventsProgress.atLimit
-                          ? "critical"
-                          : usage.activeEventsProgress.nearLimit
-                            ? "warning"
-                            : "accent"
-                      }
+        <section className="ef-card ef-plans-usage-strip" aria-label="Current Plan and Usage">
+          <div className="ef-plans-strip-main">
+            <div className="ef-plans-strip-left">
+              <span className="ef-plans-strip-title">
+                Current plan: {currentPlan.name}
+              </span>
+              <span className="ef-plans-strip-status-wrap" title={statusTooltip} aria-label={statusTooltip}>
+                <s-badge tone={planStatusChipTone}>{planStatusChipLabel}</s-badge>
+              </span>
+            </div>
+
+            <div className="ef-plans-strip-usage">
+              <div className="ef-plans-usage-item">
+                <div className="ef-plans-usage-row">
+                  <span className="ef-plans-usage-label">
+                    Active events
+                    <span
+                      className="ef-plans-info-dot"
+                      tabIndex={0}
+                      title="Active events exclude Completed and Cancelled events."
+                      aria-label="Active events exclude Completed and Cancelled events."
+                    >
+                      i
+                    </span>
+                  </span>
+                  <span className="ef-plans-usage-val ef-tabular">
+                    {usage.activeEventsProgress.limit !== null ? (
+                      `${usage.activeEvents} / ${usage.activeEventsProgress.limit}`
+                    ) : (
+                      <>
+                        {usage.activeEvents} · <span className="ef-plans-unlimited">Unlimited</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+                {usage.activeEventsProgress.limit !== null ? (
+                  <div
+                    className="ef-plans-usage-track"
+                    role="progressbar"
+                    aria-label="Active events used"
+                    aria-valuenow={usage.activeEvents}
+                    aria-valuemin={0}
+                    aria-valuemax={usage.activeEventsProgress.limit}
+                  >
+                    <div
+                      className={`ef-progress-fill ${getUsageToneClass(usage.activeEventsProgress)}`}
+                      style={{ width: `${usage.activeEventsProgress.percent}%` }}
                     />
-                  ) : null}
-                  <s-text color="subdued">
-                    Active events exclude Completed and Cancelled events.
-                  </s-text>
-                </s-stack>
+                  </div>
+                ) : null}
               </div>
 
-              <div className="ef-list-card">
-                <s-stack direction="block" gap="small-200">
-                  <s-heading>Vendors</s-heading>
-                  <s-text>
-                    {usage.vendorsProgress.limit !== null
-                      ? `${usage.vendors} of ${usage.vendorsProgress.limit} vendors`
-                      : `${usage.vendors} vendors (Unlimited)`}
-                  </s-text>
-                  {usage.vendorsProgress.limit !== null ? (
-                    <ProgressBar
-                      value={usage.vendors}
-                      max={usage.vendorsProgress.limit}
-                      label="Vendors used"
-                      valueLabel={`${usage.vendorsProgress.percent}%`}
-                      tone={
-                        usage.vendorsProgress.atLimit
-                          ? "critical"
-                          : usage.vendorsProgress.nearLimit
-                            ? "warning"
-                            : "accent"
-                      }
+              <div className="ef-plans-usage-item">
+                <div className="ef-plans-usage-row">
+                  <span className="ef-plans-usage-label">
+                    Vendors
+                    <span
+                      className="ef-plans-info-dot"
+                      tabIndex={0}
+                      title="Growth and Pro include unlimited vendor contacts."
+                      aria-label="Growth and Pro include unlimited vendor contacts."
+                    >
+                      i
+                    </span>
+                  </span>
+                  <span className="ef-plans-usage-val ef-tabular">
+                    {usage.vendorsProgress.limit !== null ? (
+                      `${usage.vendors} / ${usage.vendorsProgress.limit}`
+                    ) : (
+                      <>
+                        {usage.vendors} · <span className="ef-plans-unlimited">Unlimited</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+                {usage.vendorsProgress.limit !== null ? (
+                  <div
+                    className="ef-plans-usage-track"
+                    role="progressbar"
+                    aria-label="Vendors used"
+                    aria-valuenow={usage.vendors}
+                    aria-valuemin={0}
+                    aria-valuemax={usage.vendorsProgress.limit}
+                  >
+                    <div
+                      className={`ef-progress-fill ${getUsageToneClass(usage.vendorsProgress)}`}
+                      style={{ width: `${usage.vendorsProgress.percent}%` }}
                     />
-                  ) : null}
-                  <s-text color="subdued">
-                    Growth and Pro include unlimited vendor contacts.
-                  </s-text>
-                </s-stack>
+                  </div>
+                ) : null}
               </div>
-            </s-grid>
-          </s-stack>
+            </div>
+          </div>
+
+          {isOverLimit ? (
+            <p className="ef-plans-overlimit-note">
+              Over limit: existing events stay editable, new ones are blocked.
+            </p>
+          ) : null}
         </section>
 
         <section className="ef-card">
@@ -606,7 +646,7 @@ export default function PlansPage() {
               subtitle="What is included in each EventFlow plan"
               icon="list-bulleted"
             />
-            <div className="ef-table-wrap">
+            <div className="ef-table-wrap ef-table-wrap--plans">
               <s-table>
                 <s-table-header-row>
                   <s-table-header>Capability</s-table-header>
@@ -645,7 +685,7 @@ export default function PlansPage() {
                       );
                     })}
                   </s-table-row>
-                  {COMPARISON_GROUPS.map((group) => (
+                  {comparisonGroups.map((group) => (
                     <Fragment key={group.id}>
                       <s-table-row>
                         <s-table-cell>

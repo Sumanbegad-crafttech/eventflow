@@ -392,3 +392,70 @@ export function getUsageProgress(
     nearLimit: used < limit && percent >= 80,
   };
 }
+
+export interface PlanComparisonGroup {
+  id: "all" | "growth" | "pro" | "comingSoon";
+  heading: string;
+  features: PlanFeatureKey[];
+}
+
+const FEATURE_LADDER_ORDER: PlanFeatureKey[] = [
+  "calendar",
+  "printableSummary",
+  "whatsapp",
+  "vendorAvailability",
+  "defaultTasks",
+  "advancedMoney",
+  "customerPayments",
+  "csvExport",
+  "hideBadge",
+  "customTemplates",
+];
+
+/**
+ * Derives Feature Comparison table groups automatically from `PLAN_DEFINITIONS`
+ * and `COMING_SOON_FEATURES` by the lowest plan tier that includes each feature.
+ */
+export function getPlanComparisonGroups(): PlanComparisonGroup[] {
+  const buckets: Record<PlanComparisonGroup["id"], PlanFeatureKey[]> = {
+    all: [],
+    growth: [],
+    pro: [],
+    comingSoon: [],
+  };
+
+  const orderedKeys = Array.from(
+    new Set<PlanFeatureKey>([
+      ...FEATURE_LADDER_ORDER,
+      ...(Object.keys(PLAN_FEATURE_LABELS) as PlanFeatureKey[]),
+    ]),
+  );
+
+  for (const featureKey of orderedKeys) {
+    if (COMING_SOON_FEATURES[featureKey]) {
+      buckets.comingSoon.push(featureKey);
+      continue;
+    }
+    const lowestPlan = PLAN_ORDER.find(
+      (planKey) => PLAN_DEFINITIONS[planKey].features[featureKey],
+    );
+    if (lowestPlan === "free") {
+      buckets.all.push(featureKey);
+    } else if (lowestPlan === "growth") {
+      buckets.growth.push(featureKey);
+    } else if (lowestPlan === "pro") {
+      buckets.pro.push(featureKey);
+    } else {
+      buckets.comingSoon.push(featureKey);
+    }
+  }
+
+  const groups: PlanComparisonGroup[] = [
+    { id: "all", heading: "Included in all plans", features: buckets.all },
+    { id: "growth", heading: "Growth adds", features: buckets.growth },
+    { id: "pro", heading: "Pro adds", features: buckets.pro },
+    { id: "comingSoon", heading: "Coming soon", features: buckets.comingSoon },
+  ];
+
+  return groups.filter((group) => group.features.length > 0);
+}

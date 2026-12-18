@@ -461,11 +461,52 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
       "Founding offer: 30% off your first month (monthly) or first year (yearly). First 50 merchants.",
     );
     expect(html).toContain("Never double-book a vendor");
+    expect(html).toContain("Current plan: Free");
     expect(html).toContain("Limits");
-    expect(html).toContain("Planning and vendors");
-    expect(html).toContain("Money and payments");
-    expect(html).toContain("Sharing and exports");
+    expect(html).toContain("Included in all plans");
+    expect(html).toContain("Growth adds");
+    expect(html).toContain("Pro adds");
     expect(html).toContain("Coming soon");
+    expect(html).not.toContain("Planning and vendors");
+    expect(html).not.toContain("Money and payments");
+    expect(html).not.toContain("Sharing and exports");
+
+    // Verify order of comparison ladder groups on Plans page
+    expect(html.indexOf("Limits")).toBeLessThan(html.indexOf("Included in all plans"));
+    expect(html.indexOf("Included in all plans")).toBeLessThan(html.indexOf("Growth adds"));
+    expect(html.indexOf("Growth adds")).toBeLessThan(html.indexOf("Pro adds"));
+    expect(html.indexOf("Pro adds")).toBeLessThan(html.indexOf("Coming soon"));
+
+    // Over-limit single short notice line renders when activeEvents exceeds Free limit (2)
+    for (let i = 1; i <= 3; i++) {
+      await prisma.event.create({
+        data: {
+          shopId,
+          customerId,
+          title: `Overlimit Event ${i}`,
+          eventType: "Wedding",
+          eventDate: new Date("2027-05-01T00:00:00Z"),
+          location: "Jaipur",
+          guestCount: 50,
+          packagePrice: 1000,
+          status: "IN_PROGRESS",
+        },
+      });
+    }
+    const overLimitRaw = await plansLoader({
+      request: new Request("https://app.example/app/plans"),
+      params: {},
+      context: {},
+    } as never);
+    mockState.loaderData = JSON.parse(JSON.stringify(overLimitRaw));
+    const overLimitHtml = renderToString(wrapRouter(React.createElement(PlansPage))).replace(
+      /<!--\s*-->/g,
+      "",
+    );
+    expect(overLimitHtml).toContain(
+      "Over limit: existing events stay editable, new ones are blocked.",
+    );
+    expect(overLimitHtml).toContain("3 / 2");
 
     // Part B: once first paid subscription has activated, Plans page shows normal price, no ribbon, and Free trial already used
     await prisma.shopBillingHistory.create({
