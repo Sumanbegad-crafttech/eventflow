@@ -147,11 +147,28 @@ export async function getDashboardData(
       },
     }),
     db.event.count({ where: { shopId, status: "COMPLETED" } }),
-    db.task.count({ where: { shopId, status: { not: "COMPLETED" } } }),
     db.task.count({
-      where: { shopId, status: { not: "COMPLETED" }, dueDate: { lt: todayStart } },
+      where: {
+        shopId,
+        status: { not: "COMPLETED" },
+        event: { status: { not: "CANCELLED" } },
+      },
     }),
-    db.task.count({ where: { shopId, status: "COMPLETED" } }),
+    db.task.count({
+      where: {
+        shopId,
+        status: { not: "COMPLETED" },
+        dueDate: { lt: todayStart },
+        event: { status: { not: "CANCELLED" } },
+      },
+    }),
+    db.task.count({
+      where: {
+        shopId,
+        status: "COMPLETED",
+        event: { status: { not: "CANCELLED" } },
+      },
+    }),
     db.event.count({
       where: {
         shopId,
@@ -243,7 +260,11 @@ export async function getDashboardData(
       select: { eventDate: true },
     }),
     db.task.findMany({
-      where: { shopId, status: { not: "COMPLETED" } },
+      where: {
+        shopId,
+        status: { not: "COMPLETED" },
+        event: { status: { not: "CANCELLED" } },
+      },
       orderBy: [{ dueDate: "asc" }],
       take: 8,
       include: { event: { select: { id: true, name: true } } },
@@ -423,14 +444,15 @@ export async function getDashboardData(
       label: "Pending",
       count: onTimePendingTasksCount,
       colorVar: "var(--ef-accent)",
-      href: "/app/tasks?status=OPEN",
+      href: "/app/tasks?status=PENDING",
     },
     {
       key: "OVERDUE",
       label: "Overdue",
       count: overdueTasksCount,
-      colorVar: "var(--ef-critical)",
+      colorVar: overdueTasksCount > 0 ? "var(--ef-critical)" : "var(--ef-neutral)",
       href: "/app/tasks?status=OVERDUE",
+      emphasize: overdueTasksCount > 0,
     },
   ];
 

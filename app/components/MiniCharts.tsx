@@ -21,6 +21,7 @@ export interface StatusDatum {
   count: number;
   colorVar: string;
   href?: string;
+  emphasize?: boolean;
 }
 
 export interface RankedDatum {
@@ -230,7 +231,8 @@ export function StatusBreakdownChart({
                   <div
                     key={d.key}
                     style={{
-                      width: `${Math.max(6, (d.count / total) * 100)}%`,
+                      flex: `${d.count} 1 0%`,
+                      minWidth: "4px",
                       height: "100%",
                       background: d.colorVar,
                       borderRadius: "4px",
@@ -258,12 +260,13 @@ export function StatusBreakdownChart({
                     <strong className="ef-tabular">{d.count}</strong>
                   </>
                 );
+                const emphasisClass = d.emphasize ? " ef-chart-stat-link--critical" : "";
                 return d.href ? (
-                  <Link key={d.key} to={d.href} className="ef-chart-stat-link">
+                  <Link key={d.key} to={d.href} className={`ef-chart-stat-link${emphasisClass}`}>
                     {pillBody}
                   </Link>
                 ) : (
-                  <span key={d.key} className="ef-chart-stat-pill">
+                  <span key={d.key} className={`ef-chart-stat-pill${emphasisClass}`}>
                     {pillBody}
                   </span>
                 );

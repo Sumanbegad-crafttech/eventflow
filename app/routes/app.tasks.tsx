@@ -55,6 +55,7 @@ const TASK_TABS: StatusTabItem[] = [
 
 const TASK_TAB_STATUS_LABELS: Record<string, string> = {
   OPEN: "Pending",
+  PENDING: "Pending (not overdue)",
   OVERDUE: "Overdue",
   ...TASK_STATUS_LABELS,
 };

@@ -1087,6 +1087,17 @@
   outline-offset: 2px;
 }
 
+.ef-chart-stat-link--critical {
+  background: var(--ef-critical-soft);
+  border-color: var(--ef-critical-border);
+  color: var(--ef-critical);
+}
+
+.ef-chart-stat-link--critical:hover {
+  border-color: var(--ef-critical);
+  background: var(--ef-critical-soft);
+}
+
 /* Skeleton Loader */
 .ef-skeleton {
   height: 16px;

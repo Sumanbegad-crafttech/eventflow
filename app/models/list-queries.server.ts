@@ -104,9 +104,15 @@ export function buildTasksWhere(params: {
   const priority = params.priority?.trim() ?? "";
   const eventId = params.eventId?.trim() ?? "";
 
-  const where: Prisma.TaskWhereInput = { shopId: params.shopId };
+  const where: Prisma.TaskWhereInput = {
+    shopId: params.shopId,
+    event: { status: { not: "CANCELLED" } },
+  };
   if (status === "OPEN") {
     where.status = { in: ["TODO", "IN_PROGRESS"] };
+  } else if (status === "PENDING" && params.todayStart) {
+    where.status = { in: ["TODO", "IN_PROGRESS"] };
+    where.OR = [{ dueDate: null }, { dueDate: { gte: params.todayStart } }];
   } else if (status === "OVERDUE" && params.todayStart) {
     where.status = { not: "COMPLETED" };
     where.dueDate = { lt: params.todayStart };
@@ -121,11 +127,17 @@ export function buildTasksWhere(params: {
     where.eventId = eventId;
   }
   if (q) {
-    where.OR = [
+    const searchOr: Prisma.TaskWhereInput[] = [
       { title: { contains: q, mode: "insensitive" } },
       { description: { contains: q, mode: "insensitive" } },
       { event: { name: { contains: q, mode: "insensitive" } } },
     ];
+    if (where.OR) {
+      where.AND = [{ OR: where.OR }, { OR: searchOr }];
+      delete where.OR;
+    } else {
+      where.OR = searchOr;
+    }
   }
 
   return where;

@@ -69,6 +69,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     where.event = { isNot: null };
   } else if (VALID_STATUSES.has(statusParam)) {
     where.status = statusParam as BookingStatus;
+    where.event = null;
   }
   if (eventType) {
     where.eventType = { contains: eventType, mode: "insensitive" };
