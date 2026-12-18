@@ -274,7 +274,7 @@ function InstallCta({
 }: {
   installUrl: string | null;
   size?: "compact" | "default";
-  variant?: "primary" | "onDark";
+  variant?: "primary" | "onDark" | "pricing";
 }) {
   if (!installUrl) {
     return (
@@ -289,12 +289,26 @@ function InstallCta({
     );
   }
 
+  if (variant === "onDark") {
+    return (
+      <a
+        href={installUrl}
+        rel="noopener"
+        className={`ef-band-btn ef-band-btn--primary ef-land-band-cta ${
+          size === "compact" ? "ef-land-btn--compact" : ""
+        }`}
+      >
+        Install EventFlow
+      </a>
+    );
+  }
+
   return (
     <a
       href={installUrl}
       rel="noopener"
       className={`ef-land-btn ${
-        variant === "onDark" ? "ef-land-btn--light" : "ef-land-btn--primary"
+        variant === "pricing" ? "ef-land-btn--dark" : "ef-land-btn--primary"
       } ${size === "compact" ? "ef-land-btn--compact" : ""}`}
     >
       Install EventFlow
@@ -338,281 +352,358 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main>
-        <section className="ef-land-hero-band">
-          <div className="ef-land-container ef-land-hero-grid">
-            <div className="ef-land-hero-copy">
-              <span className="ef-land-eyebrow">Shopify Event Management</span>
-              <h1 className="ef-land-hero-title">
-                From booking to celebration, in one place.
-              </h1>
-              <p className="ef-land-hero-subtitle">
-                EventFlow helps wedding planners, decorators, caterers and party
-                organisers turn Shopify orders into organised events: bookings,
-                vendors, tasks and expenses.
-              </p>
+      <main className="ef-land-main-wrap">
+        <div className="ef-land-container">
+          <section className="ef-header-band ef-land-hero-band">
+            <div className="ef-land-hero-grid">
+              <div className="ef-land-hero-copy">
+                <p className="ef-header-band-eyebrow">Shopify Event Management</p>
+                <h1 className="ef-land-hero-title">
+                  From booking to celebration, in one place.
+                </h1>
+                <p className="ef-land-hero-subtitle">
+                  EventFlow helps wedding planners, decorators, caterers and party
+                  organisers turn Shopify orders into organised events: bookings,
+                  vendors, tasks and expenses.
+                </p>
 
-              <div className="ef-land-hero-actions">
-                <InstallCta installUrl={installUrl} variant="onDark" />
-                <a href="#how-it-works" className="ef-land-btn ef-land-btn--ghost">
-                  See how it works
-                </a>
+                <div className="ef-land-hero-actions">
+                  <InstallCta installUrl={installUrl} variant="onDark" />
+                  <a
+                    href="#how-it-works"
+                    className="ef-band-btn ef-band-btn--secondary ef-land-hero-sec-btn"
+                  >
+                    See how it works
+                  </a>
+                </div>
+
+                <p className="ef-land-trust">
+                  Built for Shopify. Free plan available. {trialDays}-day free
+                  trial on paid plans.
+                </p>
               </div>
-
-              <p className="ef-land-trust">
-                Built for Shopify. Free plan available. {trialDays}-day free
-                trial on paid plans.
-              </p>
-            </div>
 
             <div
               className="ef-land-mock"
               aria-label="Sample preview of the EventFlow dashboard"
             >
               <div className="ef-land-mock-topbar">
-                <span className="ef-land-mock-brand">EventFlow Dashboard</span>
-                <span className="ef-land-mock-sample-pill">Sample data</span>
+                <span className="ef-land-mock-brand">Dashboard Preview</span>
+                <span className="ef-land-mock-sample-pill ef-tone-accent">
+                  Sample data
+                </span>
+              </div>
+
+              <div className="ef-header-band ef-header-band--compact ef-land-mock-band">
+                <div className="ef-land-mock-band-row">
+                  <div>
+                    <p className="ef-header-band-eyebrow">Overview</p>
+                    <p className="ef-land-mock-band-greeting">Good afternoon</p>
+                  </div>
+                  <div className="ef-land-mock-band-btns" aria-hidden="true">
+                    <span className="ef-band-btn ef-band-btn--primary ef-land-mock-btn">
+                      Create Event
+                    </span>
+                    <span className="ef-band-btn ef-band-btn--secondary ef-land-mock-btn">
+                      View Bookings
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="ef-land-mock-usage">
+                <div className="ef-land-mock-usage-left">
+                  <span className="ef-land-mock-usage-plan">Free plan</span>
+                </div>
+                <div className="ef-land-mock-usage-meters" aria-hidden="true">
+                  <div className="ef-land-mock-meter">
+                    <span>Active events 1 / 2</span>
+                    <div className="ef-plans-usage-track">
+                      <div className="ef-progress-fill ef-progress-fill--accent" style={{ width: "50%" }} />
+                    </div>
+                  </div>
+                  <div className="ef-land-mock-meter">
+                    <span>Vendors 6 / 10</span>
+                    <div className="ef-plans-usage-track">
+                      <div className="ef-progress-fill ef-progress-fill--accent" style={{ width: "60%" }} />
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="ef-land-mock-kpis">
-                <div className="ef-land-mock-kpi">
-                  <span className="ef-land-mock-kpi-label">Upcoming Events</span>
-                  <span className="ef-land-mock-kpi-val">6</span>
+                <div className="ef-kpi-card ef-land-mock-kpi">
+                  <span className="ef-kpi-label">Bookings to review</span>
+                  <span className="ef-kpi-value ef-land-mock-kpi-val">3</span>
                 </div>
-                <div className="ef-land-mock-kpi">
-                  <span className="ef-land-mock-kpi-label">Pending Bookings</span>
-                  <span className="ef-land-mock-kpi-val">3</span>
+                <div className="ef-kpi-card ef-land-mock-kpi">
+                  <span className="ef-kpi-label">Upcoming events</span>
+                  <span className="ef-kpi-value ef-land-mock-kpi-val">6</span>
                 </div>
-                <div className="ef-land-mock-kpi">
-                  <span className="ef-land-mock-kpi-label">Open Tasks</span>
-                  <span className="ef-land-mock-kpi-val">8</span>
+                <div className="ef-kpi-card ef-land-mock-kpi">
+                  <span className="ef-kpi-label">Pending vendor payments</span>
+                  <span className="ef-kpi-value ef-kpi-value--warning ef-land-mock-kpi-val">
+                    ₹24,000
+                  </span>
                 </div>
-              </div>
-
-              <div className="ef-land-mock-panel">
-                <div className="ef-land-mock-panel-head">
-                  <span>Upcoming schedule</span>
-                  <span className="ef-land-mock-badge">Confirmed</span>
-                </div>
-                <div className="ef-land-mock-event-row">
-                  <div className="ef-land-mock-date">
-                    <span className="ef-land-mock-date-m">Dec, 26</span>
-                    <span className="ef-land-mock-date-d">17</span>
-                  </div>
-                  <div className="ef-land-mock-event-info">
-                    <strong>Royal Mandap Wedding</strong>
-                    <span>Grand Courtyard · 250 guests · 6:00 PM</span>
-                  </div>
+                <div className="ef-kpi-card ef-land-mock-kpi">
+                  <span className="ef-kpi-label">Balance due</span>
+                  <span className="ef-kpi-value ef-land-mock-kpi-val">₹45,000</span>
                 </div>
               </div>
 
-              <div className="ef-land-mock-panel">
-                <div className="ef-land-mock-panel-head">
-                  <span>Task checklist</span>
-                  <span>2 of 3</span>
+              <div className="ef-card ef-land-mock-pipeline">
+                <div className="ef-section-bar ef-land-mock-pipeline-head">
+                  <span className="ef-section-title">Booking pipeline</span>
+                  <span className="ef-kpi-sub ef-tabular">14 total</span>
                 </div>
-                <ul className="ef-land-mock-tasks">
-                  <li className="is-done">
-                    <span className="ef-land-mock-check" aria-hidden="true">✓</span>
-                    <span>Confirm floral arch delivery</span>
-                  </li>
-                  <li>
-                    <span className="ef-land-mock-box" aria-hidden="true" />
-                    <span>Finalise catering headcount</span>
-                  </li>
-                </ul>
+                <div className="ef-land-mock-stacked" aria-hidden="true">
+                  <span className="ef-land-mock-seg--pending" style={{ width: "21%" }} />
+                  <span className="ef-land-mock-seg--confirmed" style={{ width: "29%" }} />
+                  <span className="ef-land-mock-seg--converted" style={{ width: "43%" }} />
+                  <span className="ef-land-mock-seg--cancelled" style={{ width: "7%" }} />
+                </div>
+                <div className="ef-land-mock-chips">
+                  <span className="ef-land-mock-chip">
+                    <i className="ef-land-mock-dot ef-land-mock-dot--pending" aria-hidden="true" />
+                    Pending 3
+                  </span>
+                  <span className="ef-land-mock-chip">
+                    <i className="ef-land-mock-dot ef-land-mock-dot--confirmed" aria-hidden="true" />
+                    Confirmed 4
+                  </span>
+                  <span className="ef-land-mock-chip">
+                    <i className="ef-land-mock-dot ef-land-mock-dot--converted" aria-hidden="true" />
+                    Converted 6
+                  </span>
+                  <span className="ef-land-mock-chip">
+                    <i className="ef-land-mock-dot ef-land-mock-dot--cancelled" aria-hidden="true" />
+                    Cancelled 1
+                  </span>
+                </div>
+              </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
 
-        <section className="ef-land-problem-strip">
-          <div className="ef-land-container ef-land-problem-inner">
-            <p className="ef-land-problem-q">
-              Bookings in chats, vendors in notebooks, payments in your head?
-            </p>
-            <p className="ef-land-problem-a">
-              EventFlow puts it all in one dashboard.
-            </p>
+        <section className="ef-land-section ef-land-section--tight">
+          <div className="ef-land-container">
+            <div className="ef-card ef-land-problem-card">
+              <p className="ef-land-problem-q">
+                Bookings in chats, vendors in notebooks, payments in your head?
+              </p>
+              <p className="ef-land-problem-a">
+                EventFlow puts it all in one dashboard.
+              </p>
+            </div>
           </div>
         </section>
 
         <section id="how-it-works" className="ef-land-section">
           <div className="ef-land-container">
-            <div className="ef-land-section-head">
-              <h2>How it works</h2>
-              <p>Go from a storefront package order to an organised event timeline in three steps.</p>
-            </div>
-            <div className="ef-land-steps-grid">
-              {HOW_IT_WORKS_STEPS.map((item) => (
-                <article key={item.step} className="ef-land-card ef-land-step-card">
-                  <div className="ef-land-step-top">
-                    <span className="ef-land-step-num">Step {item.step}</span>
-                    <span className="ef-land-icon-chip">
-                      <LandingIcon name={item.icon} />
-                    </span>
-                  </div>
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                </article>
-              ))}
+            <div className="ef-card ef-land-section-shell">
+              <div className="ef-section-bar ef-land-section-head">
+                <h2 className="ef-section-title ef-land-section-title">How it works</h2>
+                <p className="ef-section-subtitle">
+                  Go from a storefront package order to an organised event timeline in three steps.
+                </p>
+              </div>
+              <div className="ef-land-steps-grid">
+                {HOW_IT_WORKS_STEPS.map((item) => (
+                  <article key={item.step} className="ef-kpi-card ef-kpi-card--interactive ef-land-step-card">
+                    <div className="ef-land-step-top">
+                      <span className="ef-land-step-circle">{item.step}</span>
+                      <span className="ef-land-icon-chip">
+                        <LandingIcon name={item.icon} />
+                      </span>
+                    </div>
+                    <h3 className="ef-land-card-title">{item.title}</h3>
+                    <p className="ef-land-card-desc">{item.description}</p>
+                  </article>
+                ))}
+              </div>
             </div>
           </div>
         </section>
 
-        <section id="features" className="ef-land-section ef-land-section--alt">
+        <section id="features" className="ef-land-section">
           <div className="ef-land-container">
-            <div className="ef-land-section-head">
-              <h2>Built for event teams on Shopify</h2>
-              <p>Every workflow required from storefront inquiry through post-event accounting.</p>
-            </div>
-            <div className="ef-land-features-grid">
-              {FEATURES.map((feature) => (
-                <article key={feature.title} className="ef-land-card ef-land-feature-card">
-                  <div className="ef-land-feature-head">
-                    <span className="ef-land-icon-chip">
-                      <LandingIcon name={feature.icon} />
-                    </span>
-                    {feature.proOnly ? (
-                      <span className="ef-land-pro-tag">Pro</span>
-                    ) : null}
-                  </div>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.description}</p>
-                </article>
-              ))}
+            <div className="ef-card ef-land-section-shell">
+              <div className="ef-section-bar ef-land-section-head">
+                <h2 className="ef-section-title ef-land-section-title">
+                  Built for event teams on Shopify
+                </h2>
+                <p className="ef-section-subtitle">
+                  Every workflow required from storefront inquiry through post-event accounting.
+                </p>
+              </div>
+              <div className="ef-land-features-grid">
+                {FEATURES.map((feature) => (
+                  <article key={feature.title} className="ef-kpi-card ef-kpi-card--interactive ef-land-feature-card">
+                    <div className="ef-land-feature-head">
+                      <span className="ef-land-icon-chip">
+                        <LandingIcon name={feature.icon} />
+                      </span>
+                      {feature.proOnly ? (
+                        <span className="ef-land-pro-tag ef-tone-accent">Pro</span>
+                      ) : null}
+                    </div>
+                    <h3 className="ef-land-card-title">{feature.title}</h3>
+                    <p className="ef-land-card-desc">{feature.description}</p>
+                  </article>
+                ))}
+              </div>
             </div>
           </div>
         </section>
 
         <section id="pricing" className="ef-land-section">
           <div className="ef-land-container">
-            <div className="ef-land-section-head">
-              <h2>Simple, transparent plans</h2>
-              <p>{trialDays}-day free trial on paid plans, cancel anytime.</p>
-            </div>
+            <div className="ef-card ef-land-section-shell">
+              <div className="ef-section-bar ef-land-section-head">
+                <h2 className="ef-section-title ef-land-section-title">
+                  Simple, transparent plans
+                </h2>
+                <p className="ef-section-subtitle">
+                  {trialDays}-day free trial on paid plans, cancel anytime.
+                </p>
+              </div>
 
-            <div className="ef-land-founding-ribbon" role="note">
-              <span className="ef-land-founding-badge">
-                Founding {FOUNDING_DISCOUNT.percentLabel}% off
-              </span>
-              <span>
-                Founding offer: {FOUNDING_DISCOUNT.percentLabel}% off your first order for the first{" "}
-                {FOUNDING_DISCOUNT.maxMerchants} merchants
-              </span>
-            </div>
+              <div className="ef-land-founding-ribbon" role="note">
+                <span className="ef-land-founding-badge ef-tone-success">
+                  Founding {FOUNDING_DISCOUNT.percentLabel}% off
+                </span>
+                <span>
+                  Founding offer: {FOUNDING_DISCOUNT.percentLabel}% off your first order for the first{" "}
+                  {FOUNDING_DISCOUNT.maxMerchants} merchants
+                </span>
+              </div>
 
-            <div className="ef-land-pricing-grid">
-              {PLAN_ORDER.map((planKey) => {
-                const plan = PLAN_DEFINITIONS[planKey];
-                const isGrowth = planKey === "growth";
-                const bullets = getLandingPlanBullets(planKey);
-                return (
-                  <article
-                    key={planKey}
-                    className={`ef-land-card ef-land-price-card ${
-                      isGrowth ? "ef-land-price-card--popular" : ""
-                    }`}
-                  >
-                    <div>
-                      <div className="ef-land-price-head">
-                        <h3>{plan.name}</h3>
-                        {isGrowth ? (
-                          <span className="ef-land-popular-badge">Most popular</span>
-                        ) : null}
+              <div className="ef-land-pricing-grid">
+                {PLAN_ORDER.map((planKey) => {
+                  const plan = PLAN_DEFINITIONS[planKey];
+                  const isGrowth = planKey === "growth";
+                  const bullets = getLandingPlanBullets(planKey);
+                  return (
+                    <article
+                      key={planKey}
+                      className={`ef-card ef-land-price-card ${
+                        isGrowth ? "ef-land-price-card--popular" : ""
+                      }`}
+                    >
+                      <div>
+                        <div className="ef-land-price-head">
+                          <h3>{plan.name}</h3>
+                          {isGrowth ? (
+                            <span className="ef-land-popular-badge ef-tone-accent">
+                              Most popular
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="ef-land-price-tagline">{plan.tagline}</p>
+
+                        <div className="ef-land-price-amount-row">
+                          <span className="ef-land-price-amount">
+                            ${plan.monthlyPriceUsd}
+                          </span>
+                          <span className="ef-land-price-unit">
+                            {plan.monthlyPriceUsd === 0 ? "forever" : "/ month"}
+                          </span>
+                        </div>
+
+                        <p className="ef-land-price-limits">
+                          {plan.limits.activeEvents === null
+                            ? "Unlimited active events"
+                            : `${plan.limits.activeEvents} active events`}{" "}
+                          ·{" "}
+                          {plan.limits.vendors === null
+                            ? "Unlimited vendors"
+                            : `${plan.limits.vendors} vendors`}
+                        </p>
+
+                        <ul className="ef-land-price-list">
+                          {bullets.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
                       </div>
-                      <p className="ef-land-price-tagline">{plan.tagline}</p>
 
-                      <div className="ef-land-price-amount-row">
-                        <span className="ef-land-price-amount">
-                          ${plan.monthlyPriceUsd}
-                        </span>
-                        <span className="ef-land-price-unit">
-                          {plan.monthlyPriceUsd === 0 ? "forever" : "/ month"}
-                        </span>
+                      <div className="ef-land-price-cta">
+                        <InstallCta installUrl={installUrl} variant="pricing" />
                       </div>
-
-                      <p className="ef-land-price-limits">
-                        {plan.limits.activeEvents === null
-                          ? "Unlimited active events"
-                          : `${plan.limits.activeEvents} active events`}{" "}
-                        ·{" "}
-                        {plan.limits.vendors === null
-                          ? "Unlimited vendors"
-                          : `${plan.limits.vendors} vendors`}
-                      </p>
-
-                      <ul className="ef-land-price-list">
-                        {bullets.map((line) => (
-                          <li key={line}>{line}</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="ef-land-price-cta">
-                      <InstallCta installUrl={installUrl} />
-                    </div>
-                  </article>
-                );
-              })}
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
 
-        <section id="faq" className="ef-land-section ef-land-section--alt">
+        <section id="faq" className="ef-land-section">
           <div className="ef-land-container ef-land-faq-wrap">
-            <div className="ef-land-section-head">
-              <h2>Frequently asked questions</h2>
-              <p>Clear answers on orders, permissions, billing, and storefront setup.</p>
-            </div>
-
-            <div className="ef-land-faq-list">
-              <details className="ef-land-faq-item">
-                <summary>Does EventFlow change my Shopify orders?</summary>
-                <p>
-                  No. Cancelling or updating a booking inside EventFlow never modifies,
-                  cancels, or refunds the underlying Shopify order.
+            <div className="ef-card ef-land-section-shell">
+              <div className="ef-section-bar ef-land-section-head">
+                <h2 className="ef-section-title ef-land-section-title">
+                  Frequently asked questions
+                </h2>
+                <p className="ef-section-subtitle">
+                  Clear answers on orders, permissions, billing, and storefront setup.
                 </p>
-              </details>
+              </div>
 
-              <details className="ef-land-faq-item">
-                <summary>What data do you access?</summary>
-                <p>
-                  EventFlow uses only <code>read_orders</code> and{" "}
-                  <code>read_products</code> to sync event package bookings into your
-                  dashboard. Read our <Link to="/privacy">Privacy Policy</Link> for full
-                  details.
-                </p>
-              </details>
+              <div className="ef-land-faq-list">
+                <details className="ef-land-faq-item">
+                  <summary>Does EventFlow change my Shopify orders?</summary>
+                  <p>
+                    No. Cancelling or updating a booking inside EventFlow never modifies,
+                    cancels, or refunds the underlying Shopify order.
+                  </p>
+                </details>
 
-              <details className="ef-land-faq-item">
-                <summary>Can I try it free? What happens if I downgrade?</summary>
-                <p>
-                  Yes — the Free plan stays free within its limits, and paid plans include a{" "}
-                  {trialDays}-day free trial for first-time stores. If you downgrade later,
-                  all existing data stays editable; only creating new items beyond the plan
-                  limit is blocked.
-                </p>
-              </details>
+                <details className="ef-land-faq-item">
+                  <summary>What data do you access?</summary>
+                  <p>
+                    EventFlow uses only <code>read_orders</code> and{" "}
+                    <code>read_products</code> to sync event package bookings into your
+                    dashboard. Read our <Link to="/privacy">Privacy Policy</Link> for full
+                    details.
+                  </p>
+                </details>
 
-              <details className="ef-land-faq-item">
-                <summary>Do I need to change my theme?</summary>
-                <p>
-                  No theme code edits are required. Add the EventFlow Booking Form app
-                  block directly in the Shopify Theme Editor on your package product
-                  template.
-                </p>
-              </details>
+                <details className="ef-land-faq-item">
+                  <summary>Can I try it free? What happens if I downgrade?</summary>
+                  <p>
+                    Yes — the Free plan stays free within its limits, and paid plans include a{" "}
+                    {trialDays}-day free trial for first-time stores. If you downgrade later,
+                    all existing data stays editable; only creating new items beyond the plan
+                    limit is blocked.
+                  </p>
+                </details>
+
+                <details className="ef-land-faq-item">
+                  <summary>Do I need to change my theme?</summary>
+                  <p>
+                    No theme code edits are required. Add the EventFlow Booking Form app
+                    block directly in the Shopify Theme Editor on your package product
+                    template.
+                  </p>
+                </details>
+              </div>
             </div>
           </div>
         </section>
 
-        <section className="ef-land-final-cta">
-          <div className="ef-land-container ef-land-final-cta-inner">
-            <h2>Ready to organise every event booking from checkout to celebration?</h2>
-            <p>Start on Free or try Growth and Pro with a {trialDays}-day trial.</p>
-            <div className="ef-land-final-cta-btn">
-              <InstallCta installUrl={installUrl} variant="onDark" />
+        <section className="ef-land-section ef-land-section--tight">
+          <div className="ef-land-container">
+            <div className="ef-header-band ef-land-final-cta">
+              <div className="ef-land-final-cta-inner">
+                <h2>Ready to organise every event booking from checkout to celebration?</h2>
+                <p>Start on Free or try Growth and Pro with a {trialDays}-day trial.</p>
+                <div className="ef-land-final-cta-btn">
+                  <InstallCta installUrl={installUrl} variant="onDark" />
+                </div>
+              </div>
             </div>
           </div>
         </section>
