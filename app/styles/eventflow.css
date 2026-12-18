@@ -2795,23 +2795,6 @@
   display: none;
 }
 
-.ef-task-done-control--locked {
-  background: var(--ef-success-soft);
-  border-color: var(--ef-success-border);
-  color: var(--ef-success);
-  cursor: not-allowed;
-}
-
-.ef-task-done-control--locked:hover {
-  background: var(--ef-success-soft);
-  border-color: var(--ef-success-border);
-}
-
-.ef-task-done-control--locked .ef-task-checkbox {
-  cursor: not-allowed;
-  accent-color: var(--ef-success);
-}
-
 .ef-task-event-link {
   display: inline-flex;
   align-items: center;

@@ -30,6 +30,7 @@ import {
 import {
   OverdueBadge,
   TaskPriorityBadge,
+  TaskStatusBadge,
 } from "../components/StatusBadge";
 import { DateDisplay } from "../components/DateDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
@@ -135,37 +136,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "updateStatus") {
     const taskId = String(formData.get("taskId") ?? "").trim();
-    const source = String(formData.get("source") ?? "").trim();
     const parsedStatus = taskStatusEnum.safeParse(String(formData.get("status") ?? ""));
     if (!parsedStatus.success) {
       return Response.json(
         { ok: false, intent, formError: "Invalid task status." } satisfies ActionResponse,
         { status: 400 },
-      );
-    }
-    const existing = await prisma.task.findFirst({
-      where: { id: taskId, shopId: shop.id },
-      select: { id: true, status: true },
-    });
-    if (!existing) {
-      return Response.json(
-        { ok: false, intent, formError: "Task not found." } satisfies ActionResponse,
-        { status: 404 },
-      );
-    }
-    if (
-      existing.status === "COMPLETED" &&
-      parsedStatus.data !== "COMPLETED" &&
-      source !== "dashboard"
-    ) {
-      return Response.json(
-        {
-          ok: false,
-          intent,
-          formError:
-            "Completed tasks are locked in the list. Open the task and click \"Mark as not done\" to reopen it.",
-        } satisfies ActionResponse,
-        { status: 409 },
       );
     }
     const ok = await updateTaskStatus(shop.id, taskId, parsedStatus.data as TaskStatus);
@@ -178,23 +153,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return Response.json({
       ok: true,
       intent,
-      toast: parsedStatus.data === "COMPLETED" ? "Task marked done." : "Task marked pending.",
-    } satisfies ActionResponse);
-  }
-
-  if (intent === "reopenTask") {
-    const taskId = String(formData.get("taskId") ?? "").trim();
-    const ok = await updateTaskStatus(shop.id, taskId, "TODO");
-    if (!ok) {
-      return Response.json(
-        { ok: false, intent, formError: "Task not found." } satisfies ActionResponse,
-        { status: 404 },
-      );
-    }
-    return Response.json({
-      ok: true,
-      intent,
-      toast: "Task marked as not done.",
+      toast: parsedStatus.data === "COMPLETED" ? "Task marked done." : "Task marked not done.",
     } satisfies ActionResponse);
   }
 
@@ -312,15 +271,15 @@ function TaskRowItem({
             <DateDisplay value={task.dueDate} ianaTimezone={ianaTimezone} />
             {task.relativeDueLabel ? <span>({task.relativeDueLabel})</span> : null}
           </span>
-          {!isDone ? (
-            isOverdue ? (
-              <OverdueBadge />
-            ) : (
-              <s-badge tone="neutral" icon="clock">
-                Pending
-              </s-badge>
-            )
-          ) : null}
+          {isDone ? (
+            <TaskStatusBadge status="COMPLETED" />
+          ) : isOverdue ? (
+            <OverdueBadge />
+          ) : (
+            <s-badge tone="neutral" icon="clock">
+              Pending
+            </s-badge>
+          )}
         </div>
       </td>
 
@@ -343,7 +302,7 @@ function TaskRowItem({
 
       <td className="ef-task-col-status">
         {isDone ? (
-          <span className="ef-muted">—</span>
+          <TaskStatusBadge status="COMPLETED" />
         ) : isOverdue ? (
           <OverdueBadge />
         ) : (
@@ -354,42 +313,26 @@ function TaskRowItem({
       </td>
 
       <td className="ef-task-col-done">
-        {isDone ? (
-          <span
-            className="ef-task-done-control ef-task-done-control--locked"
-            title="Completed. Open task to mark as not done."
-            aria-label={`${task.title} completed and locked`}
-          >
-            <input
-              type="checkbox"
-              className="ef-task-checkbox"
-              checked
-              disabled
-              readOnly
-              aria-label={`${task.title} completed (locked)`}
-            />
-            <s-icon type="lock" size="small" />
-          </span>
-        ) : (
-          <label className="ef-task-done-control" title="Mark task done">
-            <input
-              type="checkbox"
-              className="ef-task-checkbox"
-              checked={false}
-              disabled={rowFetcher.state !== "idle"}
-              aria-label={`Mark ${task.title} done`}
-              onChange={(e) => {
-                if (!e.currentTarget.checked) return;
-                onActionError(null);
-                rowFetcher.submit(
-                  { intent: "updateStatus", taskId: task.id, status: "COMPLETED" },
-                  { method: "post" },
-                );
-              }}
-            />
-            <span>Done</span>
-          </label>
-        )}
+        <label
+          className={`ef-task-done-control ${isDone ? "ef-task-done-control--checked" : ""}`}
+          title={isDone ? "Mark task not done" : "Mark task done"}
+        >
+          <input
+            type="checkbox"
+            className="ef-task-checkbox"
+            checked={isDone}
+            aria-label={isDone ? `Undo ${task.title}` : `Mark ${task.title} done`}
+            onChange={(e) => {
+              const nextStatus = e.currentTarget.checked ? "COMPLETED" : "TODO";
+              onActionError(null);
+              rowFetcher.submit(
+                { intent: "updateStatus", taskId: task.id, status: nextStatus },
+                { method: "post" },
+              );
+            }}
+          />
+          <span>Done</span>
+        </label>
       </td>
     </tr>
   );
@@ -423,11 +366,7 @@ export default function TasksPage() {
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) {
       if (fetcher.data.toast) shopify.toast.show(fetcher.data.toast);
-      if (
-        fetcher.data.intent === "create" ||
-        fetcher.data.intent === "update" ||
-        fetcher.data.intent === "reopenTask"
-      ) {
+      if (fetcher.data.intent === "create" || fetcher.data.intent === "update") {
         setShowForm(false);
         setEditingId(null);
         setTitle("");
@@ -657,21 +596,6 @@ export default function TasksPage() {
                 >
                   {editingId ? "Save Changes" : "Create Task"}
                 </s-button>
-                {editingId && status === "COMPLETED" ? (
-                  <s-button
-                    variant="secondary"
-                    icon="undo"
-                    disabled={isSubmitting}
-                    onClick={() =>
-                      submitForm({
-                        intent: "reopenTask",
-                        taskId: editingId,
-                      })
-                    }
-                  >
-                    Mark as not done
-                  </s-button>
-                ) : null}
                 {editingId ? (
                   <s-button
                     variant="tertiary"

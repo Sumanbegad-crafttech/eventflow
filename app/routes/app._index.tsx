@@ -214,12 +214,7 @@ function DashboardPendingTaskRow({
               onTaskError(null);
               onOptimisticStatus(task, nextStatus);
               rowFetcher.submit(
-                {
-                  intent: "updateStatus",
-                  taskId: task.id,
-                  status: nextStatus,
-                  source: "dashboard",
-                },
+                { intent: "updateStatus", taskId: task.id, status: nextStatus },
                 { method: "post", action: "/app/tasks" },
               );
             }}
