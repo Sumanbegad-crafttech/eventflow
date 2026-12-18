@@ -786,11 +786,13 @@ export default function VendorsPage() {
                       </s-table-cell>
                       <s-table-cell>
                         <s-stack direction="block" gap="small-100">
-                          <MoneyDisplay
-                            amount={v.charges}
-                            currencyCode={v.currencyCode}
-                            emphasis="strong"
-                          />
+                          <div className="ef-cell-numeric">
+                            <MoneyDisplay
+                              amount={v.charges}
+                              currencyCode={v.currencyCode}
+                              emphasis="strong"
+                            />
+                          </div>
                           {v.hasPendingPayment && v.pendingAmount !== null ? (
                             <s-badge tone="warning" icon="clock">
                               Pending {formatMoney(v.pendingAmount, v.currencyCode)}

@@ -779,6 +779,161 @@
   color: var(--ef-indigo-deep);
 }
 
+.ef-cell-numeric {
+  display: block;
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Events list fixed-height, fixed-column-width alignment */
+.ef-events-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ef-events-table-wrap s-table {
+  min-width: 900px;
+}
+
+.ef-events-table-wrap s-table-row {
+  height: 72px;
+  min-height: 72px;
+  max-height: 72px;
+}
+
+.ef-events-table-wrap s-table-header,
+.ef-events-table-wrap s-table-cell {
+  padding: 0 12px;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.ef-events-table-wrap s-table-header:nth-child(1),
+.ef-events-table-wrap s-table-cell:nth-child(1) {
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+}
+
+.ef-events-table-wrap s-table-header:nth-child(2),
+.ef-events-table-wrap s-table-cell:nth-child(2) {
+  width: 40%;
+  min-width: 340px;
+}
+
+.ef-events-table-wrap s-table-header:nth-child(3),
+.ef-events-table-wrap s-table-cell:nth-child(3) {
+  width: 18%;
+  min-width: 150px;
+}
+
+.ef-events-table-wrap s-table-header:last-child,
+.ef-events-table-wrap s-table-cell:last-child {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ef-event-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ef-event-cell-lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ef-event-cell-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ef-event-name-trunc {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ef-event-type-chip {
+  flex-shrink: 0;
+}
+
+.ef-event-cell-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: var(--ef-text-subdued);
+}
+
+.ef-event-meta-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 164px;
+  min-width: 164px;
+  max-width: 164px;
+  flex-shrink: 0;
+}
+
+.ef-event-meta-loc-text {
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ef-event-meta-guests,
+.ef-event-meta-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ef-event-customer-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ef-event-customer-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ef-event-profit-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.ef-event-status-cell {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
 .ef-booking-actions {
   display: grid;
   grid-template-columns: minmax(0, auto) 64px 56px;

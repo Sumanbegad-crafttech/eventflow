@@ -938,11 +938,13 @@ export default function ExpensesPage() {
                         <DateDisplay value={ex.expenseDate} ianaTimezone={shop.ianaTimezone} />
                       </s-table-cell>
                       <s-table-cell>
-                        <MoneyDisplay
-                          amount={ex.amount}
-                          currencyCode={ex.currencyCode}
-                          emphasis="strong"
-                        />
+                        <div className="ef-cell-numeric">
+                          <MoneyDisplay
+                            amount={ex.amount}
+                            currencyCode={ex.currencyCode}
+                            emphasis="strong"
+                          />
+                        </div>
                       </s-table-cell>
                       <s-table-cell>
                         <s-stack direction="inline" gap="small-100">

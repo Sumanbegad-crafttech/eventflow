@@ -422,11 +422,13 @@ export default function BookingsListPage() {
                         </s-table-cell>
                         <s-table-cell>{b.packageTitle}</s-table-cell>
                         <s-table-cell>
-                          <MoneyDisplay
-                            amount={b.bookingAmount}
-                            currencyCode={b.currencyCode}
-                            emphasis="strong"
-                          />
+                          <div className="ef-cell-numeric">
+                            <MoneyDisplay
+                              amount={b.bookingAmount}
+                              currencyCode={b.currencyCode}
+                              emphasis="strong"
+                            />
+                          </div>
                         </s-table-cell>
                         <s-table-cell>
                           <BookingStatusBadge status={b.status} />

@@ -519,7 +519,7 @@ export default function EventsListPage() {
               ) : null}
             </s-stack>
           ) : (
-            <div className="ef-table-wrap">
+            <div className="ef-table-wrap ef-events-table-wrap">
               <PaginatedTable
                 hasNextPage={hasNextPage}
                 hasPreviousPage={hasPreviousPage}
@@ -538,55 +538,72 @@ export default function EventsListPage() {
                 <s-table-body>
                   {events.map((ev, idx) => (
                     <s-table-row key={ev.id}>
-                      <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
                       <s-table-cell>
-                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                        <span className="ef-tabular ef-muted">
+                          {(filters.page - 1) * pageSize + idx + 1}
+                        </span>
+                      </s-table-cell>
+                      <s-table-cell>
+                        <div className="ef-event-cell">
                           <DateBlockBadge value={ev.eventDate} ianaTimezone={shop.ianaTimezone} />
-                          <s-stack direction="block" gap="small-100">
-                            <s-stack direction="inline" alignItems="center" gap="small-100">
-                              <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
-                              <s-badge tone="neutral" icon="calendar">
-                                {ev.eventType}
-                              </s-badge>
-                            </s-stack>
-                            <s-stack direction="inline" alignItems="center" gap="small-200">
-                              {ev.startTimeFormatted ? (
-                                <s-stack direction="inline" alignItems="center" gap="small-100">
-                                  <s-icon type="clock" size="small" />
-                                  <s-text color="subdued">{ev.startTimeFormatted}</s-text>
-                                </s-stack>
-                              ) : null}
-                              <s-stack direction="inline" alignItems="center" gap="small-100">
+                          <div className="ef-event-cell-lines">
+                            <div className="ef-event-cell-title-row">
+                              <span className="ef-event-name-trunc" title={ev.name}>
+                                <s-link href={`/app/events/${ev.id}`}>{ev.name}</s-link>
+                              </span>
+                              <span className="ef-event-type-chip">
+                                <s-badge tone="neutral" icon="calendar">
+                                  {ev.eventType}
+                                </s-badge>
+                              </span>
+                            </div>
+                            <div className="ef-event-cell-meta-row">
+                              <span
+                                className="ef-event-meta-loc"
+                                title={ev.eventLocation || "TBD"}
+                              >
                                 <s-icon type="location" size="small" />
-                                <s-text color="subdued">{ev.eventLocation || "TBD"}</s-text>
-                              </s-stack>
-                              <s-stack direction="inline" alignItems="center" gap="small-100">
+                                <span className="ef-event-meta-loc-text">
+                                  {ev.eventLocation || "TBD"}
+                                </span>
+                              </span>
+                              <span className="ef-event-meta-guests">
                                 <s-icon type="person" size="small" />
-                                <s-text color="subdued">{ev.guestCount}</s-text>
-                              </s-stack>
-                            </s-stack>
-                          </s-stack>
-                        </s-stack>
+                                <span className="ef-tabular">{ev.guestCount}</span>
+                              </span>
+                              {ev.startTimeFormatted ? (
+                                <span className="ef-event-meta-time">
+                                  <s-icon type="clock" size="small" />
+                                  <span>{ev.startTimeFormatted}</span>
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
                       </s-table-cell>
                       <s-table-cell>
-                        <s-stack direction="inline" alignItems="center" gap="small-200">
+                        <div className="ef-event-customer-cell" title={ev.customerName}>
                           <InitialsAvatar name={ev.customerName} />
-                          <s-text>{ev.customerName}</s-text>
-                        </s-stack>
+                          <span className="ef-event-customer-name">{ev.customerName}</span>
+                        </div>
                       </s-table-cell>
                       <s-table-cell>
-                        <MoneyDisplay
-                          amount={ev.sellingAmount}
-                          currencyCode={ev.currencyCode}
-                          emphasis="strong"
-                        />
+                        <div className="ef-cell-numeric">
+                          <MoneyDisplay
+                            amount={ev.sellingAmount}
+                            currencyCode={ev.currencyCode}
+                            emphasis="strong"
+                          />
+                        </div>
                       </s-table-cell>
                       <s-table-cell>
-                        <MoneyDisplay amount={ev.actualExpenses} currencyCode={ev.currencyCode} />
+                        <div className="ef-cell-numeric">
+                          <MoneyDisplay amount={ev.actualExpenses} currencyCode={ev.currencyCode} />
+                        </div>
                       </s-table-cell>
                       {includeProfit && "profitSummary" in ev && ev.profitSummary ? (
                         <s-table-cell>
-                          <s-stack direction="block" gap="small-100">
+                          <div className="ef-cell-numeric ef-event-profit-cell">
                             <s-badge
                               tone={ev.profitSummary.isNegative ? "critical" : "success"}
                               icon={ev.profitSummary.isNegative ? "alert-triangle" : "check-circle"}
@@ -598,11 +615,13 @@ export default function EventsListPage() {
                               currencyCode={ev.currencyCode}
                               emphasis={ev.profitSummary.isNegative ? "negative" : "positive"}
                             />
-                          </s-stack>
+                          </div>
                         </s-table-cell>
                       ) : null}
                       <s-table-cell>
-                        <EventStatusBadge status={ev.status} />
+                        <span className="ef-event-status-cell">
+                          <EventStatusBadge status={ev.status} />
+                        </span>
                       </s-table-cell>
                     </s-table-row>
                   ))}
