@@ -21,6 +21,7 @@ Set these in **Vercel → Project → Settings → Environment Variables** (Prod
 | `SUPPORT_EMAIL` | Recommended | `/privacy`, `/terms`, `/support` | Public support email displayed on legal & support pages (no personal email hard-coded) |
 | `LEGAL_ENTITY_NAME` | Optional | `/privacy`, `/terms`, `/support` | Registered business or operator name shown on legal & support pages |
 | `BILLING_TEST_MODE` | Required | `app/lib/plans.ts` | Defaults to `true` (Shopify test charges only); set `false` only after live App Store billing approval |
+| `APP_INSTALL_URL` | Optional | `app/routes/_index/route.tsx` | Public HTTPS Shopify App Store install URL for the landing page CTAs (shows `"Coming soon"` when unset) |
 | `TEST_DATABASE_URL` | Local only | `vitest` (`tests/globalSetup.ts`) | Never set in Vercel; local `_test` PostgreSQL DB only |
 
 ---
