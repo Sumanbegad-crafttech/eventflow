@@ -46,6 +46,7 @@ describe("Phase 11 Batch 2 Bug Fix: Plans action result shape & returnUrl", () =
 
   afterAll(async () => {
     await prisma.$transaction([
+      prisma.shopBillingHistory.deleteMany({ where: { shopDomain: "phase11-action-test.myshopify.com" } }),
       prisma.shop.deleteMany({ where: { shopDomain: "phase11-action-test.myshopify.com" } }),
     ]);
     await prisma.$disconnect();
@@ -53,6 +54,9 @@ describe("Phase 11 Batch 2 Bug Fix: Plans action result shape & returnUrl", () =
 
   beforeEach(async () => {
     mockState.graphqlMock.mockReset();
+    await prisma.shopBillingHistory.deleteMany({
+      where: { shopDomain: "phase11-action-test.myshopify.com" },
+    });
     await prisma.shop.deleteMany({
       where: { shopDomain: "phase11-action-test.myshopify.com" },
     });

@@ -7,7 +7,6 @@ import prisma from "../db.server";
 import { formatDate } from "../lib/format";
 import {
   COMING_SOON_FEATURES,
-  FOUNDING_DISCOUNT,
   PLAN_DEFINITIONS,
   PLAN_FEATURE_LABELS,
   PLAN_ORDER,
@@ -23,9 +22,9 @@ import {
   cancelToFreePlan,
   createPlanSubscription,
   getShopActiveUsage,
-  isFoundingDiscountEligible,
   syncShopSubscriptionState,
 } from "../models/billing.server";
+import { getShopBillingEligibility } from "../models/billing-history.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { PageHeaderBand, ProgressBar, SectionHeader } from "../components/DesignPrimitives";
@@ -49,23 +48,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ? await syncShopSubscriptionState(shop.shopDomain, admin, prisma, { force: true })
     : initialBilling;
 
-  const [usage, discountEligible, claimedCount] = await Promise.all([
+  const [usage, eligibility] = await Promise.all([
     getShopActiveUsage(shop.id, billing.planKey, prisma),
-    isFoundingDiscountEligible(shop.id, prisma),
-    prisma.shop.count({ where: { foundingDiscountApplied: true } }),
+    getShopBillingEligibility(shop.shopDomain, prisma),
   ]);
-
-  const remainingFoundingSpots = Math.max(
-    0,
-    FOUNDING_DISCOUNT.maxMerchants - claimedCount,
-  );
 
   return {
     shop,
     billing,
     usage,
-    discountEligible,
-    remainingFoundingSpots,
+    trialEligible: eligibility.trialEligible,
+    discountEligible: eligibility.foundingEligible,
+    remainingFoundingSpots: eligibility.remainingFoundingSpots,
     testMode: isBillingTestMode(),
     billingUpdated,
   };
@@ -212,8 +206,8 @@ export default function PlansPage() {
     shop,
     billing,
     usage,
+    trialEligible = true,
     discountEligible,
-    remainingFoundingSpots,
     testMode,
     billingUpdated,
   } = useLoaderData<typeof loader>();
@@ -361,27 +355,24 @@ export default function PlansPage() {
         <PageHeaderBand
           eyebrow="Subscription & Limits"
           title="Plans & Billing"
-          subtitle={`Current plan: ${currentPlan.name} · Every paid plan includes a 14-day free trial`}
+          subtitle={`Current plan: ${currentPlan.name} · ${
+            trialEligible
+              ? "14-day free trial on your first paid plan"
+              : "Free trial already used"
+          }`}
           secondaryActions={[{ label: "Back to Dashboard", href: "/app", icon: "home" }]}
         />
 
-        {discountEligible || billing.foundingDiscountApplied ? (
+        {discountEligible ? (
           <div className="ef-founding-ribbon" role="status">
             <div className="ef-founding-ribbon-main">
               <s-badge tone="success" icon="discount">
                 Founding 30% offer
               </s-badge>
               <span className="ef-founding-ribbon-title">
-                {billing.foundingDiscountApplied
-                  ? `30% off Growth or Pro locked in for your first ${FOUNDING_DISCOUNT.months} months`
-                  : `First ${FOUNDING_DISCOUNT.maxMerchants} merchants save ${FOUNDING_DISCOUNT.percentLabel}% on Growth or Pro for ${FOUNDING_DISCOUNT.months} months`}
+                Founding offer: 30% off your first month (monthly) or first year (yearly). First 50 merchants.
               </span>
             </div>
-            {!billing.foundingDiscountApplied ? (
-              <span className="ef-founding-ribbon-meta ef-tabular">
-                {remainingFoundingSpots} spot(s) left · Applied automatically at checkout
-              </span>
-            ) : null}
           </div>
         ) : null}
 
@@ -463,7 +454,11 @@ export default function PlansPage() {
             <div className="ef-plans-header-row">
               <SectionHeader
                 title="Choose your plan"
-                subtitle="14-day free trial on paid plans, cancel anytime. Existing events and bookings stay safe."
+                subtitle={
+                  trialEligible
+                    ? "14-day free trial on your first paid plan, cancel anytime. Existing events and bookings stay safe."
+                    : "Free trial already used. Switch or cancel anytime; existing events and bookings stay safe."
+                }
                 icon="credit-card"
               />
               <div className="ef-view-toggle" role="group" aria-label="Billing interval">
@@ -496,9 +491,7 @@ export default function PlansPage() {
               {PLAN_ORDER.map((planKey) => {
                 const plan = PLAN_DEFINITIONS[planKey];
                 const basePrice = getPlanPriceUsd(planKey, interval);
-                const showDiscount =
-                  planKey !== "free" &&
-                  (discountEligible || billing.foundingDiscountApplied);
+                const showDiscount = planKey !== "free" && discountEligible;
                 const discountedPrice = getDiscountedPrice(basePrice, showDiscount);
                 const isCurrent = isCurrentSelection(planKey);
                 const isCurrentPlan = billing.planKey === planKey;
@@ -543,17 +536,19 @@ export default function PlansPage() {
                             ? "forever"
                             : interval === "ANNUAL"
                               ? showDiscount
-                                ? "/ year (first 12 mos)"
+                                ? "/ first year"
                                 : "/ year"
                               : showDiscount
-                                ? "/ month (first 12 mos)"
+                                ? "/ first month"
                                 : "/ month"}
                         </s-text>
                       </div>
 
                       {plan.trialDays > 0 ? (
                         <p className="ef-plan-trial">
-                          {plan.trialDays}-day free trial, cancel anytime
+                          {trialEligible
+                            ? `${plan.trialDays}-day free trial, cancel anytime`
+                            : "Free trial already used"}
                         </p>
                       ) : (
                         <p className="ef-plan-trial">No credit card required</p>

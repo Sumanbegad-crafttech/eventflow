@@ -93,6 +93,7 @@ async function cleanDatabase() {
     prisma.vendor.deleteMany(),
     prisma.customer.deleteMany(),
     prisma.processedWebhook.deleteMany(),
+    prisma.shopBillingHistory.deleteMany(),
     prisma.session.deleteMany(),
     prisma.shop.deleteMany(),
   ]);
@@ -437,6 +438,9 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     } as never);
     mockState.loaderData = JSON.parse(JSON.stringify(plansRaw));
 
+    expect(plansRaw.trialEligible).toBe(true);
+    expect(plansRaw.discountEligible).toBe(true);
+
     const html = renderToString(wrapRouter(React.createElement(PlansPage))).replace(
       /<!--\s*-->/g,
       "",
@@ -453,12 +457,45 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     expect(html).toContain("Yearly · 2 months free");
     expect(html).toContain("14-day free trial, cancel anytime");
     expect(html).toContain("Founding 30% offer");
+    expect(html).toContain(
+      "Founding offer: 30% off your first month (monthly) or first year (yearly). First 50 merchants.",
+    );
     expect(html).toContain("Never double-book a vendor");
     expect(html).toContain("Limits");
     expect(html).toContain("Planning and vendors");
     expect(html).toContain("Money and payments");
     expect(html).toContain("Sharing and exports");
     expect(html).toContain("Coming soon");
+
+    // Part B: once first paid subscription has activated, Plans page shows normal price, no ribbon, and Free trial already used
+    await prisma.shopBillingHistory.create({
+      data: {
+        shopDomain: "part3-test.myshopify.com",
+        firstTrialStartedAt: new Date(),
+        foundingDiscountGrantedAt: new Date(),
+        firstPaidPlanKey: "growth",
+        interval: "EVERY_30_DAYS",
+        isTest: true,
+      },
+    });
+    const usedPlansRaw = await plansLoader({
+      request: new Request("https://app.example/app/plans"),
+      params: {},
+      context: {},
+    } as never);
+    expect(usedPlansRaw.trialEligible).toBe(false);
+    expect(usedPlansRaw.discountEligible).toBe(false);
+    mockState.loaderData = JSON.parse(JSON.stringify(usedPlansRaw));
+    const usedHtml = renderToString(wrapRouter(React.createElement(PlansPage))).replace(
+      /<!--\s*-->/g,
+      "",
+    );
+    expect(usedHtml).toContain("Free trial already used");
+    expect(usedHtml).not.toContain("Founding 30% offer");
+    expect(usedHtml).not.toContain("$34.30");
+    expect(usedHtml).not.toContain("$69.30");
+    expect(usedHtml).toContain("$49");
+    expect(usedHtml).toContain("$99");
   });
 
   it("Activity & Breakdown cleanup: verifies parity with list filters, shop-tz boundaries, cancelled exclusion, distinct vendor counts, and shop isolation", async () => {

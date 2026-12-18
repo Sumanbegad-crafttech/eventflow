@@ -32,6 +32,7 @@ async function cleanDatabase() {
     prisma.vendor.deleteMany(),
     prisma.customer.deleteMany(),
     prisma.processedWebhook.deleteMany(),
+    prisma.shopBillingHistory.deleteMany(),
     prisma.session.deleteMany(),
     prisma.shop.deleteMany(),
   ]);
@@ -396,6 +397,17 @@ describe("Phase 5 Order Webhooks, Idempotency, Sync & Compliance", () => {
     expect(bookingAfter.customerName).toBe("Redacted Customer");
     expect(bookingAfter.bookingAmount.toFixed(2)).toBe("65000.00"); // Financial amount kept intact
 
+    await prisma.shopBillingHistory.create({
+      data: {
+        shopDomain: shop.shopDomain,
+        firstTrialStartedAt: new Date("2026-12-01T00:00:00Z"),
+        foundingDiscountGrantedAt: new Date("2026-12-01T00:00:00Z"),
+        firstPaidPlanKey: "growth",
+        interval: "EVERY_30_DAYS",
+        isTest: false,
+      },
+    });
+
     const shopRedact = await handleShopRedact({
       shopDomain: shop.shopDomain,
       webhookId: "wh-sr-1",
@@ -404,6 +416,7 @@ describe("Phase 5 Order Webhooks, Idempotency, Sync & Compliance", () => {
     expect(shopRedact).toEqual({ duplicate: false, deletedShop: true });
     expect(await prisma.shop.count({ where: { id: shop.id } })).toBe(0);
     expect(await prisma.session.count({ where: { shop: shop.shopDomain } })).toBe(0);
+    expect(await prisma.shopBillingHistory.count({ where: { shopDomain: shop.shopDomain } })).toBe(0);
     expect(await prisma.booking.count({ where: { shopId: shop.id } })).toBe(0);
   });
 });

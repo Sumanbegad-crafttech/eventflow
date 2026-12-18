@@ -1,9 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import {
-  FOUNDING_DISCOUNT,
   getPlanFeatureFlags,
   getSubscriptionDisplayName,
+  getSubscriptionOfferTerms,
   getUsageProgress,
   hasPlanFeature,
   inferPlanKeyFromSubscriptionName,
@@ -11,12 +11,15 @@ import {
   normalizePlanKey,
   resolveEffectivePlanKey,
   getPlanDefinition,
-  getPlanPriceUsd,
   type BillingInterval,
   type PlanFeatureFlags,
   type PlanKey,
   type UsageProgress,
 } from "../lib/plans";
+import {
+  getShopBillingEligibility,
+  recordFirstPaidActivationTx,
+} from "./billing-history.server";
 import type { AdminGraphqlClient } from "./shop-sync.server";
 
 export type BillingGraphqlClient = AdminGraphqlClient & {
@@ -368,7 +371,7 @@ export function extractBillingStateFromShop(shop: {
 
 /**
  * Checks whether a shop is eligible for the Founding Merchant 30% discount
- * (first 50 distinct shops, or already claimed by this shop).
+ * (first 50 distinct shops, and only on that shop's first paid purchase).
  */
 export async function isFoundingDiscountEligible(
   shopId: string,
@@ -376,15 +379,16 @@ export async function isFoundingDiscountEligible(
 ): Promise<boolean> {
   const existingShop = await db.shop.findUnique({
     where: { id: shopId },
-    select: { foundingDiscountApplied: true },
+    select: { shopDomain: true },
   });
-  if (existingShop?.foundingDiscountApplied) {
-    return true;
+  if (!existingShop) {
+    return false;
   }
-  const claimedCount = await db.shop.count({
-    where: { foundingDiscountApplied: true },
-  });
-  return claimedCount < FOUNDING_DISCOUNT.maxMerchants;
+  const eligibility = await getShopBillingEligibility(
+    existingShop.shopDomain,
+    db,
+  );
+  return eligibility.foundingEligible;
 }
 
 /**
@@ -535,11 +539,6 @@ export async function syncShopSubscriptionState(
       activeSub.trialDays,
     );
 
-    let markFoundingClaimed = existing?.foundingDiscountApplied ?? false;
-    if (!markFoundingClaimed && status === "ACTIVE" && planKeyToCache !== "free" && existing) {
-      markFoundingClaimed = await isFoundingDiscountEligible(existing.id, db);
-    }
-
     const effectivePlanForBadge = resolveEffectivePlanKey(planKeyToCache, status);
     await syncStorefrontBadgeMetafield(admin, effectivePlanForBadge, {
       appInstallationId,
@@ -547,40 +546,57 @@ export async function syncShopSubscriptionState(
       hideStorefrontBadge: existing?.hideStorefrontBadge ?? false,
     });
 
-    if (!existing) {
-      return {
-        planKey: resolveEffectivePlanKey(planKeyToCache, status),
-        rawPlanKey: planKeyToCache,
-        subscriptionId: activeSub.id,
-        subscriptionStatus: status,
-        subscriptionInterval: interval,
-        subscriptionTrialEndsAt: trialEndsAt,
-        subscriptionCheckedAt: now,
-        foundingDiscountApplied: markFoundingClaimed,
-      };
-    }
+    const isActivePaid = status === "ACTIVE" && planKeyToCache !== "free";
 
-    const updated = await db.shop.update({
-      where: { id: existing.id },
-      data: {
-        subscriptionId: activeSub.id,
-        subscriptionPlanKey: planKeyToCache,
-        subscriptionStatus: status,
-        subscriptionInterval: interval,
-        subscriptionTrialEndsAt: trialEndsAt,
-        subscriptionCheckedAt: now,
-        foundingDiscountApplied: markFoundingClaimed,
-      },
-      select: {
-        subscriptionId: true,
-        subscriptionPlanKey: true,
-        subscriptionStatus: true,
-        subscriptionInterval: true,
-        subscriptionTrialEndsAt: true,
-        subscriptionCheckedAt: true,
-        foundingDiscountApplied: true,
-      },
+    const updated = await db.$transaction(async (tx) => {
+      let markFoundingClaimed = existing?.foundingDiscountApplied ?? false;
+      if (isActivePaid) {
+        const activation = await recordFirstPaidActivationTx(tx, {
+          shopDomain,
+          planKey: planKeyToCache,
+          interval,
+          now,
+        });
+        if (activation.recorded) {
+          markFoundingClaimed = activation.foundingDiscountGranted;
+        }
+      }
+
+      if (!existing) {
+        return {
+          subscriptionId: activeSub.id,
+          subscriptionPlanKey: planKeyToCache,
+          subscriptionStatus: status,
+          subscriptionInterval: interval,
+          subscriptionTrialEndsAt: trialEndsAt,
+          subscriptionCheckedAt: now,
+          foundingDiscountApplied: markFoundingClaimed,
+        };
+      }
+
+      return tx.shop.update({
+        where: { id: existing.id },
+        data: {
+          subscriptionId: activeSub.id,
+          subscriptionPlanKey: planKeyToCache,
+          subscriptionStatus: status,
+          subscriptionInterval: interval,
+          subscriptionTrialEndsAt: trialEndsAt,
+          subscriptionCheckedAt: now,
+          foundingDiscountApplied: markFoundingClaimed,
+        },
+        select: {
+          subscriptionId: true,
+          subscriptionPlanKey: true,
+          subscriptionStatus: true,
+          subscriptionInterval: true,
+          subscriptionTrialEndsAt: true,
+          subscriptionCheckedAt: true,
+          foundingDiscountApplied: true,
+        },
+      });
     });
+
     return extractBillingStateFromShop(updated);
   } catch (error) {
     console.error(
@@ -643,8 +659,9 @@ export function buildBillingReturnUrl(
 }
 
 /**
- * Creates a Shopify AppSubscription for Growth or Pro (14-day trial, test mode
- * controlled by BILLING_TEST_MODE, and Founding 30% discount if slots remain).
+ * Creates a Shopify AppSubscription for Growth or Pro (once-per-shop 14-day trial,
+ * test mode controlled by BILLING_TEST_MODE, and Founding 30% discount for the
+ * first billing interval on the shop's first paid purchase if 50 slots remain).
  */
 export async function createPlanSubscription(params: {
   shopId: string;
@@ -659,11 +676,16 @@ export async function createPlanSubscription(params: {
   appSubscriptionId: string | null;
   testMode: boolean;
   discountApplied: boolean;
+  trialDays: number;
 }> {
   const db = params.db ?? prisma;
-  const plan = getPlanDefinition(params.planKey);
-  const basePriceUsd = getPlanPriceUsd(params.planKey, params.interval);
-  const discountEligible = await isFoundingDiscountEligible(params.shopId, db);
+  const eligibility = await getShopBillingEligibility(params.shopDomain, db);
+  const offer = getSubscriptionOfferTerms({
+    planKey: params.planKey,
+    interval: params.interval,
+    trialEligible: eligibility.trialEligible,
+    foundingEligible: eligibility.foundingEligible,
+  });
   const testMode = isBillingTestMode();
   const subscriptionName = getSubscriptionDisplayName(
     params.planKey,
@@ -671,18 +693,19 @@ export async function createPlanSubscription(params: {
   );
 
   const recurringDetails: Record<string, unknown> = {
-    price: { amount: basePriceUsd, currencyCode: "USD" },
+    price: { amount: offer.basePriceUsd, currencyCode: "USD" },
     interval: params.interval,
   };
 
-  if (discountEligible) {
+  if (
+    offer.discountApplied &&
+    offer.discountPercentage !== null &&
+    offer.discountDurationLimitInIntervals !== null
+  ) {
     recurringDetails.discount = {
-      durationLimitInIntervals:
-        params.interval === "ANNUAL"
-          ? FOUNDING_DISCOUNT.intervalsAnnual
-          : FOUNDING_DISCOUNT.intervalsMonthly,
+      durationLimitInIntervals: offer.discountDurationLimitInIntervals,
       value: {
-        percentage: FOUNDING_DISCOUNT.percentage,
+        percentage: offer.discountPercentage,
       },
     };
   }
@@ -694,7 +717,7 @@ export async function createPlanSubscription(params: {
         name: subscriptionName,
         returnUrl: params.returnUrl,
         test: testMode,
-        trialDays: plan.trialDays,
+        trialDays: offer.trialDays,
         replacementBehavior: "APPLY_IMMEDIATELY",
         lineItems: [
           {
@@ -757,7 +780,8 @@ export async function createPlanSubscription(params: {
     confirmationUrl,
     appSubscriptionId: payload?.appSubscription?.id ?? null,
     testMode,
-    discountApplied: discountEligible,
+    discountApplied: offer.discountApplied,
+    trialDays: offer.trialDays,
   };
 }
 
@@ -927,12 +951,15 @@ export async function handleSubscriptionUpdateWebhook(params: {
       normalizedStatus === "ACTIVE" && effectivePlan !== "free";
 
     let markFoundingClaimed = shop.foundingDiscountApplied;
-    if (isActivePaid && !markFoundingClaimed) {
-      const claimedCount = await tx.shop.count({
-        where: { foundingDiscountApplied: true },
+    if (isActivePaid && effectivePlan !== "free") {
+      const activation = await recordFirstPaidActivationTx(tx, {
+        shopDomain: params.shopDomain,
+        planKey: effectivePlan,
+        interval: null,
+        now,
       });
-      if (claimedCount < FOUNDING_DISCOUNT.maxMerchants) {
-        markFoundingClaimed = true;
+      if (activation.recorded) {
+        markFoundingClaimed = activation.foundingDiscountGranted;
       }
     }
 

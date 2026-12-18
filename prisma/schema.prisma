@@ -113,6 +113,23 @@ model Shop {
   eventPayments EventPayment[]
 }
 
+/// Minimal billing history keyed by shopDomain (not tied to Session/Shop FK) so
+/// one-time trial and Founding discount rules survive uninstalls without storing
+/// any customer data. Deleted only in handleShopRedact (shop/redact).
+model ShopBillingHistory {
+  id                        String    @id @default(cuid())
+  shopDomain                String    @unique
+  firstTrialStartedAt       DateTime?
+  foundingDiscountGrantedAt DateTime?
+  firstPaidPlanKey          String?
+  interval                  String?
+  isTest                    Boolean   @default(true)
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  @@index([foundingDiscountGrantedAt, isTest])
+}
+
 model Customer {
   id                String   @id @default(cuid())
   shopId            String

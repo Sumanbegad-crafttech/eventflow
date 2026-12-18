@@ -31,8 +31,7 @@ export const FOUNDING_DISCOUNT = {
   maxMerchants: 50,
   percentage: 0.3,
   percentLabel: 30,
-  months: 12,
-  intervalsMonthly: 12,
+  intervalsMonthly: 1,
   intervalsAnnual: 1,
 } as const;
 
@@ -312,6 +311,42 @@ export function getPlanPriceUsd(
 ): number {
   const plan = getPlanDefinition(planKey);
   return interval === "ANNUAL" ? plan.yearlyPriceUsd : plan.monthlyPriceUsd;
+}
+
+export interface SubscriptionOfferTerms {
+  basePriceUsd: number;
+  trialDays: number;
+  discountApplied: boolean;
+  discountPercentage: number | null;
+  discountDurationLimitInIntervals: number | null;
+}
+
+/**
+ * Computes subscription pricing & trial terms for a paid plan purchase based
+ * on the shop's per-shop eligibility (14-day trial & 30% 1st-interval discount
+ * only on the first paid subscription; full price & 0 trial days afterwards).
+ */
+export function getSubscriptionOfferTerms(params: {
+  planKey: Exclude<PlanKey, "free">;
+  interval: BillingInterval;
+  trialEligible: boolean;
+  foundingEligible: boolean;
+}): SubscriptionOfferTerms {
+  const plan = getPlanDefinition(params.planKey);
+  const basePriceUsd = getPlanPriceUsd(params.planKey, params.interval);
+  const discountApplied = params.foundingEligible;
+
+  return {
+    basePriceUsd,
+    trialDays: params.trialEligible ? plan.trialDays : 0,
+    discountApplied,
+    discountPercentage: discountApplied ? FOUNDING_DISCOUNT.percentage : null,
+    discountDurationLimitInIntervals: discountApplied
+      ? params.interval === "ANNUAL"
+        ? FOUNDING_DISCOUNT.intervalsAnnual
+        : FOUNDING_DISCOUNT.intervalsMonthly
+      : null,
+  };
 }
 
 export function getSubscriptionDisplayName(

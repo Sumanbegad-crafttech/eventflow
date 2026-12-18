@@ -240,6 +240,10 @@ export async function handleShopRedact(params: {
         where: { shopDomain: params.shopDomain },
         select: { id: true },
       });
+      // Billing history survives app uninstall, so always erase it here on GDPR shop/redact.
+      await tx.shopBillingHistory.deleteMany({
+        where: { shopDomain: params.shopDomain },
+      });
       if (!shop) {
         await tx.session.deleteMany({ where: { shop: params.shopDomain } });
         return { duplicate: false, deletedShop: false };
