@@ -86,7 +86,7 @@ export async function recordFirstPaidActivationTx(
   const testMode = params.isTest ?? isBillingTestMode();
   const now = params.now ?? new Date();
 
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(${FOUNDING_GRANT_ADVISORY_LOCK_KEY})`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${FOUNDING_GRANT_ADVISORY_LOCK_KEY})`;
 
   const existing = await tx.shopBillingHistory.findUnique({
     where: { shopDomain: params.shopDomain },

@@ -767,16 +767,23 @@ describe("Phase 11 Batch 5: Storefront Powered by EventFlow badge & AppInstallat
     });
 
     // Save Pro opt-in on Shop in DB, then simulate downgrade webhook (CANCELLED) -> metafield resets to "false" while saved pref remains true
-    await prisma.shop.update({
-      where: { id: shopAId },
+    const badgeShopDomain = "phase11-badge-shop.myshopify.com";
+    await prisma.processedWebhook.deleteMany({ where: { shopDomain: badgeShopDomain } });
+    await prisma.shopBillingHistory.deleteMany({ where: { shopDomain: badgeShopDomain } });
+    await prisma.shop.deleteMany({ where: { shopDomain: badgeShopDomain } });
+    const badgeShop = await prisma.shop.create({
       data: {
+        shopDomain: badgeShopDomain,
+        name: "Badge Test Shop",
+        currencyCode: "INR",
+        ianaTimezone: "Asia/Kolkata",
         subscriptionPlanKey: "pro",
         subscriptionStatus: "ACTIVE",
         hideStorefrontBadge: true,
       },
     });
     const cancelHook = await handleSubscriptionUpdateWebhook({
-      shopDomain: shopADomain,
+      shopDomain: badgeShop.shopDomain,
       webhookId: "wh-badge-downgrade-1",
       topic: "app_subscriptions/update",
       payload: {
@@ -802,7 +809,7 @@ describe("Phase 11 Batch 5: Storefront Powered by EventFlow badge & AppInstallat
 
     // Re-upgrade to Pro via webhook -> restores saved hideStorefrontBadge choice
     const reupgradeHook = await handleSubscriptionUpdateWebhook({
-      shopDomain: shopADomain,
+      shopDomain: badgeShop.shopDomain,
       webhookId: "wh-badge-reupgrade-1",
       topic: "app_subscriptions/update",
       payload: {

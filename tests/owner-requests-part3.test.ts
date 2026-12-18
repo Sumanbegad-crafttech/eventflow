@@ -483,13 +483,15 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
         data: {
           shopId,
           customerId,
-          title: `Overlimit Event ${i}`,
+          name: `Overlimit Event ${i}`,
           eventType: "Wedding",
           eventDate: new Date("2027-05-01T00:00:00Z"),
-          location: "Jaipur",
+          eventLocation: "Jaipur",
           guestCount: 50,
-          packagePrice: 1000,
-          status: "IN_PROGRESS",
+          sellingAmount: new Prisma.Decimal("1000"),
+          estimatedBudget: new Prisma.Decimal("500"),
+          currencyCode: "INR",
+          status: "CONFIRMED",
         },
       });
     }

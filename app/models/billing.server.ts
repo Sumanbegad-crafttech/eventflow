@@ -947,14 +947,17 @@ export async function handleSubscriptionUpdateWebhook(params: {
       candidatePlan,
       normalizedStatus,
     );
-    const isActivePaid =
-      normalizedStatus === "ACTIVE" && effectivePlan !== "free";
+    const paidPlanKey: Exclude<PlanKey, "free"> | null =
+      normalizedStatus === "ACTIVE" && effectivePlan !== "free"
+        ? effectivePlan
+        : null;
+    const isActivePaid = paidPlanKey !== null;
 
     let markFoundingClaimed = shop.foundingDiscountApplied;
-    if (isActivePaid && effectivePlan !== "free") {
+    if (paidPlanKey) {
       const activation = await recordFirstPaidActivationTx(tx, {
         shopDomain: params.shopDomain,
-        planKey: effectivePlan,
+        planKey: paidPlanKey,
         interval: null,
         now,
       });

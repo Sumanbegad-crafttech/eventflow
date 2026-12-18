@@ -404,14 +404,14 @@ export default function PlansPage() {
                 <div className="ef-plans-usage-row">
                   <span className="ef-plans-usage-label">
                     Active events
-                    <span
+                    <button
+                      type="button"
                       className="ef-plans-info-dot"
-                      tabIndex={0}
                       title="Active events exclude Completed and Cancelled events."
                       aria-label="Active events exclude Completed and Cancelled events."
                     >
                       i
-                    </span>
+                    </button>
                   </span>
                   <span className="ef-plans-usage-val ef-tabular">
                     {usage.activeEventsProgress.limit !== null ? (
@@ -444,14 +444,14 @@ export default function PlansPage() {
                 <div className="ef-plans-usage-row">
                   <span className="ef-plans-usage-label">
                     Vendors
-                    <span
+                    <button
+                      type="button"
                       className="ef-plans-info-dot"
-                      tabIndex={0}
                       title="Growth and Pro include unlimited vendor contacts."
                       aria-label="Growth and Pro include unlimited vendor contacts."
                     >
                       i
-                    </span>
+                    </button>
                   </span>
                   <span className="ef-plans-usage-val ef-tabular">
                     {usage.vendorsProgress.limit !== null ? (

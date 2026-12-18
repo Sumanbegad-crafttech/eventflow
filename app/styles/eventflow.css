@@ -2578,6 +2578,8 @@
   justify-content: center;
   width: 15px;
   height: 15px;
+  padding: 0;
+  background: transparent;
   border-radius: 999px;
   border: 1px solid var(--ef-border-strong);
   font-size: 0.6875rem;

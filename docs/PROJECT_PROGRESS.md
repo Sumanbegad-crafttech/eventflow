@@ -1,11 +1,11 @@
 # EventFlow — Project Progress
 
 > **Current State and Next Step**
-> - **Current State:** **Owner Change Requests Round COMPLETE (Parts 1–3 + display/UX fixes, 2026-12-17)** on local `main` (not pushed; dev & test DBs only; `BILLING_TEST_MODE=true`). Includes Tasks priority default sort & one-click Done, Event detail compact vendor cards with Pro-gated per-vendor balance + prefill, Booking cancel confirmation & re-accept, Expenses exclusive carousel + edge arrows + auto-scroll, Dashboard pending popup + Activity & Breakdown charts + scope-safe greeting, PageHeaderBand light contrast fix, Booking detail compact stepper header, and Plans `$49/$490` / `$99/$990` pricing + redesigned cards & grouped comparison (`24` test files, `107` tests passing).
-> - **Next Step:** Owner click-by-click verification on dev store (`shopify app dev`), fixing the known `/app/plans` 400 upgrade bug before launch, running `shopify app deploy` when ready to publish config/extension updates, and `git push` when approved.
+> - **Current State:** **Billing Policy & Plans UX Round COMPLETE (Parts A–C, 2026-12-18)** on local `main` (not pushed; dev `eventflow` & `eventflow_test` DBs migrated; `BILLING_TEST_MODE=true`). Added Pro-only opt-in storefront badge (`Shop.hideStorefrontBadge`), persistent `ShopBillingHistory` (survives uninstall, deleted on `shop/redact`), one-time per-shop 14-day trial & race-safe 50-shop Founding 30% discount (1st interval only, test/live `isTest` isolation), slim `/app/plans` usage strip, and auto-derived plan-ladder comparison table (`24` test files, `110` tests passing).
+> - **Next Step:** Owner clicks through `/app/settings` & `/app/plans` on dev store (`shopify app dev`), runs `shopify app deploy` later so storefront changes go live, fixes the known `/app/plans` 400 upgrade bug before launch, and runs `git push` when approved.
 
 **Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
-**Overall Status:** Phase 11 + Owner Change Requests Complete on Local `main` (2026-12-17).
+**Overall Status:** Phase 11 + Owner Change Requests + Billing Policy Parts A–C Complete on Local `main` (2026-12-18).
 
 ---
 
