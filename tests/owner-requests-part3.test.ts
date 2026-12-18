@@ -73,6 +73,8 @@ vi.mock("@shopify/app-bridge-react", () => ({
 import DashboardPage from "../app/routes/app._index";
 import PlansPage, { loader as plansLoader } from "../app/routes/app.plans";
 import { loader as bookingsListLoader } from "../app/routes/app.bookings._index";
+import { loader as tasksLoader } from "../app/routes/app.tasks";
+import { loader as vendorsLoader } from "../app/routes/app.vendors";
 
 const prisma = new PrismaClient({
   datasources: { db: { url: resolveTestDatabaseUrl() } },
@@ -353,8 +355,13 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     ]);
     expect(dash.charts.taskHealthBreakdown).toEqual([
       expect.objectContaining({ key: "COMPLETED", count: 1, href: "/app/tasks?status=COMPLETED" }),
-      expect.objectContaining({ key: "PENDING", count: 1, href: "/app/tasks?status=OPEN" }),
-      expect.objectContaining({ key: "OVERDUE", count: 1, href: "/app/tasks?status=OVERDUE" }),
+      expect.objectContaining({ key: "PENDING", count: 1, href: "/app/tasks?status=PENDING" }),
+      expect.objectContaining({
+        key: "OVERDUE",
+        count: 1,
+        href: "/app/tasks?status=OVERDUE",
+        emphasize: true,
+      }),
     ]);
     expect(dash.charts.topVendorsByEvents.map((v) => ({ label: v.label, count: v.count }))).toEqual([
       { label: "Star Decor", count: 2 },
@@ -370,7 +377,7 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     expect(convertedList.bookings).toHaveLength(1);
     expect(convertedList.bookings[0].customerName).toBe("Converted User");
 
-    // Verify Dashboard SSR renders all charts & clickable filtered links without profit
+    // Verify Dashboard SSR renders 2x2 grid + closed More charts + clickable filtered links
     mockState.loaderData = JSON.parse(
       JSON.stringify({
         shop: mockState.shop,
@@ -381,10 +388,14 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
       /<!--\s*-->/g,
       "",
     );
-    expect(html).toContain("Next 30 days");
+    expect(html).toContain("ef-chart-grid--2x2");
     expect(html).toContain("Booking pipeline");
     expect(html).toContain("Task health");
-    expect(html).toContain("Top vendors by events");
+    expect(html).toContain("Top 2 vendors by events");
+    expect(html).toContain("Bookings per Month");
+    expect(html).toContain('<details class="ef-more-charts">');
+    expect(html).not.toContain('<details class="ef-more-charts" open');
+    expect(html).toContain("Next 30 days");
     expect(html).toContain("/app/bookings?status=CONVERTED");
     expect(html).toContain("/app/tasks?status=OVERDUE");
     expect(html).toContain("Star Decor");
@@ -448,5 +459,305 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     expect(html).toContain("Money and payments");
     expect(html).toContain("Sharing and exports");
     expect(html).toContain("Coming soon");
+  });
+
+  it("Activity & Breakdown cleanup: verifies parity with list filters, shop-tz boundaries, cancelled exclusion, distinct vendor counts, and shop isolation", async () => {
+    // now = 2026-12-01T00:15:00Z -> in Asia/Kolkata (UTC+05:30) this is 2026-12-01 05:45 IST (month = Dec 2026!)
+    // whereas in America/Los_Angeles (UTC-08:00) it would still be Nov 2026!
+    const now = new Date("2026-12-01T00:15:00.000Z");
+
+    const otherShop = await prisma.shop.create({
+      data: {
+        shopDomain: "part3-isolated-other.myshopify.com",
+        name: "Other Isolated Shop",
+        currencyCode: "INR",
+        ianaTimezone: "Asia/Kolkata",
+      },
+    });
+    const otherCust = await prisma.customer.create({
+      data: { shopId: otherShop.id, fullName: "Foreign Customer" },
+    });
+    const otherEvent = await prisma.event.create({
+      data: {
+        shopId: otherShop.id,
+        customerId: otherCust.id,
+        name: "Foreign Gala",
+        eventType: "Wedding",
+        eventDate: new Date("2026-12-20T00:00:00.000Z"),
+        eventLocation: "Delhi",
+        guestCount: 90,
+        sellingAmount: new Prisma.Decimal("50000"),
+        estimatedBudget: new Prisma.Decimal("20000"),
+        currencyCode: "INR",
+        status: "CONFIRMED",
+      },
+    });
+    const otherVendor = await prisma.vendor.create({
+      data: {
+        shopId: otherShop.id,
+        vendorName: "Foreign Florals",
+        businessName: "Foreign Co",
+        contactNumber: "9000000000",
+        serviceCategory: "FLORIST",
+        charges: new Prisma.Decimal("9000"),
+        currencyCode: "INR",
+      },
+    });
+    await prisma.eventVendor.create({
+      data: { shopId: otherShop.id, eventId: otherEvent.id, vendorId: otherVendor.id, currencyCode: "INR" },
+    });
+    await prisma.booking.create({
+      data: {
+        shopId: otherShop.id,
+        customerId: otherCust.id,
+        shopifyLineItemId: "li-foreign-1",
+        customerName: "Foreign Buyer",
+        customerEmail: "foreign@example.com",
+        customerPhone: "9000000000",
+        eventType: "Party",
+        eventLocation: "Delhi",
+        packageTitle: "Basic",
+        bookingAmount: new Prisma.Decimal("10000"),
+        currencyCode: "INR",
+        status: "PENDING",
+        createdAt: new Date("2026-11-30T19:00:00.000Z"),
+      },
+    });
+
+    // Own shop bookings spanning Nov/Dec IST boundary (2026-11-30T18:30Z = Dec 1 00:00 IST)
+    await prisma.booking.create({
+      data: {
+        shopId,
+        customerId,
+        shopifyLineItemId: "li-nov-ist",
+        customerName: "Nov IST Buyer",
+        customerEmail: "nov@example.com",
+        customerPhone: "9111111110",
+        eventType: "Birthday",
+        eventLocation: "Pune",
+        packageTitle: "Silver",
+        bookingAmount: new Prisma.Decimal("10000"),
+        currencyCode: "INR",
+        status: "PENDING",
+        createdAt: new Date("2026-11-30T18:15:00.000Z"), // Nov 30 23:45 IST -> Nov 2026
+      },
+    });
+    const decConfirmedUnconverted = await prisma.booking.create({
+      data: {
+        shopId,
+        customerId,
+        shopifyLineItemId: "li-dec-conf",
+        customerName: "Dec Confirmed Unconverted",
+        customerEmail: "decconf@example.com",
+        customerPhone: "9111111111",
+        eventType: "Wedding",
+        eventLocation: "Mumbai",
+        packageTitle: "Gold",
+        bookingAmount: new Prisma.Decimal("20000"),
+        currencyCode: "INR",
+        status: "CONFIRMED",
+        createdAt: new Date("2026-11-30T18:45:00.000Z"), // Dec 1 00:15 IST -> Dec 2026
+      },
+    });
+    const decConverted = await prisma.booking.create({
+      data: {
+        shopId,
+        customerId,
+        shopifyLineItemId: "li-dec-conv",
+        customerName: "Dec Converted Buyer",
+        customerEmail: "decconv@example.com",
+        customerPhone: "9111111112",
+        eventType: "Reception",
+        eventLocation: "Mumbai",
+        packageTitle: "Platinum",
+        bookingAmount: new Prisma.Decimal("40000"),
+        currencyCode: "INR",
+        status: "CONFIRMED",
+        createdAt: new Date("2026-11-30T20:00:00.000Z"), // Dec 1 01:30 IST -> Dec 2026
+      },
+    });
+
+    const activeEvent = await prisma.event.create({
+      data: {
+        shopId,
+        customerId,
+        bookingId: decConverted.id,
+        name: "Active Celebration",
+        eventType: "Reception",
+        eventDate: new Date("2026-12-20T00:00:00.000Z"),
+        eventLocation: "Mumbai",
+        guestCount: 120,
+        sellingAmount: new Prisma.Decimal("40000"),
+        estimatedBudget: new Prisma.Decimal("20000"),
+        currencyCode: "INR",
+        status: "CONFIRMED",
+      },
+    });
+    const cancelledEvent = await prisma.event.create({
+      data: {
+        shopId,
+        customerId,
+        name: "Cancelled Celebration",
+        eventType: "Party",
+        eventDate: new Date("2026-12-18T00:00:00.000Z"),
+        eventLocation: "Goa",
+        guestCount: 40,
+        sellingAmount: new Prisma.Decimal("15000"),
+        estimatedBudget: new Prisma.Decimal("5000"),
+        currencyCode: "INR",
+        status: "CANCELLED",
+      },
+    });
+
+    // Tasks: 1 no-due-date pending, 1 completed, 1 task on CANCELLED event (must be excluded!), 0 overdue
+    await prisma.task.createMany({
+      data: [
+        {
+          shopId,
+          eventId: activeEvent.id,
+          title: "Unscheduled Pending Task",
+          dueDate: null,
+          priority: "MEDIUM",
+          status: "TODO",
+        },
+        {
+          shopId,
+          eventId: activeEvent.id,
+          title: "Completed Active Task",
+          dueDate: new Date("2026-11-28T00:00:00.000Z"),
+          priority: "LOW",
+          status: "COMPLETED",
+        },
+        {
+          shopId,
+          eventId: cancelledEvent.id,
+          title: "Cancelled Event Overdue Task",
+          dueDate: new Date("2026-11-20T00:00:00.000Z"),
+          priority: "HIGH",
+          status: "TODO",
+        },
+      ],
+    });
+
+    // Vendors: Zeta on 1 active + 1 cancelled (counts 1), Alpha on 1 active (tie -> Alpha before Zeta!)
+    const vZeta = await prisma.vendor.create({
+      data: {
+        shopId,
+        vendorName: "Zeta Catering",
+        businessName: "Zeta Co",
+        contactNumber: "9444444441",
+        serviceCategory: "CATERER",
+        charges: new Prisma.Decimal("25000"),
+        currencyCode: "INR",
+      },
+    });
+    const vAlpha = await prisma.vendor.create({
+      data: {
+        shopId,
+        vendorName: "Alpha Beats",
+        businessName: "Alpha Co",
+        contactNumber: "9444444442",
+        serviceCategory: "DJ",
+        charges: new Prisma.Decimal("15000"),
+        currencyCode: "INR",
+      },
+    });
+    await prisma.eventVendor.createMany({
+      data: [
+        { shopId, eventId: activeEvent.id, vendorId: vZeta.id, currencyCode: "INR" },
+        { shopId, eventId: cancelledEvent.id, vendorId: vZeta.id, currencyCode: "INR" },
+        { shopId, eventId: activeEvent.id, vendorId: vAlpha.id, currencyCode: "INR" },
+      ],
+    });
+
+    const dash = await getDashboardData(shopId, "Asia/Kolkata", prisma, now);
+
+    // A) Booking pipeline matches shop total & Bookings list status filters
+    const pipelineCounts = Object.fromEntries(
+      dash.charts.bookingPipelineBreakdown.map((b) => [b.key, b.count]),
+    );
+    expect(pipelineCounts).toEqual({ PENDING: 1, CONFIRMED: 1, CONVERTED: 1, CANCELLED: 0 });
+    expect(
+      dash.charts.bookingPipelineBreakdown.reduce((s, b) => s + b.count, 0),
+    ).toBe(dash.stats.totalBookings);
+
+    const confirmedBookingsRes = await bookingsListLoader({
+      request: new Request("https://app.example/app/bookings?status=CONFIRMED"),
+      params: {},
+      context: {},
+    } as never);
+    expect(confirmedBookingsRes.bookings.map((b) => b.id)).toEqual([decConfirmedUnconverted.id]);
+
+    const convertedBookingsRes = await bookingsListLoader({
+      request: new Request("https://app.example/app/bookings?status=CONVERTED"),
+      params: {},
+      context: {},
+    } as never);
+    expect(convertedBookingsRes.bookings.map((b) => b.id)).toEqual([decConverted.id]);
+
+    // B) Task health excludes cancelled-event task, counts null dueDate as Pending, overdue=0 not emphasized
+    expect(dash.charts.taskHealthBreakdown).toEqual([
+      expect.objectContaining({ key: "COMPLETED", count: 1, href: "/app/tasks?status=COMPLETED" }),
+      expect.objectContaining({ key: "PENDING", count: 1, href: "/app/tasks?status=PENDING" }),
+      expect.objectContaining({
+        key: "OVERDUE",
+        count: 0,
+        href: "/app/tasks?status=OVERDUE",
+        emphasize: false,
+      }),
+    ]);
+
+    const tasksPendingRes = await tasksLoader({
+      request: new Request("https://app.example/app/tasks?status=PENDING"),
+      params: {},
+      context: {},
+    } as never);
+    expect(tasksPendingRes.tasks.map((t) => t.title)).toEqual(["Unscheduled Pending Task"]);
+
+    const tasksOverdueRes = await tasksLoader({
+      request: new Request("https://app.example/app/tasks?status=OVERDUE"),
+      params: {},
+      context: {},
+    } as never);
+    expect(tasksOverdueRes.tasks).toHaveLength(0);
+
+    // C) Top vendors excludes cancelled event & Foreign vendor, sorts ties alphabetically, links to ?q=
+    expect(dash.charts.topVendorsByEvents.map((v) => ({ label: v.label, count: v.count, href: v.href }))).toEqual([
+      { label: "Alpha Beats", count: 1, href: "/app/vendors?q=Alpha%20Beats" },
+      { label: "Zeta Catering", count: 1, href: "/app/vendors?q=Zeta%20Catering" },
+    ]);
+    const filteredVendorsRes = await vendorsLoader({
+      request: new Request(`https://app.example${dash.charts.topVendorsByEvents[0].href}`),
+      params: {},
+      context: {},
+    } as never);
+    expect(filteredVendorsRes.vendors.map((v) => v.vendorName)).toEqual(["Alpha Beats"]);
+
+    // D) Bookings per Month uses Asia/Kolkata boundaries, shows year on 1st label, highlights current month, no links
+    expect(dash.charts.bookingsByMonth).toHaveLength(6);
+    expect(dash.charts.bookingsByMonth[0].label).toBe("Jul 2026");
+    expect(dash.charts.bookingsByMonth[4]).toMatchObject({
+      key: "2026-11",
+      label: "Nov",
+      count: 1,
+      isCurrent: false,
+    });
+    expect(dash.charts.bookingsByMonth[5]).toMatchObject({
+      key: "2026-12",
+      label: "Dec",
+      count: 2,
+      isCurrent: true,
+      tooltip: "Dec 2026: 2 bookings",
+    });
+    expect(dash.charts.bookingsByMonth.reduce((s, m) => s + m.count, 0)).toBe(3);
+
+    // Verify no profit or money fields live inside these four cards
+    const fourCardsJson = JSON.stringify({
+      bookingPipeline: dash.charts.bookingPipelineBreakdown,
+      taskHealth: dash.charts.taskHealthBreakdown,
+      topVendors: dash.charts.topVendorsByEvents,
+      bookingsByMonth: dash.charts.bookingsByMonth,
+    });
+    expect(fourCardsJson).not.toMatch(/profit|revenue|amount|sellingAmount|margin/i);
   });
 });
