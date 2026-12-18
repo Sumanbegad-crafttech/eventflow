@@ -779,6 +779,34 @@
   color: var(--ef-indigo-deep);
 }
 
+.ef-booking-actions {
+  display: grid;
+  grid-template-columns: minmax(0, auto) 64px 56px;
+  align-items: center;
+  justify-content: end;
+  gap: 6px;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.ef-booking-action-confirm {
+  display: inline-flex;
+  justify-content: flex-end;
+}
+
+.ef-booking-action-slot1 {
+  width: 64px;
+  display: inline-flex;
+  justify-content: flex-end;
+}
+
+.ef-booking-action-slot2 {
+  width: 56px;
+  display: inline-flex;
+  justify-content: flex-end;
+  text-align: right;
+}
+
 /* Filter Bar & Tabs (White Rounded Card, Active Tab = Indigo Underline + Light Indigo Bg) */
 .ef-filter-card {
   border: 1px solid var(--ef-border);

@@ -392,7 +392,7 @@ export default function BookingsListPage() {
                     <s-table-header format="numeric">Amount</s-table-header>
                     <s-table-header>Booking Status</s-table-header>
                     <s-table-header>Payment Status</s-table-header>
-                    <s-table-header>Action</s-table-header>
+                    <s-table-header format="numeric">Action</s-table-header>
                   </s-table-header-row>
                   <s-table-body>
                     {bookings.map((b, idx) => (
@@ -435,39 +435,45 @@ export default function BookingsListPage() {
                           <ShopifyPaymentBadge status={b.financialStatus} />
                         </s-table-cell>
                         <s-table-cell>
-                          <s-stack direction="inline" alignItems="center" gap="small-100">
-                            {b.status === "PENDING" ? (
-                              <s-button
-                                variant="secondary"
-                                icon="check-circle"
-                                commandFor="quick-confirm-booking-modal"
-                                command="--show"
-                                onClick={() =>
-                                  setConfirmTarget({ id: b.id, name: b.customerName })
-                                }
-                              >
-                                Confirm
-                              </s-button>
-                            ) : null}
-                            {b.status === "PENDING" || b.status === "CONFIRMED" ? (
-                              <s-button
-                                variant="tertiary"
-                                tone="critical"
-                                commandFor="quick-cancel-booking-modal"
-                                command="--show"
-                                onClick={() =>
-                                  setCancelTarget({ id: b.id, name: b.customerName })
-                                }
-                              >
-                                Cancel
-                              </s-button>
-                            ) : null}
-                            {b.status === "CANCELLED" ? (
-                              <s-link href={`/app/bookings/${b.id}`}>Edit</s-link>
-                            ) : (
-                              <s-link href={`/app/bookings/${b.id}`}>Details</s-link>
-                            )}
-                          </s-stack>
+                          <div className="ef-booking-actions">
+                            <span className="ef-booking-action-confirm">
+                              {b.status === "PENDING" ? (
+                                <s-button
+                                  variant="secondary"
+                                  icon="check-circle"
+                                  commandFor="quick-confirm-booking-modal"
+                                  command="--show"
+                                  onClick={() =>
+                                    setConfirmTarget({ id: b.id, name: b.customerName })
+                                  }
+                                >
+                                  Confirm
+                                </s-button>
+                              ) : null}
+                            </span>
+                            <span className="ef-booking-action-slot1">
+                              {b.status === "PENDING" || b.status === "CONFIRMED" ? (
+                                <s-button
+                                  variant="tertiary"
+                                  tone="critical"
+                                  commandFor="quick-cancel-booking-modal"
+                                  command="--show"
+                                  onClick={() =>
+                                    setCancelTarget({ id: b.id, name: b.customerName })
+                                  }
+                                >
+                                  Cancel
+                                </s-button>
+                              ) : null}
+                            </span>
+                            <span className="ef-booking-action-slot2">
+                              {b.status === "CANCELLED" ? (
+                                <s-link href={`/app/bookings/${b.id}`}>Edit</s-link>
+                              ) : (
+                                <s-link href={`/app/bookings/${b.id}`}>Details</s-link>
+                              )}
+                            </span>
+                          </div>
                         </s-table-cell>
                       </s-table-row>
                     ))}
