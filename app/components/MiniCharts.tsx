@@ -41,6 +41,9 @@ export function MonthlyBarChart({
   unitLabel = "total",
   emptyHeading = "No monthly data yet",
   emptySubheading = "Bookings from the past 6 months will appear here.",
+  onOpenDetails,
+  detailsLabel = "View history",
+  detailsAriaLabel,
 }: {
   title: string;
   subtitle?: string;
@@ -48,6 +51,9 @@ export function MonthlyBarChart({
   unitLabel?: string;
   emptyHeading?: string;
   emptySubheading?: string;
+  onOpenDetails?: () => void;
+  detailsLabel?: string;
+  detailsAriaLabel?: string;
 }) {
   const maxVal = Math.max(...data.map((d) => d.count), 0);
   const total = data.reduce((acc, d) => acc + d.count, 0);
@@ -56,96 +62,121 @@ export function MonthlyBarChart({
   const gap = data.length <= 4 ? 32 : 26;
   const chartWidth = Math.max(240, 28 + data.length * barWidth + Math.max(0, data.length - 1) * gap);
 
+  const chartContent =
+    total === 0 ? (
+      <EmptyStateCard
+        heading={emptyHeading}
+        subheading={emptySubheading}
+        tone="info"
+      />
+    ) : (
+      <svg
+        viewBox={`0 0 ${chartWidth} 162`}
+        width="100%"
+        height="162"
+        role="img"
+        aria-label={`${title}: ${data.map((d) => d.tooltip ?? `${d.label} ${d.count}`).join(", ")}`}
+      >
+        {data.map((item, idx) => {
+          const x = 14 + idx * (barWidth + gap);
+          const chartBottom = 118;
+          const maxBarHeight = 86;
+          const barHeight =
+            item.count > 0 && maxVal > 0
+              ? Math.max(8, Math.round((item.count / maxVal) * maxBarHeight))
+              : 2;
+          const y = chartBottom - barHeight;
+          const barFill =
+            item.count === 0
+              ? "var(--ef-border-strong)"
+              : item.isCurrent || !hasCurrentHighlight
+                ? "var(--ef-accent)"
+                : "var(--ef-accent-border)";
+          const labelParts = item.label.split(" ");
+
+          return (
+            <g key={item.key}>
+              <title>{item.tooltip ?? `${item.label}: ${item.count}`}</title>
+              <rect
+                x={x}
+                y={y}
+                width={barWidth}
+                height={barHeight}
+                rx={item.count > 0 ? "5" : "1"}
+                fill={barFill}
+              />
+              <text
+                x={x + barWidth / 2}
+                y={item.count > 0 ? y - 6 : chartBottom - 8}
+                textAnchor="middle"
+                fontSize="11"
+                fontWeight={item.isCurrent ? "700" : "600"}
+                fill={item.isCurrent ? "var(--ef-indigo-deep)" : "var(--ef-text)"}
+              >
+                {item.count}
+              </text>
+              <text
+                x={x + barWidth / 2}
+                y="136"
+                textAnchor="middle"
+                fontSize="10.5"
+                fontWeight={item.isCurrent ? "700" : "500"}
+                fill={item.isCurrent ? "var(--ef-indigo-deep)" : "var(--ef-text-subdued)"}
+              >
+                {labelParts.length >= 2 ? (
+                  <>
+                    <tspan x={x + barWidth / 2} dy="0">
+                      {labelParts[0]}
+                    </tspan>
+                    <tspan x={x + barWidth / 2} dy="12" fontSize="9.5">
+                      {labelParts.slice(1).join(" ")}
+                    </tspan>
+                  </>
+                ) : (
+                  item.label
+                )}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    );
+
   return (
     <div className="ef-chart-card">
       <div className="ef-chart-card-head">
         <div className="ef-chart-title-row">
           <h3 className="ef-section-title">{title}</h3>
-          <span className="ef-kpi-sub ef-tabular">
-            {total} {unitLabel}
-          </span>
+          <div className="ef-chart-title-meta">
+            <span className="ef-kpi-sub ef-tabular">
+              {total} {unitLabel}
+            </span>
+            {onOpenDetails ? (
+              <button
+                type="button"
+                className="ef-chart-action-link"
+                onClick={onOpenDetails}
+              >
+                {detailsLabel}
+              </button>
+            ) : null}
+          </div>
         </div>
         {subtitle ? <p className="ef-section-subtitle">{subtitle}</p> : null}
       </div>
 
       <div className="ef-chart-card-body">
-        {total === 0 ? (
-          <EmptyStateCard
-            heading={emptyHeading}
-            subheading={emptySubheading}
-            tone="info"
-          />
-        ) : (
-          <svg
-            viewBox={`0 0 ${chartWidth} 162`}
-            width="100%"
-            height="162"
-            role="img"
-            aria-label={`${title}: ${data.map((d) => d.tooltip ?? `${d.label} ${d.count}`).join(", ")}`}
+        {onOpenDetails ? (
+          <button
+            type="button"
+            className="ef-chart-card-trigger"
+            onClick={onOpenDetails}
+            aria-label={detailsAriaLabel ?? `${title} — ${detailsLabel}`}
           >
-            {data.map((item, idx) => {
-              const x = 14 + idx * (barWidth + gap);
-              const chartBottom = 118;
-              const maxBarHeight = 86;
-              const barHeight =
-                item.count > 0 && maxVal > 0
-                  ? Math.max(8, Math.round((item.count / maxVal) * maxBarHeight))
-                  : 2;
-              const y = chartBottom - barHeight;
-              const barFill =
-                item.count === 0
-                  ? "var(--ef-border-strong)"
-                  : item.isCurrent || !hasCurrentHighlight
-                    ? "var(--ef-accent)"
-                    : "var(--ef-accent-border)";
-              const labelParts = item.label.split(" ");
-
-              return (
-                <g key={item.key}>
-                  <title>{item.tooltip ?? `${item.label}: ${item.count}`}</title>
-                  <rect
-                    x={x}
-                    y={y}
-                    width={barWidth}
-                    height={barHeight}
-                    rx={item.count > 0 ? "5" : "1"}
-                    fill={barFill}
-                  />
-                  <text
-                    x={x + barWidth / 2}
-                    y={item.count > 0 ? y - 6 : chartBottom - 8}
-                    textAnchor="middle"
-                    fontSize="11"
-                    fontWeight={item.isCurrent ? "700" : "600"}
-                    fill={item.isCurrent ? "var(--ef-indigo-deep)" : "var(--ef-text)"}
-                  >
-                    {item.count}
-                  </text>
-                  <text
-                    x={x + barWidth / 2}
-                    y="136"
-                    textAnchor="middle"
-                    fontSize="10.5"
-                    fontWeight={item.isCurrent ? "700" : "500"}
-                    fill={item.isCurrent ? "var(--ef-indigo-deep)" : "var(--ef-text-subdued)"}
-                  >
-                    {labelParts.length >= 2 ? (
-                      <>
-                        <tspan x={x + barWidth / 2} dy="0">
-                          {labelParts[0]}
-                        </tspan>
-                        <tspan x={x + barWidth / 2} dy="12" fontSize="9.5">
-                          {labelParts.slice(1).join(" ")}
-                        </tspan>
-                      </>
-                    ) : (
-                      item.label
-                    )}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
+            {chartContent}
+          </button>
+        ) : (
+          chartContent
         )}
       </div>
     </div>

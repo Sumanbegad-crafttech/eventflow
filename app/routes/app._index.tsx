@@ -4,7 +4,10 @@ import { Link, useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { requireAuthenticatedShop } from "../models/shop.server";
-import { getDashboardData } from "../models/dashboard.server";
+import {
+  getDashboardData,
+  type BookingMonthlyHistory,
+} from "../models/dashboard.server";
 import { updateShopSetupChecklist } from "../models/shop-setup.server";
 import { shouldRevealProfit } from "../lib/finance.server";
 import {
@@ -245,13 +248,31 @@ export default function DashboardPage() {
     recentExpenses,
   } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ ok: boolean; toast?: string; formError?: string }>();
+  const historyFetcher = useFetcher<BookingMonthlyHistory>();
   const [taskRowError, setTaskRowError] = useState<string | null>(null);
   const [taskOverrides, setTaskOverrides] = useState<
     Record<string, DashboardTaskOverride<DashboardTaskItem>>
   >({});
   const [showPendingPopup, setShowPendingPopup] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const shopify = useAppBridge();
   const pendingPopupStorageKey = `ef_pending_booking_popup_seen:${shop.id}`;
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setHistoryOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [historyOpen]);
+
+  const openHistoryModal = () => {
+    setHistoryOpen(true);
+    historyFetcher.load("/app/bookings-history");
+  };
 
   useEffect(() => {
     if (attention.pendingBookingsCount <= 0 || pendingBookingsPreview.length === 0) {
@@ -869,6 +890,14 @@ export default function DashboardPage() {
               emptySubheading="Tasks across your events will appear here."
               data={charts.taskHealthBreakdown}
             />
+            <MonthlyBarChart
+              title="Bookings per Month"
+              subtitle="Last 6 months · Click to view up to 24 months"
+              data={charts.bookingsByMonth}
+              onOpenDetails={openHistoryModal}
+              detailsLabel="View history"
+              detailsAriaLabel="Open Bookings per Month full history"
+            />
             <RankedBarChart
               title={
                 charts.topVendorsByEvents.length > 0
@@ -877,11 +906,6 @@ export default function DashboardPage() {
               }
               subtitle="Vendors with the most events"
               data={charts.topVendorsByEvents}
-            />
-            <MonthlyBarChart
-              title="Bookings per Month"
-              subtitle="Last 6 months"
-              data={charts.bookingsByMonth}
             />
           </div>
 
@@ -1264,6 +1288,122 @@ export default function DashboardPage() {
         </s-stack>
       </section>
       </s-stack>
+
+      {historyOpen ? (
+        <div
+          className="ef-vendor-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setHistoryOpen(false);
+            }
+          }}
+        >
+          <div
+            className="ef-vendor-modal ef-history-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ef-bookings-history-title"
+          >
+            <div className="ef-vendor-modal-header">
+              <div>
+                <h2 id="ef-bookings-history-title" className="ef-section-title">
+                  Bookings per Month
+                </h2>
+                <p className="ef-section-subtitle">
+                  All months with bookings (up to last 24 months, store timezone)
+                </p>
+              </div>
+              <button
+                type="button"
+                className="ef-vendor-modal-close"
+                aria-label="Close"
+                onClick={() => setHistoryOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="ef-history-modal-body">
+              {historyFetcher.state !== "idle" && !historyFetcher.data ? (
+                <p className="ef-muted ef-history-loading">Loading booking history...</p>
+              ) : !historyFetcher.data || historyFetcher.data.months.length === 0 ? (
+                <EmptyStateCard
+                  heading="No bookings yet"
+                  subheading="Bookings will appear here by month once created."
+                  tone="info"
+                />
+              ) : (
+                <>
+                  <div className="ef-history-busiest" role="status">
+                    <span className="ef-history-busiest-label">
+                      Busiest month:{" "}
+                      {historyFetcher.data.busiestMonths.map((m) => m.label).join(", ")} (
+                      {historyFetcher.data.busiestCount}{" "}
+                      {historyFetcher.data.busiestCount === 1 ? "booking" : "bookings"}
+                      {historyFetcher.data.busiestMonths.length > 1 ? " each" : ""})
+                    </span>
+                    <span className="ef-kpi-sub ef-tabular">
+                      {historyFetcher.data.totalBookings} total across{" "}
+                      {historyFetcher.data.months.length}{" "}
+                      {historyFetcher.data.months.length === 1 ? "month" : "months"}
+                    </span>
+                  </div>
+
+                  <div className="ef-history-section">
+                    <h3 className="ef-history-subheading">Top 3 busiest months</h3>
+                    <div className="ef-history-top-grid">
+                      {historyFetcher.data.topMonths.map((item) => (
+                        <div key={`top-${item.key}`} className="ef-history-top-chip">
+                          <span className="ef-history-top-rank ef-tabular">#{item.rank}</span>
+                          <span className="ef-history-top-month">{item.label}</span>
+                          <span className="ef-history-top-count ef-tabular">
+                            {item.count} {item.count === 1 ? "booking" : "bookings"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="ef-history-section">
+                    <h3 className="ef-history-subheading">Monthly breakdown (oldest to newest)</h3>
+                    <div className="ef-history-months-scroll">
+                      {historyFetcher.data.months.map((item) => {
+                        const pct =
+                          historyFetcher.data && historyFetcher.data.busiestCount > 0
+                            ? Math.max(
+                                6,
+                                Math.round(
+                                  (item.count / historyFetcher.data.busiestCount) * 100,
+                                ),
+                              )
+                            : 0;
+                        const isBusiest = item.count === historyFetcher.data?.busiestCount;
+                        return (
+                          <div key={item.key} className="ef-history-month-row">
+                            <span className="ef-history-month-label">{item.label}</span>
+                            <div className="ef-history-month-bar-track" aria-hidden="true">
+                              <div
+                                className={`ef-history-month-bar-fill ${
+                                  isBusiest ? "ef-history-month-bar-fill--busiest" : ""
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="ef-history-month-count ef-tabular">
+                              {item.count}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </s-page>
   );
 }

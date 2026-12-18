@@ -3,7 +3,10 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { getDashboardData } from "../app/models/dashboard.server";
+import {
+  getBookingMonthlyHistory,
+  getDashboardData,
+} from "../app/models/dashboard.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
 
 const mockState = vi.hoisted(() => ({
@@ -71,6 +74,7 @@ vi.mock("@shopify/app-bridge-react", () => ({
 }));
 
 import DashboardPage from "../app/routes/app._index";
+import { loader as bookingsHistoryLoader } from "../app/routes/app.bookings-history";
 import PlansPage, { loader as plansLoader } from "../app/routes/app.plans";
 import { loader as bookingsListLoader } from "../app/routes/app.bookings._index";
 import { loader as tasksLoader } from "../app/routes/app.tasks";
@@ -394,6 +398,11 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     expect(html).toContain("Task health");
     expect(html).toContain("Top 2 vendors by events");
     expect(html).toContain("Bookings per Month");
+    expect(html).toContain("View history");
+    // Bookings per Month sits directly after Task health (row 2 col 1 = directly below Booking pipeline) and before Top vendors
+    expect(html.indexOf("Booking pipeline")).toBeLessThan(html.indexOf("Task health"));
+    expect(html.indexOf("Task health")).toBeLessThan(html.indexOf("Bookings per Month"));
+    expect(html.indexOf("Bookings per Month")).toBeLessThan(html.indexOf("Top 2 vendors by events"));
     expect(html).toContain('<details class="ef-more-charts">');
     expect(html).not.toContain('<details class="ef-more-charts" open');
     expect(html).toContain("Next 30 days");
@@ -843,5 +852,133 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
       bookingsByMonth: dash.charts.bookingsByMonth,
     });
     expect(fourCardsJson).not.toMatch(/profit|revenue|amount|sellingAmount|margin/i);
+  });
+
+  it("Bookings per Month popup history: aggregates up to 24 months in shop tz, handles busiest ties, shop isolation, and empty state", async () => {
+    const now = new Date("2026-12-18T06:00:00.000Z");
+
+    // Empty state check first + lazy /app/bookings-history route
+    const emptyHistory = await getBookingMonthlyHistory(shopId, "Asia/Kolkata", prisma, now);
+    expect(emptyHistory).toEqual({
+      months: [],
+      totalBookings: 0,
+      busiestCount: 0,
+      busiestMonths: [],
+      topMonths: [],
+    });
+    const emptyRouteResp = (await bookingsHistoryLoader({
+      request: new Request("https://app.example/app/bookings-history"),
+      params: {},
+      context: {},
+    } as never)) as Response;
+    expect(emptyRouteResp.status).toBe(200);
+    expect(await emptyRouteResp.json()).toEqual({
+      months: [],
+      totalBookings: 0,
+      busiestCount: 0,
+      busiestMonths: [],
+      topMonths: [],
+    });
+
+    // Seed bookings across multiple months + 24-month cap + shop tz boundary + otherShop isolation
+    let seq = 0;
+    const makeBooking = async (
+      targetShopId: string,
+      targetCustomerId: string,
+      createdAtIso: string,
+    ) => {
+      seq += 1;
+      return prisma.booking.create({
+        data: {
+          shopId: targetShopId,
+          customerId: targetCustomerId,
+          shopifyLineItemId: `gid://shopify/LineItem/hist-${seq}`,
+          customerName: "History Client",
+          customerEmail: "",
+          customerPhone: "",
+          eventLocation: "Mumbai",
+          eventType: "Wedding",
+          packageTitle: "Gold",
+          bookingAmount: new Prisma.Decimal("25000"),
+          currencyCode: "INR",
+          status: "PENDING",
+          createdAt: new Date(createdAtIso),
+        },
+      });
+    };
+
+    // 25 months before Dec 2026 -> Nov 2024 & Dec 2024 MUST be excluded by 24-month window [Jan 2025..Dec 2026]
+    await makeBooking(shopId, customerId, "2024-12-15T10:00:00.000Z");
+    // 2025-01 inside 24-month window (count 2 -> ties at busiest!)
+    await makeBooking(shopId, customerId, "2025-01-10T10:00:00.000Z");
+    await makeBooking(shopId, customerId, "2025-01-20T10:00:00.000Z");
+    // 2025-06 (count 1)
+    await makeBooking(shopId, customerId, "2025-06-12T10:00:00.000Z");
+    // 2026-09 (count 1 -> tied with 2025-06 and 2026-11 at rank #3!)
+    await makeBooking(shopId, customerId, "2026-09-05T10:00:00.000Z");
+    // Shop timezone boundary: 2026-11-30T19:00:00Z = Dec 1 00:30 in Asia/Kolkata, Nov 30 11:00 in America/Los_Angeles!
+    await makeBooking(shopId, customerId, "2026-11-30T19:00:00.000Z");
+    // Regular Dec 2026 (so Dec 2026 has 2 in Asia/Kolkata -> ties with Jan 2025!)
+    await makeBooking(shopId, customerId, "2026-12-10T08:00:00.000Z");
+    // Regular Nov 2026 (so Nov 2026 has 1 in Asia/Kolkata, or 2 in Los_Angeles)
+    await makeBooking(shopId, customerId, "2026-11-15T08:00:00.000Z");
+
+    // Other shop noise (must never leak)
+    const otherShop = await prisma.shop.create({
+      data: {
+        shopDomain: "part3-hist-other.myshopify.com",
+        name: "Other Shop",
+        currencyCode: "USD",
+        ianaTimezone: "America/Los_Angeles",
+      },
+    });
+    const otherCustomer = await prisma.customer.create({
+      data: { shopId: otherShop.id, fullName: "Other" },
+    });
+    await makeBooking(otherShop.id, otherCustomer.id, "2026-08-15T10:00:00.000Z");
+    await makeBooking(otherShop.id, otherCustomer.id, "2026-08-16T10:00:00.000Z");
+    await makeBooking(otherShop.id, otherCustomer.id, "2026-08-17T10:00:00.000Z");
+
+    const istHistory = await getBookingMonthlyHistory(shopId, "Asia/Kolkata", prisma, now);
+    // Oldest to newest, non-zero only, 2024-12 excluded
+    expect(istHistory.months).toEqual([
+      { key: "2025-01", label: "Jan 2025", count: 2 },
+      { key: "2025-06", label: "Jun 2025", count: 1 },
+      { key: "2026-09", label: "Sep 2026", count: 1 },
+      { key: "2026-11", label: "Nov 2026", count: 1 },
+      { key: "2026-12", label: "Dec 2026", count: 2 },
+    ]);
+    expect(istHistory.totalBookings).toBe(7);
+    expect(istHistory.busiestCount).toBe(2);
+    // Busiest tie: Jan 2025 & Dec 2026 both at 2
+    expect(istHistory.busiestMonths.map((m) => m.label)).toEqual(["Jan 2025", "Dec 2026"]);
+    // Top 3 threshold is count=1 -> includes ALL 3 months tied at count=1 (#3)!
+    expect(istHistory.topMonths.map((m) => ({ label: m.label, count: m.count, rank: m.rank }))).toEqual([
+      { label: "Dec 2026", count: 2, rank: 1 },
+      { label: "Jan 2025", count: 2, rank: 1 },
+      { label: "Nov 2026", count: 1, rank: 3 },
+      { label: "Sep 2026", count: 1, rank: 3 },
+      { label: "Jun 2025", count: 1, rank: 3 },
+    ]);
+
+    // Shop timezone check: same bookings evaluated in America/Los_Angeles shift Nov 30 19:00Z into Nov 2026!
+    const laHistory = await getBookingMonthlyHistory(
+      shopId,
+      "America/Los_Angeles",
+      prisma,
+      now,
+    );
+    expect(laHistory.months).toEqual([
+      { key: "2025-01", label: "Jan 2025", count: 2 },
+      { key: "2025-06", label: "Jun 2025", count: 1 },
+      { key: "2026-09", label: "Sep 2026", count: 1 },
+      { key: "2026-11", label: "Nov 2026", count: 2 },
+      { key: "2026-12", label: "Dec 2026", count: 1 },
+    ]);
+    expect(laHistory.busiestMonths.map((m) => m.label)).toEqual(["Jan 2025", "Nov 2026"]);
+
+    // Shop isolation & no money/profit in JSON
+    expect(JSON.stringify(istHistory)).not.toContain("2026-08");
+    expect(JSON.stringify(istHistory)).not.toMatch(/profit|revenue|amount|sellingAmount|margin/i);
   });
 });

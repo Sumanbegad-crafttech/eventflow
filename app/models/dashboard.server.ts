@@ -756,3 +756,132 @@ export async function getDashboardData(
     })),
   };
 }
+
+export interface BookingHistoryMonth {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export interface RankedBookingHistoryMonth extends BookingHistoryMonth {
+  rank: number;
+}
+
+export interface BookingMonthlyHistory {
+  months: BookingHistoryMonth[];
+  totalBookings: number;
+  busiestCount: number;
+  busiestMonths: BookingHistoryMonth[];
+  topMonths: RankedBookingHistoryMonth[];
+}
+
+function resolveSafeIanaTimezone(ianaTimezone: string | null | undefined): string {
+  const candidate = (ianaTimezone ?? "").trim();
+  if (!candidate) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: candidate });
+    return candidate;
+  } catch {
+    return "UTC";
+  }
+}
+
+function formatMonthKeyLabel(monthKey: string): string {
+  const [yearStr, monthStr] = monthKey.split("-");
+  const year = Number.parseInt(yearStr ?? "", 10);
+  const month = Number.parseInt(monthStr ?? "", 10);
+  if (Number.isNaN(year) || Number.isNaN(month) || month < 1 || month > 12) {
+    return monthKey;
+  }
+  const ref = new Date(Date.UTC(year, month - 1, 1));
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(ref);
+}
+
+/**
+ * Lazily queries up to 24 calendar months of booking counts by `createdAt` in the
+ * shop's timezone using a single aggregated SQL GROUP BY query (no money/profit).
+ */
+export async function getBookingMonthlyHistory(
+  shopId: string,
+  ianaTimezone: string | null | undefined,
+  db: typeof prisma = prisma,
+  now = new Date(),
+): Promise<BookingMonthlyHistory> {
+  const tz = resolveSafeIanaTimezone(ianaTimezone);
+  const { year: baseYear, month: baseMonth } = getZonedYearMonth(now, tz);
+  const earliestRef = new Date(Date.UTC(baseYear, baseMonth - 24, 1));
+  const nextMonthRef = new Date(Date.UTC(baseYear, baseMonth, 1));
+
+  const earliestStartUtc = getZonedMonthStartUtc(
+    earliestRef.getUTCFullYear(),
+    earliestRef.getUTCMonth() + 1,
+    tz,
+  );
+  const nextMonthStartUtc = getZonedMonthStartUtc(
+    nextMonthRef.getUTCFullYear(),
+    nextMonthRef.getUTCMonth() + 1,
+    tz,
+  );
+
+  const rows = await db.$queryRaw<Array<{ monthKey: string; count: number }>>`
+    SELECT
+      to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}, 'YYYY-MM') AS "monthKey",
+      COUNT(*)::int AS "count"
+    FROM "Booking"
+    WHERE "shopId" = ${shopId}
+      AND "createdAt" >= ${earliestStartUtc}
+      AND "createdAt" < ${nextMonthStartUtc}
+    GROUP BY 1
+    ORDER BY 1 ASC
+  `;
+
+  const months: BookingHistoryMonth[] = rows
+    .filter((r) => r.count > 0)
+    .map((r) => ({
+      key: r.monthKey,
+      label: formatMonthKeyLabel(r.monthKey),
+      count: Number(r.count),
+    }));
+
+  if (months.length === 0) {
+    return {
+      months: [],
+      totalBookings: 0,
+      busiestCount: 0,
+      busiestMonths: [],
+      topMonths: [],
+    };
+  }
+
+  const totalBookings = months.reduce((sum, m) => sum + m.count, 0);
+  const busiestCount = Math.max(...months.map((m) => m.count));
+  const busiestMonths = months.filter((m) => m.count === busiestCount);
+
+  const sortedDesc = [...months].sort(
+    (a, b) => b.count - a.count || b.key.localeCompare(a.key),
+  );
+  const topCutoffCount = sortedDesc[Math.min(2, sortedDesc.length - 1)].count;
+  const topCandidates = sortedDesc.filter((m) => m.count >= topCutoffCount);
+
+  let prevCount: number | null = null;
+  let currentRank = 0;
+  const topMonths: RankedBookingHistoryMonth[] = topCandidates.map((m, idx) => {
+    if (m.count !== prevCount) {
+      currentRank = idx + 1;
+      prevCount = m.count;
+    }
+    return { ...m, rank: currentRank };
+  });
+
+  return {
+    months,
+    totalBookings,
+    busiestCount,
+    busiestMonths,
+    topMonths,
+  };
+}

@@ -1101,6 +1101,178 @@
   gap: 8px;
 }
 
+.ef-chart-title-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ef-chart-action-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ef-accent);
+  cursor: pointer;
+}
+
+.ef-chart-action-link:hover {
+  text-decoration: underline;
+}
+
+.ef-chart-action-link:focus-visible,
+.ef-chart-card-trigger:focus-visible {
+  outline: 2px solid var(--ef-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.ef-chart-card-trigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--ef-radius-md);
+}
+
+.ef-chart-card-trigger:hover {
+  background: var(--ef-surface-hover);
+}
+
+.ef-history-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ef-history-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.ef-history-loading {
+  margin: 16px 0;
+  font-size: 0.875rem;
+}
+
+.ef-history-busiest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 12px 14px;
+  border-radius: var(--ef-radius-md);
+  border: 1px solid var(--ef-accent-border);
+  background: var(--ef-accent-soft);
+}
+
+.ef-history-busiest-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ef-indigo-deep);
+}
+
+.ef-history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ef-history-subheading {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ef-text-subdued);
+}
+
+.ef-history-top-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ef-history-top-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--ef-radius-sm);
+  border: 1px solid var(--ef-border);
+  background: var(--ef-surface-subdued);
+  font-size: 0.8125rem;
+}
+
+.ef-history-top-rank {
+  font-weight: 700;
+  color: var(--ef-accent);
+}
+
+.ef-history-top-month {
+  font-weight: 600;
+  color: var(--ef-text);
+}
+
+.ef-history-top-count {
+  color: var(--ef-text-subdued);
+}
+
+.ef-history-months-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ef-history-month-row {
+  display: grid;
+  grid-template-columns: 76px 1fr 34px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+}
+
+.ef-history-month-label {
+  font-weight: 600;
+  color: var(--ef-text);
+  white-space: nowrap;
+}
+
+.ef-history-month-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: var(--ef-radius-pill);
+  background: var(--ef-surface-subdued);
+  overflow: hidden;
+}
+
+.ef-history-month-bar-fill {
+  height: 100%;
+  border-radius: var(--ef-radius-pill);
+  background: var(--ef-accent-border);
+}
+
+.ef-history-month-bar-fill--busiest {
+  background: var(--ef-accent);
+}
+
+.ef-history-month-count {
+  text-align: right;
+  font-weight: 700;
+  color: var(--ef-indigo-deep);
+}
+
 .ef-chart-card-body {
   display: flex;
   flex-direction: column;
