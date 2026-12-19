@@ -14,7 +14,7 @@ It helps Shopify merchants sell event packages on their storefront, capture cust
 4. **Vendors (`/app/vendors`)**: Manage reusable service vendors (`PHOTOGRAPHER`, `DECORATOR`, `CATERER`, `DJ`, `FLORIST`, `MAKEUP_ARTIST`, `TRANSPORTATION`, `OTHER`). Prevents deleting a vendor while still assigned to events.
 5. **Tasks (`/app/tasks`)**: Create/edit/complete tasks linked to events, filter by status/priority/event, and automatically flag overdue tasks using the shop's IANA timezone (`shop.ianaTimezone`).
 6. **Expenses (`/app/expenses`)**: Track categorized expenses linked to events with shop-currency formatting.
-7. **Storefront Theme App Extension (`extensions/eventflow-booking`)**: App Block (`Event Booking Form`) that collects `Event Type`, `Event Date`, `Event Location`, `Guests`, contact details (`_ef_name`, `_ef_email`, `_ef_phone`), and notes (`_ef_requirements`) as cart line item properties without hiding visible checkout fields in cart.
+17. **Storefront Theme App Extension (`extensions/eventflow-booking`)**: App Block (`EventFlow Booking Form`) that defaults to **Button with popup** (or **Inline form**), opens the 3-step booking form in an accessible `<dialog>` modal (also triggerable via `[data-eventflow-open]` or `#eventflow-book`), and collects `Event Type`, `Event Date`, `Event Location`, `Guests`, contact details (`_ef_name`, `_ef_email`, `_ef_phone`), start time (`_ef_start_time`), and notes (`_ef_requirements`) as cart line item properties without hiding visible checkout fields in cart.
 
 ---
 

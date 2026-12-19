@@ -1,8 +1,8 @@
 # EventFlow — Project Progress
 
 > **Current State and Next Step**
-> - **Current State:** **Billing Policy & Plans UX Round COMPLETE (Parts A–C, 2026-12-18)** on local `main` (not pushed; dev `eventflow` & `eventflow_test` DBs migrated; `BILLING_TEST_MODE=true`). Added Pro-only opt-in storefront badge (`Shop.hideStorefrontBadge`), persistent `ShopBillingHistory` (survives uninstall, deleted on `shop/redact`), one-time per-shop 14-day trial & race-safe 50-shop Founding 30% discount (1st interval only, test/live `isTest` isolation), slim `/app/plans` usage strip, and auto-derived plan-ladder comparison table (`24` test files, `110` tests passing).
-> - **Next Step:** Owner clicks through `/app/settings` & `/app/plans` on dev store (`shopify app dev`), runs `shopify app deploy` later so storefront changes go live, fixes the known `/app/plans` 400 upgrade bug before launch, and runs `git push` when approved.
+> - **Current State:** **Storefront Booking Form Popup Mode COMPLETE (2026-12-19)** on local `main` (not pushed). `extensions/eventflow-booking` now defaults to `"popup"` (`Button with popup`, keeping `"inline"` as an option), showing a single opener button (`opener_label`, `opener_style`, `opener_width`, optional `opener_helper`) on product pages that opens the 3-step form in an accessible `<dialog>` modal (centered desktop, 390px full-screen sheet, ESC/backdrop/`×` close, scroll lock, focus trap & return, live variant/price bar sync, `[data-eventflow-open]` & `#eventflow-book` openers, `<noscript>`/script-error fallback, unchanged `cart/add.js` properties). Verified `typecheck`, `lint`, `react-router build`, and `25` test files (`116` tests passing, including `tests/booking-popup.test.ts`).
+> - **Next Step:** Owner runs the storefront click-by-click QA checklist on `shopify app dev` (dev store + theme editor), pushes `main` when ready (`git push`), deploys storefront/app config changes with `shopify app deploy --config production`, and fixes the known `/app/plans` 400 upgrade bug before launch.
 
 **Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
 **Overall Status:** Phase 11 + Owner Change Requests + Billing Policy Parts A–C Complete on Local `main` (2026-12-18).
@@ -138,8 +138,10 @@
   - **Bug Fix Round (`d8dee69`):** Fixed embedded iframe blank pages on `/app/events/:id/print` and `/app/calendar` (`PageHeaderBand` and `app.calendar.tsx` switched to React Router `<Link>`), added readable `ErrorBoundary` (`RouteErrorState.tsx`) to Event Detail & Print routes, fixed Zod v4 `DecimalError` crash in `validation.server.ts`, and fixed Expense form `<s-select>` empty-option normalization + inline error visibility (`tests/phase11-bugfix-regressions.test.ts`).
   - **Calendar Tasks View:** Added `?view=events|tasks|both` (default `events`) and `?taskStatus=open|all|pending|overdue|completed` (default `open` = Pending + Overdue) to `/app/calendar` (`app/models/calendar.server.ts`, `app/routes/app.calendar.tsx`), with timezone-aware overdue styling, square task markers vs event dots, `"N tasks have no due date"` notice, React Router `<Link>` navigation to events, zero money fields, and `tests/calendar-tasks.test.ts`.
 
+- **2026-12-19 — Storefront Booking Form Popup Mode:** Updated `extensions/eventflow-booking` (`blocks/booking-form.liquid`, `assets/eventflow-booking.{css,js}`, `locales/en.default.json`) with default `Button with popup` (`display_mode: "popup"` / `"inline"`), opener settings (`opener_label`, `opener_style`, `opener_width`, `opener_helper`), accessible native `<dialog>` modal (390px full-screen sheet, ESC/backdrop/`×` close, body scroll lock, focus trap & return, live variant/price sync), `[data-eventflow-open]` and `#eventflow-book` openers, `<noscript>`/`onerror` contact fallback, and `tests/booking-popup.test.ts` (`5` tests; `25` test files / `116` tests passing).
+
 ---
 
 ## Current Status
 
-**Phase 11 Complete on Local `main` (2026-12-16):** Ready for owner dev-store billing checklist verification, pre-launch `/app/plans` 400 fix, and `git push` / `shopify app deploy` when approved.
+**Storefront Booking Form Popup Mode Complete on Local `main` (2026-12-19):** Ready for owner storefront & Theme Editor click-through QA (`shopify app dev`), `git push`, and `shopify app deploy --config production` when approved (plus pre-launch `/app/plans` 400 fix).

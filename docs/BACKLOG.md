@@ -17,7 +17,7 @@ This document tracks remaining planned phases after **Phase 7B (Colour Theme & V
 - [ ] **Production Environment & Secrets Audit:** Provision production environment variables (`SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SCOPES`, `SHOPIFY_APP_URL`, pooled PostgreSQL `DATABASE_URL`), verify `.env` stays out of VCS, and test `prisma migrate deploy` in production mode.
 - [ ] **Reliability, Logging & Error Monitoring:** Configure structured error reporting/alerting for failed webhooks, Admin GraphQL errors, and unhandled route exceptions; ensure retry/dead-letter visibility for `ProcessedWebhook` failures.
 - [ ] **Security & Compliance Headers:** Verify Shopify embedded CSP `frame-ancestors`, strict HTTPS redirects, session cookie security attributes in production (`NODE_ENV=production`), and GDPR compliance webhooks (`customers/data_request`, `customers/redact`, `shop/redact`) against staging.
-- [ ] **Visual QA Pass on Storefront & Dark Mode:** Inspect the committed Storefront Booking Form (`9bb472d`) on light and dark storefront themes at `1280×800` and `390×844` in a real browser, plus verify Shopify Admin dark mode (`prefers-color-scheme: dark`) across all Admin pages.
+- [ ] **Visual QA Pass on Storefront & Dark Mode:** Inspect the Storefront Booking Form popup & inline modes (`extensions/eventflow-booking/`) on light and dark storefront themes at `1280×800` and `390×844` in a real browser, plus verify Shopify Admin dark mode (`prefers-color-scheme: dark`) across all Admin pages.
 
 ---
 
