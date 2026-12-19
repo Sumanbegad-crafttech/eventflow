@@ -2,6 +2,7 @@
   "booking_form": {
     "name": "EventFlow Booking Form",
     "default_heading": "Book This Event Package",
-    "default_button": "Book this package"
+    "default_button": "Book this package",
+    "default_opener": "Book this package"
   }
 }
