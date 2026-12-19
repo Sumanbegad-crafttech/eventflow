@@ -4,7 +4,7 @@
 # Replace REPLACE_WITH_PRODUCTION_CLIENT_ID with the Production app's Client ID
 # (do NOT reuse the Dev client_id, or `shopify app dev` will overwrite production URLs).
 
-client_id = "REPLACE_WITH_PRODUCTION_CLIENT_ID"
+client_id = "9d624b5944a07dd860beddf32dd43168"
 application_url = "https://eventflow-gamma-five.vercel.app"
 embedded = true
 name = "EventFlow"
@@ -57,3 +57,4 @@ redirect_urls = [
 
 [build]
 include_config_on_deploy = true
+automatically_update_urls_on_dev = true
