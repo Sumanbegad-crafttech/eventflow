@@ -3,10 +3,11 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "re
 import { useFetcher, useLoaderData, useNavigate } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
+import type { BookingStatus, Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { getShopEventLimitStatus } from "../models/billing.server";
-import { listBookingsForPage } from "../models/list-queries.server";
+import { buildBookingsOrderBy } from "../models/list-queries.server";
 import { transitionBookingStatus } from "../models/booking.server";
 import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
@@ -32,6 +33,7 @@ import { ConfirmModal } from "../components/ConfirmModal";
 import { DateBlockBadge, InitialsAvatar, PageHeaderBand } from "../components/DesignPrimitives";
 
 const PAGE_SIZE = 20;
+const VALID_STATUSES = new Set(["PENDING", "CONFIRMED", "CANCELLED"]);
 const BOOKING_TABS: StatusTabItem[] = [
   { id: "all", label: "All", params: { status: "" } },
   { id: "PENDING", label: "Pending", params: { status: "PENDING" } },
@@ -61,21 +63,45 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const from = url.searchParams.get("from")?.trim() ?? "";
   const to = url.searchParams.get("to")?.trim() ?? "";
   const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
+  const orderBy = buildBookingsOrderBy();
 
-  const [{ totalCount, bookings }, eventLimitStatus] = await Promise.all([
-    listBookingsForPage(
-      {
-        shopId: shop.id,
-        q,
-        status: statusParam,
-        eventType,
-        from,
-        to,
-        page,
-        pageSize: PAGE_SIZE,
+  const where: Prisma.BookingWhereInput = { shopId: shop.id };
+  if (statusParam === "CONVERTED") {
+    where.event = { isNot: null };
+  } else if (VALID_STATUSES.has(statusParam)) {
+    where.status = statusParam as BookingStatus;
+    where.event = null;
+  }
+  if (eventType) {
+    where.eventType = { contains: eventType, mode: "insensitive" };
+  }
+  if (from || to) {
+    where.eventDate = {
+      ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
+      ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
+    };
+  }
+  if (q) {
+    where.OR = [
+      { customerName: { contains: q, mode: "insensitive" } },
+      { customerEmail: { contains: q, mode: "insensitive" } },
+      { customerPhone: { contains: q, mode: "insensitive" } },
+      { shopifyOrder: { orderName: { contains: q, mode: "insensitive" } } },
+    ];
+  }
+
+  const [totalCount, bookings, eventLimitStatus] = await Promise.all([
+    prisma.booking.count({ where }),
+    prisma.booking.findMany({
+      where,
+      orderBy,
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: {
+        shopifyOrder: { select: { orderName: true, financialStatus: true } },
+        event: { select: { id: true } },
       },
-      prisma,
-    ),
+    }),
     getShopEventLimitStatus(shop, prisma),
   ]);
 
@@ -87,7 +113,21 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     totalCount,
     hasNextPage: page * PAGE_SIZE < totalCount,
     hasPreviousPage: page > 1,
-    bookings,
+    bookings: bookings.map((b) => ({
+      id: b.id,
+      orderName: b.shopifyOrder?.orderName ?? "Manual / Dev",
+      financialStatus: b.shopifyOrder?.financialStatus ?? null,
+      customerName: b.customerName,
+      customerEmail: b.customerEmail,
+      eventType: b.eventType,
+      eventDate: b.eventDate?.toISOString() ?? null,
+      packageTitle: b.packageTitle,
+      bookingAmount: b.bookingAmount.toFixed(2),
+      currencyCode: b.currencyCode,
+      status: b.status,
+      hasMissingDetails: b.hasMissingDetails,
+      eventId: b.event?.id ?? null,
+    })),
   };
 };
 
