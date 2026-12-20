@@ -1,7 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import {
-  buildEventLimitStatus,
   getPlanFeatureFlags,
   getSubscriptionDisplayName,
   getSubscriptionOfferTerms,
@@ -13,7 +12,6 @@ import {
   resolveEffectivePlanKey,
   getPlanDefinition,
   type BillingInterval,
-  type EventLimitStatus,
   type PlanFeatureFlags,
   type PlanKey,
   type UsageProgress,
@@ -1134,18 +1132,4 @@ export function buildShopPlanContext(shop: {
     features: getPlanFeatureFlags(planKey),
     limits: planDef.limits,
   };
-}
-
-export async function getShopEventLimitStatus(
-  shop: {
-    id: string;
-    planKey?: PlanKey | null;
-    subscriptionPlanKey?: string | null;
-    subscriptionStatus?: string | null;
-  },
-  db: typeof prisma = prisma,
-): Promise<EventLimitStatus> {
-  const planContext = buildShopPlanContext(shop);
-  const usage = await getShopActiveUsage(shop.id, planContext.planKey, db);
-  return buildEventLimitStatus(planContext.planName, usage.activeEventsProgress);
 }
