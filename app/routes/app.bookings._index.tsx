@@ -412,33 +412,17 @@ export default function BookingsListPage() {
                           <div className="ef-booking-actions">
                             <span className="ef-booking-action-confirm">
                               {b.status === "PENDING" ? (
-                                eventLimitStatus.atEventLimit ? (
-                                  <s-button
-                                    variant="secondary"
-                                    icon="check-circle"
-                                    commandFor="quick-confirm-booking-modal"
-                                    command="--show"
-                                    onClick={() =>
-                                      setConfirmTarget({ id: b.id, name: b.customerName })
-                                    }
-                                  >
-                                    Confirm
-                                  </s-button>
-                                ) : (
-                                  <s-button
-                                    variant="secondary"
-                                    icon="check-circle"
-                                    disabled={isSubmitting}
-                                    onClick={() => {
-                                      const fd = new FormData();
-                                      fd.set("intent", "confirmBooking");
-                                      fd.set("bookingId", b.id);
-                                      fetcher.submit(fd, { method: "post" });
-                                    }}
-                                  >
-                                    Confirm
-                                  </s-button>
-                                )
+                                <s-button
+                                  variant="secondary"
+                                  icon="check-circle"
+                                  commandFor="quick-confirm-booking-modal"
+                                  command="--show"
+                                  onClick={() =>
+                                    setConfirmTarget({ id: b.id, name: b.customerName })
+                                  }
+                                >
+                                  Confirm
+                                </s-button>
                               ) : null}
                             </span>
                             <span className="ef-booking-action-slot1">
@@ -475,25 +459,37 @@ export default function BookingsListPage() {
         </section>
       </s-stack>
 
-      {eventLimitStatus.atEventLimit ? (
-        <ConfirmModal
-          id="quick-confirm-booking-modal"
-          heading="Event limit reached"
-          body={formatEventLimitWarningBody(eventLimitStatus)}
-          confirmLabel="Confirm anyway"
-          cancelLabel="Cancel"
-          primaryLink={{ label: "Upgrade plan", to: "/app/plans" }}
-          tone="primary"
-          loading={isSubmitting}
-          onConfirm={() => {
-            if (!confirmTarget) return;
-            const fd = new FormData();
-            fd.set("intent", "confirmBooking");
-            fd.set("bookingId", confirmTarget.id);
-            fetcher.submit(fd, { method: "post" });
-          }}
-        />
-      ) : null}
+      <ConfirmModal
+        id="quick-confirm-booking-modal"
+        heading={
+          eventLimitStatus.atEventLimit ? "Event limit reached" : "Confirm Booking"
+        }
+        body={
+          eventLimitStatus.atEventLimit
+            ? formatEventLimitWarningBody(eventLimitStatus)
+            : confirmTarget
+              ? `Confirm booking for ${confirmTarget.name}? Once confirmed, you can convert it into an event.`
+              : "Confirm this booking?"
+        }
+        confirmLabel={
+          eventLimitStatus.atEventLimit ? "Confirm anyway" : "Confirm Booking"
+        }
+        cancelLabel="Cancel"
+        primaryLink={
+          eventLimitStatus.atEventLimit
+            ? { label: "Upgrade plan", to: "/app/plans" }
+            : undefined
+        }
+        tone="primary"
+        loading={isSubmitting}
+        onConfirm={() => {
+          if (!confirmTarget) return;
+          const fd = new FormData();
+          fd.set("intent", "confirmBooking");
+          fd.set("bookingId", confirmTarget.id);
+          fetcher.submit(fd, { method: "post" });
+        }}
+      />
       <ConfirmModal
         id="quick-cancel-booking-modal"
         heading="Cancel this booking?"

@@ -343,7 +343,7 @@ describe("Booking confirm active-event limit warning", () => {
       planName: "Free",
     });
     expect(body).toBe(
-      "Your Free plan allows 2 active events and you have 2. You can confirm this booking but cannot convert it to an event until you upgrade or complete/cancel an event.",
+      "Your Free plan allows 2 active events and you already have 2. You can confirm this booking, but you will not be able to convert it into an event until you upgrade or complete or cancel an existing event.",
     );
 
     const html = renderToStaticMarkup(
