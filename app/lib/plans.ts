@@ -413,7 +413,7 @@ export function buildEventLimitStatus(
 }
 
 export function formatEventLimitWarningBody(status: EventLimitStatus): string {
-  return `Your ${status.planName} plan allows ${status.eventLimit ?? 0} active events and you already have ${status.activeEvents}. You can confirm this booking, but you will not be able to convert it into an event until you upgrade or complete or cancel an existing event.`;
+  return `Your ${status.planName} plan allows ${status.eventLimit ?? 0} active events and you have ${status.activeEvents}. You can confirm this booking but cannot convert it to an event until you upgrade or complete/cancel an event.`;
 }
 
 export interface PlanComparisonGroup {

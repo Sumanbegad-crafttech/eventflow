@@ -651,14 +651,26 @@ export default function BookingDetailPage() {
 
               <s-stack direction="block" gap="small-200">
                 {booking.status === "PENDING" ? (
-                  <s-button
-                    variant="primary"
-                    icon="check-circle"
-                    commandFor="confirm-booking-modal"
-                    command="--show"
-                  >
-                    Confirm Booking
-                  </s-button>
+                  eventLimitStatus.atEventLimit ? (
+                    <s-button
+                      variant="primary"
+                      icon="check-circle"
+                      commandFor="confirm-booking-modal"
+                      command="--show"
+                    >
+                      Confirm Booking
+                    </s-button>
+                  ) : (
+                    <s-button
+                      variant="primary"
+                      icon="check-circle"
+                      disabled={isSubmitting}
+                      {...(isSubmitting ? { loading: true } : {})}
+                      onClick={() => submitIntent("confirm")}
+                    >
+                      Confirm Booking
+                    </s-button>
+                  )
                 ) : null}
                 {booking.status === "CANCELLED" ? (
                   eventLimitStatus.atEventLimit ? (
@@ -735,29 +747,19 @@ export default function BookingDetailPage() {
       </div>
       </s-stack>
 
-      <ConfirmModal
-        id="confirm-booking-modal"
-        heading={
-          eventLimitStatus.atEventLimit ? "Event limit reached" : "Confirm Booking"
-        }
-        body={
-          eventLimitStatus.atEventLimit
-            ? formatEventLimitWarningBody(eventLimitStatus)
-            : `Confirm booking for ${booking.customerName}? Once confirmed, you can convert it into an event.`
-        }
-        confirmLabel={
-          eventLimitStatus.atEventLimit ? "Confirm anyway" : "Confirm Booking"
-        }
-        cancelLabel="Cancel"
-        primaryLink={
-          eventLimitStatus.atEventLimit
-            ? { label: "Upgrade plan", to: "/app/plans" }
-            : undefined
-        }
-        tone="primary"
-        loading={isSubmitting}
-        onConfirm={() => submitIntent("confirm")}
-      />
+      {eventLimitStatus.atEventLimit ? (
+        <ConfirmModal
+          id="confirm-booking-modal"
+          heading="Event limit reached"
+          body={formatEventLimitWarningBody(eventLimitStatus)}
+          confirmLabel="Confirm anyway"
+          cancelLabel="Cancel"
+          primaryLink={{ label: "Upgrade plan", to: "/app/plans" }}
+          tone="primary"
+          loading={isSubmitting}
+          onConfirm={() => submitIntent("confirm")}
+        />
+      ) : null}
       <ConfirmModal
         id="cancel-booking-modal"
         heading="Cancel this booking?"
