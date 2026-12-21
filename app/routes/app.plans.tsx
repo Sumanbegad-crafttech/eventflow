@@ -13,6 +13,7 @@ import {
   getDiscountedPrice,
   getPlanComparisonGroups,
   getPlanPriceUsd,
+  getPlanTrialDays,
   isBillingTestMode,
   type BillingInterval,
   type PlanKey,
@@ -254,6 +255,9 @@ export default function PlansPage() {
   }, [cancelFetcher.state, cancelFetcher.data, shopify]);
 
   const currentPlan = PLAN_DEFINITIONS[billing.planKey];
+  const monthlyTrialDays = getPlanTrialDays("growth", "EVERY_30_DAYS");
+  const yearlyTrialDays = getPlanTrialDays("growth", "ANNUAL");
+  const activeIntervalTrialDays = getPlanTrialDays("growth", interval);
   const comparisonGroups = getPlanComparisonGroups();
   const isOverLimit =
     (usage.activeEventsProgress.limit !== null &&
@@ -369,7 +373,7 @@ export default function PlansPage() {
           title="Plans & Billing"
           subtitle={`Current plan: ${currentPlan.name} · ${
             trialEligible
-              ? "14-day free trial on your first paid plan"
+              ? `${monthlyTrialDays}-day monthly / ${yearlyTrialDays}-day yearly free trial on your first paid plan`
               : "Free trial already used"
           }`}
           secondaryActions={[{ label: "Back to Dashboard", href: "/app", icon: "home" }]}
@@ -496,7 +500,7 @@ export default function PlansPage() {
                 title="Choose your plan"
                 subtitle={
                   trialEligible
-                    ? "14-day free trial on your first paid plan, cancel anytime. Existing events and bookings stay safe."
+                    ? `${activeIntervalTrialDays}-day free trial on your first paid plan, cancel anytime. Existing events and bookings stay safe.`
                     : "Free trial already used. Switch or cancel anytime; existing events and bookings stay safe."
                 }
                 icon="credit-card"
@@ -530,6 +534,7 @@ export default function PlansPage() {
             <div className="ef-plans-grid">
               {PLAN_ORDER.map((planKey) => {
                 const plan = PLAN_DEFINITIONS[planKey];
+                const planTrialDays = getPlanTrialDays(planKey, interval);
                 const basePrice = getPlanPriceUsd(planKey, interval);
                 const showDiscount = planKey !== "free" && discountEligible;
                 const discountedPrice = getDiscountedPrice(basePrice, showDiscount);
@@ -580,10 +585,10 @@ export default function PlansPage() {
                         </s-text>
                       </div>
 
-                      {plan.trialDays > 0 ? (
+                      {planTrialDays > 0 ? (
                         <p className="ef-plan-trial">
                           {trialEligible
-                            ? `${plan.trialDays}-day free trial, cancel anytime`
+                            ? `${planTrialDays}-day free trial, cancel anytime`
                             : "Free trial already used"}
                         </p>
                       ) : (

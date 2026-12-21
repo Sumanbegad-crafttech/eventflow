@@ -661,9 +661,9 @@ export function buildBillingReturnUrl(
 }
 
 /**
- * Creates a Shopify AppSubscription for Growth or Pro (once-per-shop 14-day trial,
- * test mode controlled by BILLING_TEST_MODE, and Founding 30% discount for the
- * first billing interval on the shop's first paid purchase if 50 slots remain).
+ * Creates a Shopify AppSubscription for Growth or Pro (once-per-shop 7-day monthly /
+ * 30-day yearly trial, test mode controlled by BILLING_TEST_MODE, and Founding 30%
+ * discount for the first billing interval on the shop's first paid purchase if 50 slots remain).
  */
 export async function createPlanSubscription(params: {
   shopId: string;

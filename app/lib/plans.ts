@@ -19,7 +19,8 @@ export interface PlanDefinition {
   tagline: string;
   monthlyPriceUsd: number;
   yearlyPriceUsd: number;
-  trialDays: number;
+  monthlyTrialDays: number;
+  yearlyTrialDays: number;
   limits: {
     activeEvents: number | null;
     vendors: number | null;
@@ -102,7 +103,8 @@ export const PLAN_DEFINITIONS: Record<PlanKey, PlanDefinition> = {
     tagline: "Get started with your first bookings and core event tracking",
     monthlyPriceUsd: 0,
     yearlyPriceUsd: 0,
-    trialDays: 0,
+    monthlyTrialDays: 0,
+    yearlyTrialDays: 0,
     limits: {
       activeEvents: 2,
       vendors: 10,
@@ -126,7 +128,8 @@ export const PLAN_DEFINITIONS: Record<PlanKey, PlanDefinition> = {
     tagline: "For active planners managing regular client bookings & vendors",
     monthlyPriceUsd: 49,
     yearlyPriceUsd: 490,
-    trialDays: 14,
+    monthlyTrialDays: 7,
+    yearlyTrialDays: 30,
     limits: {
       activeEvents: 15,
       vendors: null,
@@ -150,7 +153,8 @@ export const PLAN_DEFINITIONS: Record<PlanKey, PlanDefinition> = {
     tagline: "Full financial visibility, calendar, exports, and unlimited events",
     monthlyPriceUsd: 99,
     yearlyPriceUsd: 990,
-    trialDays: 14,
+    monthlyTrialDays: 7,
+    yearlyTrialDays: 30,
     limits: {
       activeEvents: null,
       vendors: null,
@@ -313,6 +317,14 @@ export function getPlanPriceUsd(
   return interval === "ANNUAL" ? plan.yearlyPriceUsd : plan.monthlyPriceUsd;
 }
 
+export function getPlanTrialDays(
+  planKey: PlanKey,
+  interval: BillingInterval,
+): number {
+  const plan = getPlanDefinition(planKey);
+  return interval === "ANNUAL" ? plan.yearlyTrialDays : plan.monthlyTrialDays;
+}
+
 export interface SubscriptionOfferTerms {
   basePriceUsd: number;
   trialDays: number;
@@ -323,8 +335,9 @@ export interface SubscriptionOfferTerms {
 
 /**
  * Computes subscription pricing & trial terms for a paid plan purchase based
- * on the shop's per-shop eligibility (14-day trial & 30% 1st-interval discount
- * only on the first paid subscription; full price & 0 trial days afterwards).
+ * on the shop's per-shop eligibility (7-day monthly / 30-day yearly trial & 30%
+ * 1st-interval discount only on the first paid subscription; full price & 0
+ * trial days afterwards).
  */
 export function getSubscriptionOfferTerms(params: {
   planKey: Exclude<PlanKey, "free">;
@@ -332,13 +345,15 @@ export function getSubscriptionOfferTerms(params: {
   trialEligible: boolean;
   foundingEligible: boolean;
 }): SubscriptionOfferTerms {
-  const plan = getPlanDefinition(params.planKey);
   const basePriceUsd = getPlanPriceUsd(params.planKey, params.interval);
+  const trialDays = params.trialEligible
+    ? getPlanTrialDays(params.planKey, params.interval)
+    : 0;
   const discountApplied = params.foundingEligible;
 
   return {
     basePriceUsd,
-    trialDays: params.trialEligible ? plan.trialDays : 0,
+    trialDays,
     discountApplied,
     discountPercentage: discountApplied ? FOUNDING_DISCOUNT.percentage : null,
     discountDurationLimitInIntervals: discountApplied

@@ -5,6 +5,7 @@ import {
   FOUNDING_DISCOUNT,
   PLAN_DEFINITIONS,
   PLAN_ORDER,
+  getPlanTrialDays,
   type PlanKey,
 } from "../../lib/plans";
 
@@ -318,7 +319,8 @@ function InstallCta({
 
 export default function LandingPage() {
   const { installUrl } = useLoaderData<typeof loader>();
-  const trialDays = PLAN_DEFINITIONS.growth.trialDays;
+  const monthlyTrialDays = getPlanTrialDays("growth", "EVERY_30_DAYS");
+  const yearlyTrialDays = getPlanTrialDays("growth", "ANNUAL");
 
   return (
     <div className="ef-public-shell ef-land-shell">
@@ -378,8 +380,8 @@ export default function LandingPage() {
                 </div>
 
                 <p className="ef-land-trust">
-                  Built for Shopify. Free plan available. {trialDays}-day free
-                  trial on paid plans.
+                  Built for Shopify. Free plan available. {monthlyTrialDays}-day
+                  monthly / {yearlyTrialDays}-day yearly free trial on paid plans.
                 </p>
               </div>
 
@@ -566,7 +568,7 @@ export default function LandingPage() {
                   Simple, transparent plans
                 </h2>
                 <p className="ef-section-subtitle">
-                  {trialDays}-day free trial on paid plans, cancel anytime.
+                  {monthlyTrialDays}-day monthly / {yearlyTrialDays}-day yearly free trial on paid plans, cancel anytime.
                 </p>
               </div>
 
@@ -675,7 +677,7 @@ export default function LandingPage() {
                   <summary>Can I try it free? What happens if I downgrade?</summary>
                   <p>
                     Yes — the Free plan stays free within its limits, and paid plans include a{" "}
-                    {trialDays}-day free trial for first-time stores. If you downgrade later,
+                    {monthlyTrialDays}-day monthly / {yearlyTrialDays}-day yearly free trial for first-time stores. If you downgrade later,
                     all existing data stays editable; only creating new items beyond the plan
                     limit is blocked.
                   </p>
@@ -699,7 +701,10 @@ export default function LandingPage() {
             <div className="ef-header-band ef-land-final-cta">
               <div className="ef-land-final-cta-inner">
                 <h2>Ready to organise every event booking from checkout to celebration?</h2>
-                <p>Start on Free or try Growth and Pro with a {trialDays}-day trial.</p>
+                <p>
+                  Start on Free or try Growth and Pro with a {monthlyTrialDays}-day monthly or{" "}
+                  {yearlyTrialDays}-day yearly trial.
+                </p>
                 <div className="ef-land-final-cta-btn">
                   <InstallCta installUrl={installUrl} variant="onDark" />
                 </div>
