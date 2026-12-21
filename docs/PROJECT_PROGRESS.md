@@ -1,8 +1,8 @@
 # EventFlow — Project Progress
 
 > **Current State and Next Step**
-> - **Current State:** **Storefront Booking Form Popup Mode COMPLETE (2026-12-19)** on local `main` (not pushed). `extensions/eventflow-booking` now defaults to `"popup"` (`Button with popup`, keeping `"inline"` as an option), showing a single opener button (`opener_label`, `opener_style`, `opener_width`, optional `opener_helper`) on product pages that opens the 3-step form in an accessible `<dialog>` modal (centered desktop, 390px full-screen sheet, ESC/backdrop/`×` close, scroll lock, focus trap & return, live variant/price bar sync, `[data-eventflow-open]` & `#eventflow-book` openers, `<noscript>`/script-error fallback, unchanged `cart/add.js` properties). Verified `typecheck`, `lint`, `react-router build`, and `25` test files (`116` tests passing, including `tests/booking-popup.test.ts`).
-> - **Next Step:** Owner runs the storefront click-by-click QA checklist on `shopify app dev` (dev store + theme editor), pushes `main` when ready (`git push`), deploys storefront/app config changes with `shopify app deploy --config production`, and fixes the known `/app/plans` 400 upgrade bug before launch.
+> - **Current State:** **Bookings Order, Active-Event Limit Popup & Storefront Button-with-Popup COMPLETE (2026-12-21)** and pushed on `main`. Completed: (1) storefront booking block defaults to **Button with popup** (`<dialog>` modal, `cart/add.js` checkout flow unchanged), (2) bookings list ordering (non-cancelled first by `createdAt` desc), and (3) active-event limit warning popup on booking confirm (skips popup under the limit). **Decision:** The direct-submission / no-checkout idea was dropped — EventFlow stays on the Shopify cart/checkout flow.
+> - **Next Step:** Owner runs storefront & bookings QA on `shopify app dev`, deploys extension/app config with `shopify app deploy --config production` when ready, fixes the known `/app/plans` 400 upgrade bug before launch, and pushes docs updates (`git push`) when approved.
 
 **Tagline:** "From Booking to Celebration – Manage Every Event with EventFlow."  
 **Overall Status:** Phase 11 + Owner Change Requests + Billing Policy Parts A–C Complete on Local `main` (2026-12-18).
@@ -140,8 +140,10 @@
 
 - **2026-12-19 — Storefront Booking Form Popup Mode:** Updated `extensions/eventflow-booking` (`blocks/booking-form.liquid`, `assets/eventflow-booking.{css,js}`, `locales/en.default.json`) with default `Button with popup` (`display_mode: "popup"` / `"inline"`), opener settings (`opener_label`, `opener_style`, `opener_width`, `opener_helper`), accessible native `<dialog>` modal (390px full-screen sheet, ESC/backdrop/`×` close, body scroll lock, focus trap & return, live variant/price sync), `[data-eventflow-open]` and `#eventflow-book` openers, `<noscript>`/`onerror` contact fallback, and `tests/booking-popup.test.ts` (`5` tests; `25` test files / `116` tests passing).
 
+- **2026-12-21 — Bookings Order & Active-Event Limit Popup:** Sorted Bookings list non-cancelled first by `createdAt` desc (`e20ed10`), added active-event limit warning popup on Confirm when at limit (`2157096`) while skipping popup under the limit (`e73ef37`), and dropped the direct-submission / no-checkout idea (Shopify cart/checkout flow stays).
+
 ---
 
 ## Current Status
 
-**Storefront Booking Form Popup Mode Complete on Local `main` (2026-12-19):** Ready for owner storefront & Theme Editor click-through QA (`shopify app dev`), `git push`, and `shopify app deploy --config production` when approved (plus pre-launch `/app/plans` 400 fix).
+**Bookings Order, Limit Popup & Storefront Button-with-Popup Complete on `main` (2026-12-21):** Direct-submission / no-checkout idea dropped (checkout flow stays). Ready for owner QA, `shopify app deploy --config production` when ready, and pre-launch `/app/plans` 400 fix.
