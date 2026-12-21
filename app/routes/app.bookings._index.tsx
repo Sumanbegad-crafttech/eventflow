@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useFetcher, useLoaderData, useNavigate } from "react-router";
+import { Link, useFetcher, useLoaderData, useNavigate } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
@@ -347,7 +347,7 @@ export default function BookingsListPage() {
                 tone="accent"
               />
             ) : (
-              <div className="ef-table-wrap">
+              <div className="ef-table-wrap ef-bookings-table-wrap">
                 <PaginatedTable
                   hasNextPage={hasNextPage}
                   hasPreviousPage={hasPreviousPage}
@@ -369,30 +369,51 @@ export default function BookingsListPage() {
                   <s-table-body>
                     {bookings.map((b, idx) => (
                       <s-table-row key={b.id}>
-                        <s-table-cell>{(filters.page - 1) * pageSize + idx + 1}</s-table-cell>
                         <s-table-cell>
-                          <s-stack direction="inline" alignItems="center" gap="small-200">
+                          <span className="ef-tabular ef-muted">
+                            {(filters.page - 1) * pageSize + idx + 1}
+                          </span>
+                        </s-table-cell>
+                        <s-table-cell>
+                          <div className="ef-booking-customer-cell">
                             <InitialsAvatar name={b.customerName} />
-                            <s-stack direction="block" gap="small-100">
-                              <s-link href={`/app/bookings/${b.id}`}>{b.customerName}</s-link>
-                              <s-text color="subdued">{b.customerEmail || "No email"}</s-text>
-                            </s-stack>
-                          </s-stack>
+                            <div className="ef-booking-customer-lines">
+                              <Link
+                                to={`/app/bookings/${b.id}`}
+                                className="ef-booking-customer-name"
+                                title={b.customerName}
+                              >
+                                {b.customerName}
+                              </Link>
+                              <span
+                                className="ef-booking-customer-email"
+                                title={b.customerEmail || "No email"}
+                              >
+                                {b.customerEmail || "No email"}
+                              </span>
+                            </div>
+                          </div>
                         </s-table-cell>
                         <s-table-cell>
-                          <s-badge tone="neutral" icon="order">
+                          <span className="ef-booking-order-pill" title={b.orderName}>
                             {b.orderName}
-                          </s-badge>
+                          </span>
                         </s-table-cell>
                         <s-table-cell>
-                          <s-badge tone="neutral" icon="calendar">
-                            {b.eventType}
-                          </s-badge>
+                          <span className="ef-booking-nowrap">
+                            <s-badge tone="neutral" icon="calendar">
+                              {b.eventType}
+                            </s-badge>
+                          </span>
                         </s-table-cell>
                         <s-table-cell>
                           <DateBlockBadge value={b.eventDate} ianaTimezone={shop.ianaTimezone} />
                         </s-table-cell>
-                        <s-table-cell>{b.packageTitle}</s-table-cell>
+                        <s-table-cell>
+                          <span className="ef-booking-package" title={b.packageTitle}>
+                            {b.packageTitle}
+                          </span>
+                        </s-table-cell>
                         <s-table-cell>
                           <div className="ef-cell-numeric">
                             <MoneyDisplay
@@ -403,10 +424,14 @@ export default function BookingsListPage() {
                           </div>
                         </s-table-cell>
                         <s-table-cell>
-                          <BookingStatusBadge status={b.status} />
+                          <span className="ef-booking-nowrap">
+                            <BookingStatusBadge status={b.status} />
+                          </span>
                         </s-table-cell>
                         <s-table-cell>
-                          <ShopifyPaymentBadge status={b.financialStatus} />
+                          <span className="ef-booking-nowrap">
+                            <ShopifyPaymentBadge status={b.financialStatus} />
+                          </span>
                         </s-table-cell>
                         <s-table-cell>
                           <div className="ef-booking-actions">
@@ -457,11 +482,9 @@ export default function BookingsListPage() {
                               ) : null}
                             </span>
                             <span className="ef-booking-action-slot2">
-                              {b.status === "CANCELLED" ? (
-                                <s-link href={`/app/bookings/${b.id}`}>Edit</s-link>
-                              ) : (
-                                <s-link href={`/app/bookings/${b.id}`}>Details</s-link>
-                              )}
+                              <Link to={`/app/bookings/${b.id}`} className="ef-inline-link">
+                                {b.status === "CANCELLED" ? "Edit" : "Details"}
+                              </Link>
                             </span>
                           </div>
                         </s-table-cell>
