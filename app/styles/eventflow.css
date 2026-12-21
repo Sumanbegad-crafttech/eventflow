@@ -4763,6 +4763,49 @@ body:has(.ef-public-shell) {
     width: auto;
     max-width: none;
   }
+
+  .ef-modal-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .ef-modal-primary-link {
+    width: 100%;
+  }
+}
+
+.ef-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.ef-modal-primary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--ef-radius-sm);
+  background: var(--ef-accent);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ef-modal-primary-link:hover {
+  background: var(--ef-accent-hover);
+}
+
+.ef-modal-primary-link:focus-visible {
+  outline: 2px solid var(--ef-accent);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

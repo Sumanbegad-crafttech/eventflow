@@ -6,10 +6,12 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import type { BookingStatus, Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { getShopEventLimitStatus } from "../models/billing.server";
 import { buildBookingsOrderBy } from "../models/list-queries.server";
 import { transitionBookingStatus } from "../models/booking.server";
 import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
+import { formatEventLimitWarningBody } from "../lib/plans";
 import {
   FilterDateField,
   FilterTextField,
@@ -88,7 +90,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ];
   }
 
-  const [totalCount, bookings] = await Promise.all([
+  const [totalCount, bookings, eventLimitStatus] = await Promise.all([
     prisma.booking.count({ where }),
     prisma.booking.findMany({
       where,
@@ -100,10 +102,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         event: { select: { id: true } },
       },
     }),
+    getShopEventLimitStatus(shop, prisma),
   ]);
 
   return {
     shop,
+    eventLimitStatus,
     pageSize: PAGE_SIZE,
     filters: { q, status: statusParam, eventType, from, to, page },
     totalCount,
@@ -193,8 +197,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function BookingsListPage() {
-  const { shop, pageSize, filters, totalCount, hasNextPage, hasPreviousPage, bookings } =
-    useLoaderData<typeof loader>();
+  const {
+    shop,
+    eventLimitStatus,
+    pageSize,
+    filters,
+    totalCount,
+    hasNextPage,
+    hasPreviousPage,
+    bookings,
+  } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
@@ -489,13 +501,25 @@ export default function BookingsListPage() {
 
       <ConfirmModal
         id="quick-confirm-booking-modal"
-        heading="Confirm Booking"
-        body={
-          confirmTarget
-            ? `Confirm booking for ${confirmTarget.name}? Once confirmed, you can convert it into an event.`
-            : "Confirm this booking?"
+        heading={
+          eventLimitStatus.atEventLimit ? "Event limit reached" : "Confirm Booking"
         }
-        confirmLabel="Confirm Booking"
+        body={
+          eventLimitStatus.atEventLimit
+            ? formatEventLimitWarningBody(eventLimitStatus)
+            : confirmTarget
+              ? `Confirm booking for ${confirmTarget.name}? Once confirmed, you can convert it into an event.`
+              : "Confirm this booking?"
+        }
+        confirmLabel={
+          eventLimitStatus.atEventLimit ? "Confirm anyway" : "Confirm Booking"
+        }
+        cancelLabel="Cancel"
+        primaryLink={
+          eventLimitStatus.atEventLimit
+            ? { label: "Upgrade plan", to: "/app/plans" }
+            : undefined
+        }
         tone="primary"
         loading={isSubmitting}
         onConfirm={() => {

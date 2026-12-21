@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { Link, useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { buildShopPlanContext, getShopActiveUsage } from "../models/billing.server";
+import {
+  buildEventLimitStatus,
+  formatEventLimitWarningBody,
+} from "../lib/plans";
 import {
   convertBookingToEvent,
   transitionBookingStatus,
@@ -75,6 +79,10 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     shop,
     planContext,
     activeEventsUsage: usage.activeEventsProgress,
+    eventLimitStatus: buildEventLimitStatus(
+      planContext.planName,
+      usage.activeEventsProgress,
+    ),
     booking: {
       id: booking.id,
       customerName: booking.customerName,
@@ -217,7 +225,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 };
 
 export default function BookingDetailPage() {
-  const { shop, planContext, activeEventsUsage, booking } =
+  const { shop, planContext, activeEventsUsage, eventLimitStatus, booking } =
     useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
   const shopify = useAppBridge();
@@ -653,28 +661,52 @@ export default function BookingDetailPage() {
                   </s-button>
                 ) : null}
                 {booking.status === "CANCELLED" ? (
-                  <s-button
-                    variant="primary"
-                    icon="check-circle"
-                    disabled={isSubmitting}
-                    {...(isSubmitting ? { loading: true } : {})}
-                    onClick={() => submitIntent("confirm")}
-                  >
-                    Accept booking
-                  </s-button>
+                  eventLimitStatus.atEventLimit ? (
+                    <s-button
+                      variant="primary"
+                      icon="check-circle"
+                      disabled={isSubmitting}
+                      {...(isSubmitting ? { loading: true } : {})}
+                      commandFor="confirm-booking-modal"
+                      command="--show"
+                    >
+                      Accept booking
+                    </s-button>
+                  ) : (
+                    <s-button
+                      variant="primary"
+                      icon="check-circle"
+                      disabled={isSubmitting}
+                      {...(isSubmitting ? { loading: true } : {})}
+                      onClick={() => submitIntent("confirm")}
+                    >
+                      Accept booking
+                    </s-button>
+                  )
                 ) : null}
                 {booking.status === "CONFIRMED" && !booking.event ? (
-                  <s-button
-                    variant="primary"
-                    icon="calendar"
-                    disabled={activeEventsUsage.atLimit}
-                    onClick={() =>
-                      submitIntent("convert", fallbackEventDate ? { fallbackEventDate } : undefined)
-                    }
-                    {...(isSubmitting ? { loading: true } : {})}
-                  >
-                    Convert to Event
-                  </s-button>
+                  <>
+                    <s-button
+                      variant="primary"
+                      icon="calendar"
+                      disabled={eventLimitStatus.atEventLimit}
+                      onClick={() =>
+                        submitIntent("convert", fallbackEventDate ? { fallbackEventDate } : undefined)
+                      }
+                      {...(isSubmitting ? { loading: true } : {})}
+                    >
+                      Convert to Event
+                    </s-button>
+                    {eventLimitStatus.atEventLimit && eventLimitStatus.eventLimit !== null ? (
+                      <s-text color="subdued">
+                        {eventLimitStatus.planName} limit ({eventLimitStatus.activeEvents}/
+                        {eventLimitStatus.eventLimit} active events) reached.{" "}
+                        <Link to="/app/plans" className="ef-inline-link">
+                          Upgrade plan
+                        </Link>
+                      </s-text>
+                    ) : null}
+                  </>
                 ) : null}
                 {booking.event ? (
                   <s-button
@@ -705,9 +737,23 @@ export default function BookingDetailPage() {
 
       <ConfirmModal
         id="confirm-booking-modal"
-        heading="Confirm Booking"
-        body={`Confirm booking for ${booking.customerName}? Once confirmed, you can convert it into an event.`}
-        confirmLabel="Confirm Booking"
+        heading={
+          eventLimitStatus.atEventLimit ? "Event limit reached" : "Confirm Booking"
+        }
+        body={
+          eventLimitStatus.atEventLimit
+            ? formatEventLimitWarningBody(eventLimitStatus)
+            : `Confirm booking for ${booking.customerName}? Once confirmed, you can convert it into an event.`
+        }
+        confirmLabel={
+          eventLimitStatus.atEventLimit ? "Confirm anyway" : "Confirm Booking"
+        }
+        cancelLabel="Cancel"
+        primaryLink={
+          eventLimitStatus.atEventLimit
+            ? { label: "Upgrade plan", to: "/app/plans" }
+            : undefined
+        }
         tone="primary"
         loading={isSubmitting}
         onConfirm={() => submitIntent("confirm")}
