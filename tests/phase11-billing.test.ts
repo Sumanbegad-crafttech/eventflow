@@ -129,21 +129,21 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
     expect(PLAN_DEFINITIONS.growth.monthlyPriceUsd).toBe(49);
     expect(PLAN_DEFINITIONS.growth.yearlyPriceUsd).toBe(490);
     expect(PLAN_DEFINITIONS.growth.monthlyTrialDays).toBe(7);
-    expect(PLAN_DEFINITIONS.growth.yearlyTrialDays).toBe(30);
+    expect(PLAN_DEFINITIONS.growth.yearlyTrialDays).toBe(7);
     expect(PLAN_DEFINITIONS.growth.limits).toEqual({ activeEvents: 15, vendors: null });
 
     expect(PLAN_DEFINITIONS.pro.monthlyPriceUsd).toBe(99);
     expect(PLAN_DEFINITIONS.pro.yearlyPriceUsd).toBe(990);
     expect(PLAN_DEFINITIONS.pro.monthlyTrialDays).toBe(7);
-    expect(PLAN_DEFINITIONS.pro.yearlyTrialDays).toBe(30);
+    expect(PLAN_DEFINITIONS.pro.yearlyTrialDays).toBe(7);
     expect(PLAN_DEFINITIONS.pro.limits).toEqual({ activeEvents: null, vendors: null });
 
     expect(getPlanTrialDays("free", "EVERY_30_DAYS")).toBe(0);
     expect(getPlanTrialDays("free", "ANNUAL")).toBe(0);
     expect(getPlanTrialDays("growth", "EVERY_30_DAYS")).toBe(7);
-    expect(getPlanTrialDays("growth", "ANNUAL")).toBe(30);
+    expect(getPlanTrialDays("growth", "ANNUAL")).toBe(7);
     expect(getPlanTrialDays("pro", "EVERY_30_DAYS")).toBe(7);
-    expect(getPlanTrialDays("pro", "ANNUAL")).toBe(30);
+    expect(getPlanTrialDays("pro", "ANNUAL")).toBe(7);
 
     expect(
       getSubscriptionOfferTerms({
@@ -160,7 +160,7 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
         trialEligible: true,
         foundingEligible: true,
       }).trialDays,
-    ).toBe(30);
+    ).toBe(7);
     expect(
       getSubscriptionOfferTerms({
         planKey: "pro",
@@ -397,7 +397,7 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
     expect(shopB.subscriptionPlanKey).toBe("free");
   });
 
-  it("creates appSubscriptionCreate in test mode with 30-day annual trial and 30% founding discount", async () => {
+  it("creates appSubscriptionCreate in test mode with 7-day annual trial and 30% founding discount", async () => {
     let capturedVariables: Record<string, unknown> | undefined;
     const adminMock = {
       graphql: vi.fn(async (_q: string, options?: { variables?: Record<string, unknown> }) => {
@@ -436,7 +436,7 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
       expect(result.discountApplied).toBe(true);
       expect(result.confirmationUrl).toContain("charges/confirm/123");
       expect(capturedVariables?.test).toBe(true);
-      expect(capturedVariables?.trialDays).toBe(30);
+      expect(capturedVariables?.trialDays).toBe(7);
       expect(capturedVariables?.replacementBehavior).toBe("APPLY_IMMEDIATELY");
 
       const lineItems = capturedVariables?.lineItems as Array<{
@@ -978,7 +978,7 @@ describe("Part B: Once-per-shop free trial, 1st-interval Founding 30% discount, 
       expect(retried.trialDays).toBe(7);
       expect(retried.discountApplied).toBe(true);
 
-      // Shop 2 uses ANNUAL on its 1st subscription -> 30-day trial & durationLimitInIntervals 1 (1 annual interval = 12 mos)
+      // Shop 2 uses ANNUAL on its 1st subscription -> 7-day trial & durationLimitInIntervals 1 (1 annual interval = 12 mos)
       const shop2Annual = await createPlanSubscription({
         shopId: shop2Id,
         shopDomain: shop2Domain,
@@ -988,7 +988,7 @@ describe("Part B: Once-per-shop free trial, 1st-interval Founding 30% discount, 
         returnUrl: "https://app.example/app/plans?billing_updated=1",
         db: prisma,
       });
-      expect(shop2Annual.trialDays).toBe(30);
+      expect(shop2Annual.trialDays).toBe(7);
       expect(shop2Annual.discountApplied).toBe(true);
       expect(
         (captured[2].lineItems as Array<{ plan: { appRecurringPricingDetails: { discount?: unknown } } }>)[0].plan
@@ -1120,7 +1120,7 @@ describe("Part B: Once-per-shop free trial, 1st-interval Founding 30% discount, 
         }),
       ).toBe(50);
 
-      // 51st shop gets 7-day monthly trial on 1st purchase, but NO Founding discount
+      // 51st shop gets 7-day trial on 1st purchase, but NO Founding discount
       const captured: Array<Record<string, unknown>> = [];
       const res51 = await createPlanSubscription({
         shopId: shop1Id,

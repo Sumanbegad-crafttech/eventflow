@@ -459,13 +459,15 @@ describe("Owner Change Requests — Part 3 (Items 8-11)", () => {
     expect(html).toContain("$69.30");
     expect(html).toContain("$99");
 
-    // Item 11: benefit-led copy, badges, Founding ribbon, yearly 2 months free, grouped comparison headings
+    // Item 11: benefit-led copy, badges, Founding ribbon, plain Yearly toggle, grouped comparison headings
     expect(html).toContain("Most popular");
     expect(html).toContain("Best for growing planners");
     expect(html).toContain("Current plan");
-    expect(html).toContain("Yearly · 2 months free");
+    expect(html).not.toContain("2 months free");
+    expect(html).not.toContain("months free");
     expect(html).toContain("7-day free trial, cancel anytime");
-    expect(html).toContain("7-day monthly / 30-day yearly free trial on your first paid plan");
+    expect(html).not.toContain("30-day yearly");
+    expect(html).not.toContain("7-day monthly");
     expect(html).toContain("Founding 30% offer");
     expect(html).toContain(
       "Founding offer: 30% off on your first order. First 50 merchants.",

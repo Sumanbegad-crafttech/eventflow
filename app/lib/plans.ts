@@ -129,7 +129,7 @@ export const PLAN_DEFINITIONS: Record<PlanKey, PlanDefinition> = {
     monthlyPriceUsd: 49,
     yearlyPriceUsd: 490,
     monthlyTrialDays: 7,
-    yearlyTrialDays: 30,
+    yearlyTrialDays: 7,
     limits: {
       activeEvents: 15,
       vendors: null,
@@ -154,7 +154,7 @@ export const PLAN_DEFINITIONS: Record<PlanKey, PlanDefinition> = {
     monthlyPriceUsd: 99,
     yearlyPriceUsd: 990,
     monthlyTrialDays: 7,
-    yearlyTrialDays: 30,
+    yearlyTrialDays: 7,
     limits: {
       activeEvents: null,
       vendors: null,
@@ -335,7 +335,7 @@ export interface SubscriptionOfferTerms {
 
 /**
  * Computes subscription pricing & trial terms for a paid plan purchase based
- * on the shop's per-shop eligibility (7-day monthly / 30-day yearly trial & 30%
+ * on the shop's per-shop eligibility (7-day trial & 30%
  * 1st-interval discount only on the first paid subscription; full price & 0
  * trial days afterwards).
  */

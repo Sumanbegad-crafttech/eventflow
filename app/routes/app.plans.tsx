@@ -255,8 +255,6 @@ export default function PlansPage() {
   }, [cancelFetcher.state, cancelFetcher.data, shopify]);
 
   const currentPlan = PLAN_DEFINITIONS[billing.planKey];
-  const monthlyTrialDays = getPlanTrialDays("growth", "EVERY_30_DAYS");
-  const yearlyTrialDays = getPlanTrialDays("growth", "ANNUAL");
   const activeIntervalTrialDays = getPlanTrialDays("growth", interval);
   const comparisonGroups = getPlanComparisonGroups();
   const isOverLimit =
@@ -371,11 +369,7 @@ export default function PlansPage() {
         <PageHeaderBand
           eyebrow="Subscription & Limits"
           title="Plans & Billing"
-          subtitle={`Current plan: ${currentPlan.name} · ${
-            trialEligible
-              ? `${monthlyTrialDays}-day monthly / ${yearlyTrialDays}-day yearly free trial on your first paid plan`
-              : "Free trial already used"
-          }`}
+          subtitle={`Current plan: ${currentPlan.name}`}
           secondaryActions={[{ label: "Back to Dashboard", href: "/app", icon: "home" }]}
         />
 
@@ -526,7 +520,7 @@ export default function PlansPage() {
                   }
                   onClick={() => setInterval("ANNUAL")}
                 >
-                  Yearly · 2 months free
+                  Yearly
                 </button>
               </div>
             </div>
