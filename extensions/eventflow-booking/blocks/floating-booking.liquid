@@ -1,0 +1,121 @@
+{% unless request.page_type == 'cart' or request.page_type == 'checkout' %}
+  {% if block.settings.product != blank %}
+    {% render 'booking-widget',
+      ef_id: 'ef-floating-embed',
+      ef_product: block.settings.product,
+      ef_use_page_product: false,
+      ef_role: 'embed',
+      ef_floating: true,
+      ef_floating_corner: block.settings.corner,
+      ef_display_mode: 'popup',
+      ef_opener_label: block.settings.opener_label,
+      ef_opener_style: 'solid',
+      ef_opener_width: 'auto',
+      ef_opener_helper: '',
+      ef_heading: block.settings.heading,
+      ef_subtitle: block.settings.subtitle,
+      ef_accent_color: block.settings.accent_color,
+      ef_corner_radius: block.settings.corner_radius,
+      ef_submit_label: block.settings.button_label,
+      ef_event_types: block.settings.event_types,
+      ef_require_phone: block.settings.require_phone,
+      ef_redirect_target: block.settings.post_add_redirect
+    %}
+  {% elsif request.design_mode %}
+    <div
+      class="ef-floating-launcher ef-floating-launcher--{{ block.settings.corner | default: 'bottom_right' | escape }}"
+      style="--ef-accent-custom: {{ block.settings.accent_color | default: '#4f46e5' }}; --ef-radius-custom: {{ block.settings.corner_radius | default: 12 }}px;"
+    >
+      <div class="ef-fallback-notice" role="status" style="margin: 0; max-width: 260px;">
+        <strong>EventFlow Floating Button:</strong> Choose a <em>Product to book</em> in App embeds settings. Customers will not see this hint.
+      </div>
+    </div>
+  {% endif %}
+{% endunless %}
+
+{% schema %}
+{
+  "name": "Floating booking button",
+  "target": "body",
+  "settings": [
+    {
+      "type": "product",
+      "id": "product",
+      "label": "Product to book",
+      "info": "Choose your event request product (e.g. Custom Event Request). Hidden automatically on cart and checkout pages."
+    },
+    {
+      "type": "text",
+      "id": "opener_label",
+      "label": "Button label",
+      "default": "Book an event"
+    },
+    {
+      "type": "select",
+      "id": "corner",
+      "label": "Corner position",
+      "default": "bottom_right",
+      "options": [
+        { "value": "bottom_right", "label": "Bottom right" },
+        { "value": "bottom_left", "label": "Bottom left" }
+      ]
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "Accent color",
+      "default": "#4f46e5"
+    },
+    {
+      "type": "range",
+      "id": "corner_radius",
+      "label": "Corner radius",
+      "min": 4,
+      "max": 24,
+      "step": 2,
+      "unit": "px",
+      "default": 12
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Popup heading",
+      "default": "Book Your Event"
+    },
+    {
+      "type": "text",
+      "id": "subtitle",
+      "label": "Popup subtitle",
+      "default": "Tell us about your event, we will take care of the rest."
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Submit button label",
+      "default": "Book this package"
+    },
+    {
+      "type": "text",
+      "id": "event_types",
+      "label": "Event types (comma-separated)",
+      "default": "Wedding, Birthday, Anniversary, Corporate, Other"
+    },
+    {
+      "type": "checkbox",
+      "id": "require_phone",
+      "label": "Require phone number",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "post_add_redirect",
+      "label": "After adding to cart",
+      "default": "checkout",
+      "options": [
+        { "value": "cart", "label": "Go to Cart" },
+        { "value": "checkout", "label": "Checkout (skip cart)" }
+      ]
+    }
+  ]
+}
+{% endschema %}

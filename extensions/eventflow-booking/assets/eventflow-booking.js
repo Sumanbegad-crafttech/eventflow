@@ -239,13 +239,40 @@
   var globalListenersBound = false;
   var initialHashHandled = false;
 
+  function isAnyBookingDialogOpen() {
+    if (typeof document === "undefined") return false;
+    return (
+      document.querySelectorAll(
+        "[data-ef-dialog][open], [data-ef-dialog].ef-dialog--fallback-open",
+      ).length > 0
+    );
+  }
+
+  function resolvePreferredWidgetIndex(entries) {
+    if (!Array.isArray(entries) || entries.length === 0) return -1;
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i] && entries[i].role === "section") {
+        return i;
+      }
+    }
+    return 0;
+  }
+
   function openPreferredBookingWidget(triggerEl) {
+    if (isAnyBookingDialogOpen()) {
+      return false;
+    }
+    var active = [];
     for (var i = 0; i < widgetRegistry.length; i++) {
       var entry = widgetRegistry[i];
       if (entry && entry.container && document.contains(entry.container)) {
-        entry.open(triggerEl);
-        return true;
+        active.push(entry);
       }
+    }
+    var preferredIdx = resolvePreferredWidgetIndex(active);
+    if (preferredIdx >= 0 && active[preferredIdx]) {
+      active[preferredIdx].open(triggerEl);
+      return true;
     }
     return false;
   }
@@ -257,6 +284,13 @@
     document.addEventListener("click", function (event) {
       var target = event.target;
       if (!target || typeof target.closest !== "function") return;
+
+      var floatingTrigger = target.closest("[data-ef-floating-trigger]");
+      if (floatingTrigger) {
+        event.preventDefault();
+        openPreferredBookingWidget(floatingTrigger);
+        return;
+      }
 
       var customOpener = target.closest("[data-eventflow-open]");
       if (customOpener) {
@@ -291,10 +325,13 @@
     container.dataset.efInitialized = "1";
 
     var displayMode = container.dataset.displayMode || "popup";
+    var role = container.dataset.efRole || "section";
+    var usePageProduct = container.dataset.usePageProduct !== "false";
     var form = container.querySelector("form.ef-booking-form");
     var submitBtn = container.querySelector("[data-ef-submit]");
     var submitLabel = container.querySelector("[data-ef-submit-label]");
     var openerBtn = container.querySelector("[data-ef-opener]");
+    var floatingBtn = container.querySelector("[data-ef-floating-trigger]");
     var dialog = container.querySelector("[data-ef-dialog]");
     var dialogBody = container.querySelector("[data-ef-dialog-body]");
     var closeBtn = container.querySelector("[data-ef-close]");
@@ -311,10 +348,14 @@
 
     if (!form || !submitBtn) return;
 
-    var currentVariantId = resolveVariantId(initialVariantId);
+    var currentVariantId = usePageProduct
+      ? resolveVariantId(initialVariantId)
+      : initialVariantId;
 
     function syncVariantDisplay() {
-      currentVariantId = resolveVariantId(currentVariantId || initialVariantId);
+      currentVariantId = usePageProduct
+        ? resolveVariantId(currentVariantId || initialVariantId)
+        : initialVariantId;
       if (!variantsData) return;
       var matched = findVariantInfo(variantsData, currentVariantId);
       if (!matched) return;
@@ -334,12 +375,15 @@
       if (openerBtn) {
         openerBtn.setAttribute("aria-expanded", "false");
       }
+      if (floatingBtn) {
+        floatingBtn.setAttribute("aria-expanded", "false");
+      }
       var returnTarget =
         lastTriggerEl &&
         typeof lastTriggerEl.focus === "function" &&
         document.contains(lastTriggerEl)
           ? lastTriggerEl
-          : openerBtn;
+          : openerBtn || floatingBtn;
       if (returnTarget && typeof returnTarget.focus === "function") {
         returnTarget.focus();
       }
@@ -372,13 +416,14 @@
         return;
       }
 
-      if (dialog.open || dialog.classList.contains("ef-dialog--fallback-open")) {
+      if (dialog.open || dialog.classList.contains("ef-dialog--fallback-open") || isAnyBookingDialogOpen()) {
         return;
       }
 
       lastTriggerEl =
         triggerEl ||
         openerBtn ||
+        floatingBtn ||
         (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 
       lockBodyScroll();
@@ -393,6 +438,9 @@
       if (openerBtn) {
         openerBtn.setAttribute("aria-expanded", "true");
       }
+      if (floatingBtn) {
+        floatingBtn.setAttribute("aria-expanded", "true");
+      }
       if (dialogBody) {
         dialogBody.scrollTop = 0;
       }
@@ -405,6 +453,7 @@
 
     widgetRegistry.push({
       container: container,
+      role: role,
       open: openDialogOrFocusInline,
     });
 
@@ -487,24 +536,26 @@
 
     syncVariantDisplay();
 
-    document.addEventListener("change", function (event) {
-      var target = event.target;
-      if (target && target.name === "id" && /^\d+$/.test(String(target.value || ""))) {
-        currentVariantId = String(target.value);
-        syncVariantDisplay();
-      } else if (target && typeof target.closest === "function" && target.closest('form[action*="/cart/add"]')) {
-        window.setTimeout(syncVariantDisplay, 0);
-      }
-    });
+    if (usePageProduct) {
+      document.addEventListener("change", function (event) {
+        var target = event.target;
+        if (target && target.name === "id" && /^\d+$/.test(String(target.value || ""))) {
+          currentVariantId = String(target.value);
+          syncVariantDisplay();
+        } else if (target && typeof target.closest === "function" && target.closest('form[action*="/cart/add"]')) {
+          window.setTimeout(syncVariantDisplay, 0);
+        }
+      });
 
-    if (typeof MutationObserver === "function") {
-      var variantInputs = document.querySelectorAll('form[action*="/cart/add"] [name="id"]');
-      for (var i = 0; i < variantInputs.length; i++) {
-        var observer = new MutationObserver(syncVariantDisplay);
-        observer.observe(variantInputs[i], {
-          attributes: true,
-          attributeFilter: ["value"],
-        });
+      if (typeof MutationObserver === "function") {
+        var variantInputs = document.querySelectorAll('form[action*="/cart/add"] [name="id"]');
+        for (var i = 0; i < variantInputs.length; i++) {
+          var observer = new MutationObserver(syncVariantDisplay);
+          observer.observe(variantInputs[i], {
+            attributes: true,
+            attributeFilter: ["value"],
+          });
+        }
       }
     }
 
@@ -548,7 +599,9 @@
         return;
       }
 
-      var variantId = resolveVariantId(currentVariantId || initialVariantId);
+      var variantId = usePageProduct
+        ? resolveVariantId(currentVariantId || initialVariantId)
+        : initialVariantId;
       if (!variantId || !/^\d+$/.test(String(variantId))) {
         showBanner(
           container,
@@ -660,6 +713,7 @@
       validateBookingFields: validateBookingFields,
       buildBookingProperties: buildBookingProperties,
       buildCartRedirectUrl: buildCartRedirectUrl,
+      resolvePreferredWidgetIndex: resolvePreferredWidgetIndex,
     };
   }
 

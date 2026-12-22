@@ -24,6 +24,34 @@ body.ef-scroll-locked {
   color: inherit;
 }
 
+.ef-floating-launcher {
+  position: fixed;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  z-index: 2147482000;
+  font-family: inherit;
+  font-size: clamp(14px, 0.95rem, 16px);
+}
+
+.ef-floating-launcher--bottom_right {
+  right: max(18px, env(safe-area-inset-right, 0px));
+}
+
+.ef-floating-launcher--bottom_left {
+  left: max(18px, env(safe-area-inset-left, 0px));
+}
+
+.ef-floating-btn {
+  border-radius: 9999px;
+  padding: 12px 22px;
+  min-height: 46px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.24);
+  white-space: nowrap;
+}
+
+.ef-floating-btn:hover {
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.3);
+}
+
 .ef-opener-btn {
   display: inline-flex;
   align-items: center;

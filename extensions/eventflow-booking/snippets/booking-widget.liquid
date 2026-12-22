@@ -1,0 +1,338 @@
+{{ 'eventflow-booking.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'eventflow-booking.js' | asset_url }}" defer onerror="document.documentElement.classList.add('ef-js-failed')"></script>
+
+{% assign ef_variant = ef_product.selected_or_first_available_variant %}
+{% assign ef_types = ef_event_types | default: 'Wedding, Birthday, Anniversary, Corporate, Other' | split: ',' %}
+{% assign ef_mode = ef_display_mode | default: 'popup' %}
+{% assign ef_role_val = ef_role | default: 'section' %}
+{% assign ef_btn_label = ef_opener_label | default: 'Book this package' %}
+{% assign ef_btn_style = ef_opener_style | default: 'solid' %}
+{% assign ef_btn_width = ef_opener_width | default: 'full' %}
+{% assign ef_heading_text = ef_heading | strip %}
+{% assign ef_corner = ef_floating_corner | default: 'bottom_right' %}
+{% if shop.email != blank %}
+  {% assign ef_contact_href = 'mailto:' | append: shop.email %}
+{% else %}
+  {% assign ef_contact_href = routes.root_url | append: 'pages/contact' %}
+{% endif %}
+
+<div
+  class="ef-booking-root{% if ef_floating %} ef-booking-root--floating{% endif %}"
+  data-eventflow-booking
+  data-ef-role="{{ ef_role_val | escape }}"
+  data-use-page-product="{% if ef_use_page_product %}true{% else %}false{% endif %}"
+  data-display-mode="{{ ef_mode | escape }}"
+  data-initial-variant-id="{{ ef_variant.id }}"
+  data-require-phone="{% if ef_require_phone %}true{% else %}false{% endif %}"
+  data-redirect-target="{{ ef_redirect_target | default: 'cart' }}"
+  style="--ef-accent-custom: {{ ef_accent_color | default: '#4f46e5' }}; --ef-radius-custom: {{ ef_corner_radius | default: 12 }}px;"
+>
+  <script type="application/json" data-ef-variants>
+    {
+      "productTitle": {{ ef_product.title | json }},
+      "variants": [
+        {% for v in ef_product.variants %}
+          {
+            "id": {{ v.id | json }},
+            "title": {{ v.title | json }},
+            "price": {{ v.price | money | strip_html | json }}
+          }{% unless forloop.last %},{% endunless %}
+        {% endfor %}
+      ]
+    }
+  </script>
+
+  {% capture ef_form_content %}
+    <div class="ef-booking-package-bar">
+      <div class="ef-package-meta">
+        <span class="ef-package-kicker">Selected package</span>
+        <strong class="ef-package-title" data-ef-package-title>
+          {{ ef_product.title | escape }}{% if ef_variant and ef_variant.title != 'Default Title' %} — {{ ef_variant.title | escape }}{% endif %}
+        </strong>
+      </div>
+      {% if ef_variant %}
+        <span class="ef-package-price" data-ef-price>{{ ef_variant.price | money | strip_html }}</span>
+      {% endif %}
+    </div>
+
+    <div class="ef-form-banner" data-ef-banner hidden role="alert"></div>
+
+    <form class="ef-booking-form" novalidate>
+      <fieldset class="ef-step-group">
+        <legend class="ef-step-legend">
+          <span class="ef-step-badge" aria-hidden="true">1</span>
+          <span>Your details</span>
+        </legend>
+
+        <div class="ef-grid">
+          <div class="ef-field">
+            <label class="ef-label" for="ef-name-{{ ef_id }}">
+              Full Name <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="ef-input"
+              id="ef-name-{{ ef_id }}"
+              name="full_name"
+              type="text"
+              autocomplete="name"
+              maxlength="120"
+              placeholder="e.g. Priya Sharma"
+              required
+            >
+            <p class="ef-error" data-ef-error="full_name" hidden></p>
+          </div>
+
+          <div class="ef-field">
+            <label class="ef-label" for="ef-email-{{ ef_id }}">
+              Email <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="ef-input"
+              id="ef-email-{{ ef_id }}"
+              name="email"
+              type="email"
+              autocomplete="email"
+              maxlength="160"
+              placeholder="you@example.com"
+              required
+            >
+            <p class="ef-error" data-ef-error="email" hidden></p>
+          </div>
+
+          <div class="ef-field ef-field-span-2">
+            <label class="ef-label" for="ef-phone-{{ ef_id }}">
+              Phone Number{% if ef_require_phone %} <span class="ef-req" aria-hidden="true">*</span>{% endif %}
+            </label>
+            <input
+              class="ef-input"
+              id="ef-phone-{{ ef_id }}"
+              name="phone"
+              type="tel"
+              autocomplete="tel"
+              maxlength="40"
+              placeholder="+91 98765 43210"
+              {% if ef_require_phone %}required{% endif %}
+            >
+            <p class="ef-error" data-ef-error="phone" hidden></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="ef-step-group">
+        <legend class="ef-step-legend">
+          <span class="ef-step-badge" aria-hidden="true">2</span>
+          <span>Event details</span>
+        </legend>
+
+        <div class="ef-grid">
+          <div class="ef-field">
+            <label class="ef-label" for="ef-type-{{ ef_id }}">
+              Event Type <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <select class="ef-input" id="ef-type-{{ ef_id }}" name="event_type" required>
+              <option value="">Select event type</option>
+              {% for raw_type in ef_types %}
+                {% assign clean_type = raw_type | strip %}
+                {% if clean_type != blank %}
+                  <option value="{{ clean_type | escape }}">{{ clean_type | escape }}</option>
+                {% endif %}
+              {% endfor %}
+            </select>
+            <p class="ef-error" data-ef-error="event_type" hidden></p>
+          </div>
+
+          <div class="ef-field">
+            <label class="ef-label" for="ef-date-{{ ef_id }}">
+              Event Date <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="ef-input"
+              id="ef-date-{{ ef_id }}"
+              name="event_date"
+              type="date"
+              min="{{ 'now' | date: '%Y-%m-%d' }}"
+              required
+            >
+            <p class="ef-error" data-ef-error="event_date" hidden></p>
+          </div>
+
+          <div class="ef-field">
+            <label class="ef-label" for="ef-start-time-{{ ef_id }}">
+              Start Time (optional)
+            </label>
+            <input
+              class="ef-input"
+              id="ef-start-time-{{ ef_id }}"
+              name="start_time"
+              type="time"
+            >
+            <p class="ef-error" data-ef-error="start_time" hidden></p>
+          </div>
+
+          <div class="ef-field">
+            <label class="ef-label" for="ef-guests-{{ ef_id }}">
+              Number of Guests <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="ef-input"
+              id="ef-guests-{{ ef_id }}"
+              name="guests"
+              type="number"
+              min="1"
+              max="100000"
+              step="1"
+              value="50"
+              autocomplete="off"
+              placeholder="e.g. 150"
+              required
+            >
+            <p class="ef-error" data-ef-error="guests" hidden></p>
+          </div>
+
+          <div class="ef-field">
+            <label class="ef-label" for="ef-location-{{ ef_id }}">
+              Event Location <span class="ef-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="ef-input"
+              id="ef-location-{{ ef_id }}"
+              name="event_location"
+              type="text"
+              autocomplete="off"
+              maxlength="200"
+              placeholder="Venue name, street, or city"
+              required
+            >
+            <p class="ef-error" data-ef-error="event_location" hidden></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="ef-step-group">
+        <legend class="ef-step-legend">
+          <span class="ef-step-badge" aria-hidden="true">3</span>
+          <span>Requirements</span>
+        </legend>
+
+        <div class="ef-field">
+          <label class="ef-label" for="ef-req-{{ ef_id }}">
+            Additional Requirements
+          </label>
+          <textarea
+            class="ef-input ef-textarea"
+            id="ef-req-{{ ef_id }}"
+            name="additional_requirements"
+            rows="3"
+            autocomplete="off"
+            maxlength="2000"
+            placeholder="Decoration preferences, timing, dietary notes, or special requests..."
+          ></textarea>
+          <p class="ef-error" data-ef-error="additional_requirements" hidden></p>
+        </div>
+      </fieldset>
+
+      <button type="submit" class="ef-submit-btn" data-ef-submit>
+        <span class="ef-submit-spinner" aria-hidden="true"></span>
+        <span data-ef-submit-label>{{ ef_submit_label | default: 'Book this package' | escape }}</span>
+      </button>
+    </form>
+
+    {% assign ef_hide_badge = app.metafields.eventflow.hide_badge.value %}
+    {% unless ef_hide_badge == true %}
+      <p class="ef-powered-by">
+        Powered by <strong>EventFlow</strong>
+      </p>
+    {% endunless %}
+  {% endcapture %}
+
+  {% if ef_mode == 'inline' %}
+    <div class="ef-booking-card">
+      <div class="ef-booking-header">
+        {% if ef_heading_text != blank %}
+          <h2 class="ef-booking-heading">{{ ef_heading | escape }}</h2>
+        {% endif %}
+        {% if ef_subtitle != blank %}
+          <p class="ef-booking-subtitle">{{ ef_subtitle | escape }}</p>
+        {% endif %}
+      </div>
+
+      {{ ef_form_content }}
+
+      <noscript>
+        <p class="ef-fallback-notice" role="status">
+          JavaScript is needed to submit the booking form. Please
+          <a class="ef-fallback-link" href="{{ ef_contact_href | escape }}">contact {{ shop.name | escape }}</a>
+          for assistance.
+        </p>
+      </noscript>
+    </div>
+  {% else %}
+    <div class="{% if ef_floating %}ef-floating-launcher ef-floating-launcher--{{ ef_corner | escape }}{% else %}ef-booking-launcher{% endif %}">
+      <button
+        type="button"
+        class="{% if ef_floating %}ef-floating-btn ef-opener-btn ef-opener-btn--solid{% else %}ef-opener-btn ef-opener-btn--{{ ef_btn_style | escape }} ef-opener-btn--{{ ef_btn_width | escape }}{% endif %}"
+        {% if ef_floating %}data-ef-floating-trigger{% else %}data-ef-opener{% endif %}
+        aria-haspopup="dialog"
+        aria-controls="ef-dialog-{{ ef_id }}"
+        aria-expanded="false"
+      >
+        {{ ef_btn_label | escape }}
+      </button>
+
+      {% unless ef_floating %}
+        {% if ef_opener_helper != blank %}
+          <p class="ef-opener-helper">{{ ef_opener_helper | escape }}</p>
+        {% endif %}
+
+        <noscript>
+          <p class="ef-fallback-notice" role="status">
+            JavaScript is needed to open the booking form popup. Please
+            <a class="ef-fallback-link" href="{{ ef_contact_href | escape }}">contact {{ shop.name | escape }}</a>
+            to book {{ ef_product.title | escape }}.
+          </p>
+        </noscript>
+
+        <p class="ef-fallback-notice ef-fallback-on-error" role="status">
+          The booking popup could not load right now. Please refresh or
+          <a class="ef-fallback-link" href="{{ ef_contact_href | escape }}">contact {{ shop.name | escape }}</a>
+          to book {{ ef_product.title | escape }}.
+        </p>
+      {% endunless %}
+    </div>
+
+    <dialog
+      id="ef-dialog-{{ ef_id }}"
+      class="ef-dialog"
+      data-ef-dialog
+      aria-modal="true"
+      aria-labelledby="ef-dialog-title-{{ ef_id }}"
+    >
+      <div class="ef-booking-card ef-booking-card--dialog" data-ef-dialog-surface>
+        <div class="ef-dialog-topbar">
+          <div class="ef-dialog-heading-wrap">
+            {% if ef_heading_text != blank %}
+              <h2 class="ef-booking-heading" id="ef-dialog-title-{{ ef_id }}">{{ ef_heading | escape }}</h2>
+            {% else %}
+              <h2 class="ef-booking-heading" id="ef-dialog-title-{{ ef_id }}">{{ ef_product.title | escape }}</h2>
+            {% endif %}
+            {% if ef_subtitle != blank %}
+              <p class="ef-booking-subtitle">{{ ef_subtitle | escape }}</p>
+            {% endif %}
+          </div>
+          <button
+            type="button"
+            class="ef-dialog-close"
+            data-ef-close
+            aria-label="Close booking dialog"
+          >
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+
+        <div class="ef-dialog-body" data-ef-dialog-body>
+          {{ ef_form_content }}
+        </div>
+      </div>
+    </dialog>
+  {% endif %}
+</div>
