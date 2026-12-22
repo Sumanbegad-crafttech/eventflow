@@ -430,7 +430,10 @@ export default function BookingsListPage() {
                         </s-table-cell>
                         <s-table-cell>
                           <span className="ef-booking-nowrap">
-                            <ShopifyPaymentBadge status={b.financialStatus} />
+                            <ShopifyPaymentBadge
+                              status={b.financialStatus}
+                              amount={b.bookingAmount}
+                            />
                           </span>
                         </s-table-cell>
                         <s-table-cell>

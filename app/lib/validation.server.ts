@@ -348,6 +348,7 @@ export const bookingDetailsSchema = z.object({
     .int("Guest count must be a whole number")
     .min(1, "Guest count must be at least 1")
     .max(100000, "Guest count is too large"),
+  bookingAmount: optionalMoneyString("Booking amount"),
   additionalRequirements: optionalTrimmedString(2000),
 });
 

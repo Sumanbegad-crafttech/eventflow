@@ -15,6 +15,7 @@ export interface BookingDetailsInput {
   startTime: string | null;
   eventLocation: string;
   guestCount: number;
+  bookingAmount?: string | null;
   additionalRequirements: string | null;
 }
 
@@ -43,6 +44,9 @@ export async function updateBookingDetails(
       startTime: input.startTime,
       eventLocation: input.eventLocation,
       guestCount: input.guestCount,
+      ...(input.bookingAmount !== undefined && input.bookingAmount !== null
+        ? { bookingAmount: new Prisma.Decimal(input.bookingAmount) }
+        : {}),
       additionalRequirements: input.additionalRequirements,
       hasMissingDetails: input.eventDate === null,
     },

@@ -235,6 +235,7 @@ export default function BookingDetailPage() {
   const [editStartTime, setEditStartTime] = useState(booking.startTime);
   const [editEventLocation, setEditEventLocation] = useState(booking.eventLocation);
   const [editGuestCount, setEditGuestCount] = useState(String(booking.guestCount));
+  const [editBookingAmount, setEditBookingAmount] = useState(booking.bookingAmount);
   const [editNotes, setEditNotes] = useState(booking.additionalRequirements ?? "");
 
   useEffect(() => {
@@ -242,12 +243,14 @@ export default function BookingDetailPage() {
     setEditStartTime(booking.startTime);
     setEditEventLocation(booking.eventLocation);
     setEditGuestCount(String(booking.guestCount));
+    setEditBookingAmount(booking.bookingAmount);
     setEditNotes(booking.additionalRequirements ?? "");
   }, [
     booking.eventDateYmd,
     booking.startTime,
     booking.eventLocation,
     booking.guestCount,
+    booking.bookingAmount,
     booking.additionalRequirements,
   ]);
 
@@ -426,6 +429,13 @@ export default function BookingDetailPage() {
                         error={fieldErrors?.guestCount}
                         required
                       />
+                      <s-text-field
+                        label={`Booking Amount (${booking.currencyCode})`}
+                        autocomplete="off"
+                        value={editBookingAmount}
+                        onInput={(e) => setEditBookingAmount(e.currentTarget.value ?? "")}
+                        error={fieldErrors?.bookingAmount}
+                      />
                     </s-grid>
                     <s-text-area
                       label="Additional Requirements"
@@ -443,6 +453,7 @@ export default function BookingDetailPage() {
                             startTime: editStartTime,
                             eventLocation: editEventLocation,
                             guestCount: editGuestCount,
+                            bookingAmount: editBookingAmount,
                             additionalRequirements: editNotes,
                           })
                         }
@@ -618,7 +629,10 @@ export default function BookingDetailPage() {
                 </s-stack>
                 <s-stack direction="inline" justifyContent="space-between" alignItems="center">
                   <s-text color="subdued">Payment Status</s-text>
-                  <ShopifyPaymentBadge status={booking.shopifyOrder?.financialStatus} />
+                  <ShopifyPaymentBadge
+                    status={booking.shopifyOrder?.financialStatus}
+                    amount={booking.bookingAmount}
+                  />
                 </s-stack>
                 <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
                   <s-text color="subdued">Booking ID</s-text>

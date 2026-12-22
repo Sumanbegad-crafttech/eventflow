@@ -100,7 +100,13 @@ export function BookingStatusBadge({ status }: { status: string }) {
   );
 }
 
-export function ShopifyPaymentBadge({ status }: { status: string | null | undefined }) {
+export function ShopifyPaymentBadge({
+  status,
+  amount,
+}: {
+  status: string | null | undefined;
+  amount?: string | number | null;
+}) {
   if (!status) {
     return (
       <s-badge tone="neutral" icon="note">
@@ -109,6 +115,22 @@ export function ShopifyPaymentBadge({ status }: { status: string | null | undefi
     );
   }
   const normalized = status.toUpperCase();
+  const numericAmount =
+    amount === undefined || amount === null || amount === ""
+      ? null
+      : Number(amount);
+  const isZeroPaid =
+    normalized === "PAID" &&
+    numericAmount !== null &&
+    Number.isFinite(numericAmount) &&
+    numericAmount === 0;
+  if (isZeroPaid) {
+    return (
+      <s-badge tone="neutral" icon="info">
+        No amount set
+      </s-badge>
+    );
+  }
   const tone: BadgeTone =
     normalized === "PAID"
       ? "success"
