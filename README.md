@@ -60,7 +60,15 @@ It helps Shopify merchants sell event packages on their storefront, capture cust
 
 - **API Scopes**: Configured in `shopify.app.toml` as `read_orders,read_products` (strict least privilege; no `read_customers`).
 - **Protected Customer Data (PCD)**: Enable Protected Customer Data access and required order/contact fields in Shopify Partner Dashboard under **App Setup → Protected customer data access** for `orders/create` and `orders/updated` webhooks in live stores.
-- **Theme App Extension**: In **Online Store → Themes → Customize**, add the **Event Booking Form** app block from `EventFlow` onto your event package product template, and optionally tag booking products with `eventflow-package` as a fallback signal.
+- **Theme App Extension**: In **Online Store → Themes → Customize**, add the **EventFlow Booking Form** app block onto any page (product template, home page, landing page, or contact page).
+  - **Custom Event Request (0-price inquiry product)**:
+    1. In Shopify Admin → **Products → Add product**, create a product named **Custom Event Request**.
+    2. Set **Price** to `0.00`, uncheck **This is a physical product** (shipping off), and add the tag `eventflow-package`.
+    3. In **Online Store → Themes → Customize**, select the **EventFlow Booking Form** block on non-product pages and pick **Custom Event Request** in **Product to book** (on product pages, the current product is always used automatically). Leave **Product to book** empty off product pages to show a merchant-only hint in the theme editor and nothing to customers.
+    4. Optionally set **After adding to cart** to **Checkout (skip cart)** to send customers straight to checkout.
+    5. To show a floating button site-wide, go to **Theme settings → App embeds → Floating booking button**, enable it, pick **Custom Event Request**, and choose label, corner, and accent colour (automatically hidden on cart and checkout; reuses any section popup on the same page).
+    6. Under **Settings → Payments → Manual payment methods**, add a **"Pay later"** method so customers can submit booking requests without paying upfront.
+    7. In EventFlow Admin, zero-total orders display a **No amount set** badge instead of **Paid**, are not counted as received money, can be confirmed & converted to events normally, and let merchants enter the real **Booking Amount** / **Selling Amount** after quoting.
 
 ---
 
