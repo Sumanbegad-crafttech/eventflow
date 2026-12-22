@@ -870,7 +870,7 @@ describe("Phase 11 Batch 5: Storefront Powered by EventFlow badge & AppInstallat
     // Verify Liquid block & TOML scopes stay minimal
     const liquidPath = path.resolve(
       process.cwd(),
-      "extensions/eventflow-booking/blocks/booking-form.liquid",
+      "extensions/eventflow-booking/snippets/booking-widget.liquid",
     );
     const liquid = fs.readFileSync(liquidPath, "utf8");
     expect(liquid).toContain("app.metafields.eventflow.hide_badge.value");
