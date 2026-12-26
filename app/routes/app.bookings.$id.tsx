@@ -12,10 +12,15 @@ import {
 } from "../lib/plans";
 import {
   convertBookingToEvent,
+  deleteBooking,
   transitionBookingStatus,
   updateBookingDetails,
 } from "../models/booking.server";
-import { bookingDetailsSchema, parseFormWithSchema } from "../lib/validation.server";
+import {
+  bookingDetailsSchema,
+  deleteBookingSchema,
+  parseFormWithSchema,
+} from "../lib/validation.server";
 import { formatDate, formatStartTime } from "../lib/format";
 import { buildWhatsAppUrl } from "../lib/whatsapp";
 import { BookingStatusBadge, ShopifyPaymentBadge } from "../components/StatusBadge";
@@ -216,6 +221,26 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     }
 
     return redirect(`/app/events/${result.eventId}`);
+  }
+
+  if (intent === "delete") {
+    const deleteForm = new FormData();
+    deleteForm.set("bookingId", String(formData.get("bookingId") ?? bookingId));
+    const parsed = parseFormWithSchema(deleteForm, deleteBookingSchema);
+    if (!parsed.ok) {
+      return Response.json(
+        { ok: false, intent, formError: parsed.formError } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    const result = await deleteBooking(shop.id, parsed.data.bookingId);
+    if (!result.ok) {
+      return Response.json(
+        { ok: false, intent, formError: result.message } satisfies ActionResponse,
+        { status: result.code === "NOT_FOUND" ? 404 : 409 },
+      );
+    }
+    return redirect("/app/bookings?deleted=1");
   }
 
   return Response.json(
@@ -754,6 +779,16 @@ export default function BookingDetailPage() {
                     Cancel Booking
                   </s-button>
                 ) : null}
+                <s-button
+                  variant="tertiary"
+                  tone="critical"
+                  icon="delete"
+                  disabled={isSubmitting}
+                  commandFor="delete-booking-modal"
+                  command="--show"
+                >
+                  Delete Booking
+                </s-button>
               </s-stack>
             </s-stack>
           </div>
@@ -783,6 +818,16 @@ export default function BookingDetailPage() {
         tone="critical"
         loading={isSubmitting}
         onConfirm={() => submitIntent("cancel")}
+      />
+      <ConfirmModal
+        id="delete-booking-modal"
+        heading="Delete booking?"
+        body="Delete this booking permanently? This cannot be undone. The Shopify order is not changed or refunded."
+        cancelLabel="Cancel"
+        confirmLabel="Delete booking"
+        tone="critical"
+        loading={isSubmitting}
+        onConfirm={() => submitIntent("delete", { bookingId: booking.id })}
       />
     </s-page>
   );

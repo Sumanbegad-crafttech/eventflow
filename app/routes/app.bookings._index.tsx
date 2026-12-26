@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { Link, useFetcher, useLoaderData, useNavigate } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -7,7 +7,8 @@ import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { getShopEventLimitStatus } from "../models/billing.server";
 import { listBookingsForPage } from "../models/list-queries.server";
-import { transitionBookingStatus } from "../models/booking.server";
+import { deleteBooking, transitionBookingStatus } from "../models/booking.server";
+import { deleteBookingSchema, parseFormWithSchema } from "../lib/validation.server";
 import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
 import { formatEventLimitWarningBody } from "../lib/plans";
@@ -52,9 +53,43 @@ interface ActionResponse {
   formError?: string;
 }
 
+function DeleteBookingActionButton({
+  bookingId,
+  bookingName,
+  onSelect,
+}: {
+  bookingId: string;
+  bookingName: string;
+  onSelect: (target: { id: string; name: string }) => void;
+}) {
+  const buttonRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = buttonRef.current;
+    if (!el) return;
+    const handleClick = () => onSelect({ id: bookingId, name: bookingName });
+    el.addEventListener("click", handleClick);
+    return () => el.removeEventListener("click", handleClick);
+  }, [bookingId, bookingName, onSelect]);
+
+  return (
+    <s-button
+      ref={buttonRef as never}
+      variant="tertiary"
+      tone="critical"
+      commandFor="quick-delete-booking-modal"
+      command="--show"
+      onClick={() => onSelect({ id: bookingId, name: bookingName })}
+    >
+      Delete
+    </s-button>
+  );
+}
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop } = await requireAuthenticatedShop(request);
   const url = new URL(request.url);
+  const deletedNotice = url.searchParams.get("deleted") === "1";
   const q = url.searchParams.get("q")?.trim() ?? "";
   const statusParam = url.searchParams.get("status")?.trim() ?? "";
   const eventType = url.searchParams.get("eventType")?.trim() ?? "";
@@ -82,6 +117,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shop,
     eventLimitStatus,
+    deletedNotice,
     pageSize: PAGE_SIZE,
     filters: { q, status: statusParam, eventType, from, to, page },
     totalCount,
@@ -150,6 +186,28 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     } satisfies ActionResponse);
   }
 
+  if (intent === "deleteBooking") {
+    const parsed = parseFormWithSchema(formData, deleteBookingSchema);
+    if (!parsed.ok) {
+      return Response.json(
+        { ok: false, intent, formError: parsed.formError } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    const result = await deleteBooking(shop.id, parsed.data.bookingId);
+    if (!result.ok) {
+      return Response.json(
+        { ok: false, intent, formError: result.message } satisfies ActionResponse,
+        { status: result.code === "NOT_FOUND" ? 404 : 409 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: "Booking deleted.",
+    } satisfies ActionResponse);
+  }
+
   return Response.json(
     { ok: false, formError: "Unsupported action." } satisfies ActionResponse,
     { status: 400 },
@@ -160,6 +218,7 @@ export default function BookingsListPage() {
   const {
     shop,
     eventLimitStatus,
+    deletedNotice,
     pageSize,
     filters,
     totalCount,
@@ -176,6 +235,7 @@ export default function BookingsListPage() {
   const [toFilter, setToFilter] = useState(filters.to);
   const [confirmTarget, setConfirmTarget] = useState<{ id: string; name: string } | null>(null);
   const [cancelTarget, setCancelTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     setTypeFilter(filters.eventType);
@@ -188,6 +248,12 @@ export default function BookingsListPage() {
       shopify.toast.show(fetcher.data.toast);
     }
   }, [fetcher.state, fetcher.data, shopify]);
+
+  useEffect(() => {
+    if (deletedNotice) {
+      shopify.toast.show("Booking deleted.");
+    }
+  }, [deletedNotice, shopify]);
 
   const isSubmitting = fetcher.state !== "idle";
 
@@ -252,6 +318,12 @@ export default function BookingsListPage() {
     <s-page heading="Bookings" inlineSize="large">
       {fetcher.data && !fetcher.data.ok ? (
         <FormErrorBanner message={fetcher.data.formError} />
+      ) : null}
+
+      {deletedNotice ? (
+        <s-banner tone="success" heading="Booking deleted">
+          The booking was removed from EventFlow. Your Shopify order was not changed or refunded.
+        </s-banner>
       ) : null}
 
       {fetcher.data?.ok && fetcher.data.syncSummary ? (
@@ -489,6 +561,13 @@ export default function BookingsListPage() {
                                 {b.status === "CANCELLED" ? "Edit" : "Details"}
                               </Link>
                             </span>
+                            <span className="ef-booking-action-delete">
+                              <DeleteBookingActionButton
+                                bookingId={b.id}
+                                bookingName={b.customerName}
+                                onSelect={setDeleteTarget}
+                              />
+                            </span>
                           </div>
                         </s-table-cell>
                       </s-table-row>
@@ -533,6 +612,22 @@ export default function BookingsListPage() {
           const fd = new FormData();
           fd.set("intent", "cancelBooking");
           fd.set("bookingId", cancelTarget.id);
+          fetcher.submit(fd, { method: "post" });
+        }}
+      />
+      <ConfirmModal
+        id="quick-delete-booking-modal"
+        heading="Delete booking?"
+        body="Delete this booking permanently? This cannot be undone. The Shopify order is not changed or refunded."
+        cancelLabel="Cancel"
+        confirmLabel="Delete booking"
+        tone="critical"
+        loading={isSubmitting}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          const fd = new FormData();
+          fd.set("intent", "deleteBooking");
+          fd.set("bookingId", deleteTarget.id);
           fetcher.submit(fd, { method: "post" });
         }}
       />

@@ -227,3 +227,45 @@ export async function convertBookingToEvent(
     return { ok: true, eventId: event.id };
   });
 }
+
+export type DeleteBookingResult =
+  | { ok: true }
+  | { ok: false; code: "NOT_FOUND" | "LINKED_TO_EVENT"; message: string };
+
+/**
+ * Permanently deletes a booking (shop-scoped) without touching Shopify orders
+ * or ProcessedWebhook idempotency records. Blocks deletion if linked to an Event.
+ */
+export async function deleteBooking(
+  shopId: string,
+  bookingId: string,
+  db = prisma,
+): Promise<DeleteBookingResult> {
+  return db.$transaction(async (tx) => {
+    const existing = await tx.booking.findFirst({
+      where: { id: bookingId, shopId },
+      select: {
+        id: true,
+        event: { select: { id: true } },
+      },
+    });
+
+    if (!existing) {
+      return { ok: false, code: "NOT_FOUND", message: "Booking not found." };
+    }
+
+    if (existing.event) {
+      return {
+        ok: false,
+        code: "LINKED_TO_EVENT",
+        message: "This booking is linked to an event. Delete the event first.",
+      };
+    }
+
+    await tx.booking.delete({
+      where: { id: existing.id },
+    });
+
+    return { ok: true };
+  });
+}

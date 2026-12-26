@@ -1063,7 +1063,7 @@
 
 .ef-booking-actions {
   display: grid;
-  grid-template-columns: minmax(0, auto) 64px 56px;
+  grid-template-columns: minmax(0, auto) 64px 56px 56px;
   align-items: center;
   justify-content: end;
   gap: 6px;
@@ -1087,6 +1087,12 @@
   display: inline-flex;
   justify-content: flex-end;
   text-align: right;
+}
+
+.ef-booking-action-delete {
+  width: 56px;
+  display: inline-flex;
+  justify-content: flex-end;
 }
 
 /* Filter Bar & Tabs (White Rounded Card, Active Tab = Indigo Underline + Light Indigo Bg) */
