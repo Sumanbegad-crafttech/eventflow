@@ -197,16 +197,22 @@ describe("Phase 11 Batch 1: Plans config, subscription state sync, and webhook",
       "Pro adds",
       "Coming soon",
     ]);
-    expect(groups[0].features).toEqual(["calendar", "printableSummary", "whatsapp"]);
+    expect(groups[0].features).toEqual([
+      "calendar",
+      "printableSummary",
+      "whatsapp",
+      "customerPayments",
+    ]);
     expect(groups[1].features).toEqual(["vendorAvailability", "defaultTasks"]);
     expect(groups[2].features).toEqual([
       "advancedMoney",
-      "customerPayments",
       "csvExport",
       "hideBadge",
     ]);
     expect(groups[3].features).toEqual(["customTemplates"]);
-    expect(hasPlanFeature("free", "customerPayments")).toBe(false);
+    expect(hasPlanFeature("free", "customerPayments")).toBe(true);
+    expect(hasPlanFeature("growth", "customerPayments")).toBe(true);
+    expect(hasPlanFeature("pro", "customerPayments")).toBe(true);
     expect(hasPlanFeature("free", "csvExport")).toBe(false);
   });
 

@@ -547,7 +547,7 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
     } as never)) as Response;
     expect(exCsvResp.status).toBe(403);
 
-    // customerPayments gated in Event Detail loader & actions, and Dashboard
+    // customerPayments unlocked on all plans (including Free)
     const payCreateFd = new FormData();
     payCreateFd.set("intent", "createPayment");
     payCreateFd.set("amount", "5000.00");
@@ -560,13 +560,13 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
       params: { id: freeEvent.id },
       context: {},
     } as never)) as Response;
-    expect(payResp.status).toBe(403);
+    expect(payResp.status).toBe(200);
 
     // advancedMoney & ?profit=1 gate on Dashboard + Event Detail + Vendors
     const freeDashNoProfit = await getDashboardData(shopFreeId, "Asia/Kolkata", prisma, undefined, {
       includeProfit: false,
     });
-    expect(freeDashNoProfit.stats.balanceDue).toBeNull();
+    expect(freeDashNoProfit.stats.balanceDue).toBe("35000.00");
     expect(freeDashNoProfit.stats.pendingVendorPayments).toBeNull();
     expect(freeDashNoProfit.profitStats).toBeNull();
 
@@ -602,8 +602,11 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
       context: {},
     } as never);
     expect(freeDetail.event.customer.whatsappUrl).toContain("https://wa.me/919876543210");
-    expect(freeDetail.event.paymentSummary).toBeNull();
-    expect(freeDetail.event.payments).toHaveLength(0);
+    expect(freeDetail.event.paymentSummary).toEqual({
+      receivedAmount: "15000.00",
+      balanceDue: "35000.00",
+    });
+    expect(freeDetail.event.payments.length).toBeGreaterThanOrEqual(1);
     expect(freeDetail.event.financials.pendingVendorPayments).toBeNull();
     expect(freeDetail.event.profitFinancials?.profitSoFar).toBe("50000.00");
     expect(freeDetail.event.profitFinancials?.projectedProfit).toBeNull();
@@ -637,7 +640,10 @@ describe("Phase 11 Batch 3: Server-Side Plan Limits & Feature Enforcement", () =
       context: {},
     } as never);
     expect(growthDetail.event.customer.whatsappUrl).toContain("https://wa.me/919876543210");
-    expect(growthDetail.event.paymentSummary).toBeNull();
+    expect(growthDetail.event.paymentSummary).toEqual({
+      receivedAmount: "0.00",
+      balanceDue: "50000.00",
+    });
     expect(growthDetail.event.profitFinancials).toBeNull();
 
     // Pro unlocks calendar, printableSummary, csvExport, customerPayments, advancedMoney (and respects ?profit=1)

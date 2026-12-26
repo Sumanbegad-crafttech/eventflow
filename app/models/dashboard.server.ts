@@ -687,7 +687,7 @@ export async function getDashboardData(
       pendingVendorsCount: features.advancedMoney
         ? publicFinance.pendingVendorsCount
         : null,
-      balanceDue: features.customerPayments ? publicFinance.balanceDue : null,
+      balanceDue: publicFinance.balanceDue,
     },
     profitStats,
     recentBookings: recentBookings.map((b) => ({

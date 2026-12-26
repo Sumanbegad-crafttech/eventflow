@@ -289,7 +289,7 @@ describe("Phase 11 Bug Fix Regressions (Free plan loaders, actions, links, Error
         const detailData = JSON.parse(JSON.stringify(detailRaw));
         expect(detailData.event.name).toBe(expectedName);
         expect(detailData.event.financials.pendingVendorPayments).toBeNull();
-        expect(detailData.event.paymentSummary).toBeNull();
+        expect(detailData.event.paymentSummary).not.toBeNull();
         if (suffix === "?profit=1") {
           expect(detailData.event.profitFinancials.projectedProfit).toBeNull();
         } else {
@@ -446,7 +446,7 @@ describe("Phase 11 Bug Fix Regressions (Free plan loaders, actions, links, Error
     expect(badJson.fieldErrors?.title).toBeTruthy();
     expect(badJson.fieldErrors?.amount).toBeTruthy();
 
-    // 6) Gated customer payment returns visible 403 error message + upgradeUrl
+    // 6) Customer payment creation now succeeds on Free plan (available on all plans)
     const payFd = new FormData();
     payFd.set("intent", "createPayment");
     payFd.set("amount", "5000.00");
@@ -459,11 +459,11 @@ describe("Phase 11 Bug Fix Regressions (Free plan loaders, actions, links, Error
       params: { id: richEventId },
       context: {},
     } as never)) as Response;
-    expect(payRes.status).toBe(403);
+    expect(payRes.status).toBe(200);
     expect(await payRes.json()).toMatchObject({
-      ok: false,
+      ok: true,
       intent: "createPayment",
-      upgradeUrl: "/app/plans",
+      toast: "Customer payment recorded.",
     });
 
     // 7) Linked vendor empty option label normalization

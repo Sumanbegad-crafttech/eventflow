@@ -145,13 +145,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           },
           orderBy: { expenseDate: "desc" },
         },
-        ...(features.customerPayments
-          ? {
-              eventPayments: {
-                orderBy: [{ receivedDate: "desc" }, { createdAt: "desc" }],
-              },
-            }
-          : {}),
+        eventPayments: {
+          orderBy: [{ receivedDate: "desc" }, { createdAt: "desc" }],
+        },
       },
     }),
     prisma.vendor.findMany({
@@ -224,21 +220,13 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const rawProfitFinancials = includeProfit
     ? calculateEventProfitMetrics(rawFinancials, event.status)
     : null;
-  const eventPaymentsList =
-    features.customerPayments && "eventPayments" in event && Array.isArray(event.eventPayments)
-      ? (event.eventPayments as Array<{
-          id: string;
-          amount: { toFixed(n: number): string };
-          receivedDate: Date;
-          note: string | null;
-        }>)
-      : [];
-  const paymentSummary = features.customerPayments
-    ? calculateCustomerPaymentsSummary(
-        event.sellingAmount,
-        eventPaymentsList.map((p) => p.amount as never),
-      )
-    : null;
+  const eventPaymentsList = Array.isArray(event.eventPayments)
+    ? event.eventPayments
+    : [];
+  const paymentSummary = calculateCustomerPaymentsSummary(
+    event.sellingAmount,
+    eventPaymentsList.map((p) => p.amount as never),
+  );
 
   const showVendorPaidStatus = planContext.planKey !== "free";
   const financials = {
@@ -684,17 +672,6 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   }
 
   if (intent === "createPayment") {
-    if (!planContext.features.customerPayments) {
-      return Response.json(
-        {
-          ok: false,
-          intent,
-          formError: "Customer payments & balance due tracking is available on the Pro plan.",
-          upgradeUrl: "/app/plans",
-        } satisfies ActionResponse,
-        { status: 403 },
-      );
-    }
     formData.set("eventId", eventId);
     const parsed = parseFormWithSchema(formData, eventPaymentFormSchema);
     if (!parsed.ok) {
@@ -714,17 +691,6 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   }
 
   if (intent === "deletePayment") {
-    if (!planContext.features.customerPayments) {
-      return Response.json(
-        {
-          ok: false,
-          intent,
-          formError: "Customer payments & balance due tracking is available on the Pro plan.",
-          upgradeUrl: "/app/plans",
-        } satisfies ActionResponse,
-        { status: 403 },
-      );
-    }
     const paymentId = String(formData.get("paymentId") ?? "").trim();
     const ok = await deleteEventPayment(shop.id, paymentId, eventId);
     if (!ok) {
@@ -1363,14 +1329,7 @@ export default function EventDetailPage() {
                         <span className="ef-kpi-sub">Gross selling amount − Received</span>
                       </div>
                     </>
-                  ) : (
-                    <LockedFeatureCard
-                      title="Customer payments & Balance due"
-                      description="Record advance/balance receipts and track remaining balance due."
-                      requiredPlan="Pro"
-                      compact
-                    />
-                  )}
+                  ) : null}
 
                   {profitFinancials ? (
                     <div className="ef-kpi-card" style={{ padding: "16px" }}>
@@ -1614,23 +1573,6 @@ export default function EventDetailPage() {
               </s-stack>
             </div>
           </div>
-      ) : null}
-
-      {showPayments && !planContext.features.customerPayments ? (
-        <div className="ef-card">
-          <s-stack direction="block" gap="base">
-            <SectionHeader
-              title="Payments Received"
-              subtitle="Track advance and balance payments received from the customer"
-              icon="money"
-            />
-            <LockedFeatureCard
-              title="Customer Payments & Balance Due"
-              description="Record advance and balance payments received from your client without altering profit calculations."
-              requiredPlan="Pro"
-            />
-          </s-stack>
-        </div>
       ) : null}
 
       {showPayments && event.paymentSummary ? (

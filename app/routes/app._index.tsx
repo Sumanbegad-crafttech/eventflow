@@ -662,14 +662,7 @@ export default function DashboardPage() {
                 icon="money"
                 tone={Number(stats.balanceDue) > 0 ? "customer" : "profit"}
               />
-            ) : (
-              <LockedFeatureCard
-                title="Balance due"
-                description="Track customer payments received and remaining balance due."
-                requiredPlan="Pro"
-                compact
-              />
-            )}
+            ) : null}
             <SummaryCard
               label="Total Expenses"
               value={formatMoney(stats.totalExpensesPaid, shop.currencyCode)}

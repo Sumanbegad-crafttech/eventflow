@@ -98,7 +98,6 @@ const FEATURES: FeatureItem[] = [
   {
     title: "Customer payments and balance due",
     description: "Log customer advance and balance receipts and track remaining dues.",
-    proOnly: true,
     icon: "payments",
   },
   {
@@ -154,6 +153,7 @@ function getLandingPlanBullets(planKey: PlanKey): string[] {
     return [
       `${eventLimitLabel} and ${vendorLimitLabel.toLowerCase()}`,
       "Storefront booking form & Shopify order sync",
+      "Customer payments & balance due tracking",
       "Month calendar, printable run-sheets & WhatsApp button",
     ];
   }
@@ -168,7 +168,7 @@ function getLandingPlanBullets(planKey: PlanKey): string[] {
   return [
     `${eventLimitLabel} and ${vendorLimitLabel.toLowerCase()}`,
     "Projected profit, vendor dues & risk alerts",
-    "Customer payments, balance due & CSV export",
+    "CSV export for events and expenses",
     "Optional removal of Powered by EventFlow badge",
   ];
 }

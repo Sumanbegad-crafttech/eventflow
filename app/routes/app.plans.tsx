@@ -159,6 +159,7 @@ const PLAN_BENEFIT_BULLETS: Record<PlanKey, string[]> = {
   free: [
     "Manage up to 2 active events and 10 vendor contacts",
     "Capture storefront bookings and track tasks & expenses",
+    "Collect and track customer payments & remaining balance due",
     "Share printable run-sheets, view Month Calendar, and message clients on WhatsApp",
   ],
   growth: [
@@ -170,7 +171,6 @@ const PLAN_BENEFIT_BULLETS: Record<PlanKey, string[]> = {
     "Scale with unlimited active events and unlimited vendors",
     "Know exactly what each event earns with projected profit & risk alerts",
     "Track per-vendor balances and pending payouts before event completion",
-    "Collect and track customer payments & remaining balance due",
     "Export filtered events and expenses to CSV anytime",
     "Optionally remove the \"Powered by EventFlow\" badge",
   ],
