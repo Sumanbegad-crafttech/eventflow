@@ -262,6 +262,32 @@ export default function BookingDetailPage() {
   const [editGuestCount, setEditGuestCount] = useState(String(booking.guestCount));
   const [editBookingAmount, setEditBookingAmount] = useState(booking.bookingAmount);
   const [editNotes, setEditNotes] = useState(booking.additionalRequirements ?? "");
+  const [copiedField, setCopiedField] = useState<"email" | "phone" | null>(null);
+
+  const copyContactValue = async (value: string, field: "email" | "phone") => {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(value);
+      } else {
+        throw new Error("Clipboard API unavailable");
+      }
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = value;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+    setCopiedField(field);
+    shopify.toast.show(field === "email" ? "Email copied." : "Phone copied.");
+    window.setTimeout(() => {
+      setCopiedField((current) => (current === field ? null : current));
+    }, 2000);
+  };
 
   useEffect(() => {
     setEditEventDate(booking.eventDateYmd);
@@ -555,31 +581,55 @@ export default function BookingDetailPage() {
                   <s-stack direction="block" gap="small-100">
                     <s-heading>{booking.customerName}</s-heading>
                     <s-text color="subdued">
-                      {booking.customerEmail || "Email not provided"}
+                      <span style={{ userSelect: "text" }}>
+                        {booking.customerEmail || "Email not provided"}
+                      </span>
                     </s-text>
                     <s-text color="subdued">
-                      {booking.customerPhone || "Phone not provided"}
+                      <span style={{ userSelect: "text" }}>
+                        {booking.customerPhone || "Phone not provided"}
+                      </span>
                     </s-text>
                   </s-stack>
                 </s-stack>
                 <s-stack direction="inline" gap="small-200">
                   {booking.customerEmail ? (
-                    <s-button
-                      variant="secondary"
-                      icon="email"
-                      href={`mailto:${booking.customerEmail}`}
-                    >
-                      Email
-                    </s-button>
+                    <>
+                      <s-button
+                        variant="secondary"
+                        icon="email"
+                        href={`mailto:${booking.customerEmail}`}
+                        target="_top"
+                      >
+                        Email
+                      </s-button>
+                      <s-button
+                        variant="tertiary"
+                        icon="clipboard"
+                        onClick={() => void copyContactValue(booking.customerEmail, "email")}
+                      >
+                        {copiedField === "email" ? "Copied" : "Copy email"}
+                      </s-button>
+                    </>
                   ) : null}
                   {booking.customerPhone ? (
-                    <s-button
-                      variant="secondary"
-                      icon="phone"
-                      href={`tel:${booking.customerPhone}`}
-                    >
-                      Call
-                    </s-button>
+                    <>
+                      <s-button
+                        variant="secondary"
+                        icon="phone"
+                        href={`tel:${booking.customerPhone}`}
+                        target="_top"
+                      >
+                        Call
+                      </s-button>
+                      <s-button
+                        variant="tertiary"
+                        icon="clipboard"
+                        onClick={() => void copyContactValue(booking.customerPhone, "phone")}
+                      >
+                        {copiedField === "phone" ? "Copied" : "Copy phone"}
+                      </s-button>
+                    </>
                   ) : null}
                   {booking.whatsappUrl ? (
                     <s-button
