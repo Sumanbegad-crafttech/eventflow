@@ -510,64 +510,60 @@ export default function BookingsListPage() {
                         </s-table-cell>
                         <s-table-cell>
                           <div className="ef-booking-actions">
-                            <span className="ef-booking-action-confirm">
-                              {b.status === "PENDING" ? (
-                                eventLimitStatus.atEventLimit ? (
-                                  <s-button
-                                    variant="secondary"
-                                    icon="check-circle"
-                                    commandFor="quick-confirm-booking-modal"
-                                    command="--show"
-                                    onClick={() =>
-                                      setConfirmTarget({ id: b.id, name: b.customerName })
-                                    }
-                                  >
-                                    Confirm
-                                  </s-button>
-                                ) : (
-                                  <s-button
-                                    variant="secondary"
-                                    icon="check-circle"
-                                    disabled={isSubmitting}
-                                    onClick={() => {
-                                      const fd = new FormData();
-                                      fd.set("intent", "confirmBooking");
-                                      fd.set("bookingId", b.id);
-                                      fetcher.submit(fd, { method: "post" });
-                                    }}
-                                  >
-                                    Confirm
-                                  </s-button>
-                                )
-                              ) : null}
-                            </span>
-                            <span className="ef-booking-action-slot1">
-                              {b.status === "PENDING" || b.status === "CONFIRMED" ? (
+                            {b.status === "PENDING" ? (
+                              eventLimitStatus.atEventLimit ? (
                                 <s-button
-                                  variant="tertiary"
-                                  tone="critical"
-                                  commandFor="quick-cancel-booking-modal"
+                                  variant="secondary"
+                                  icon="check-circle"
+                                  commandFor="quick-confirm-booking-modal"
                                   command="--show"
                                   onClick={() =>
-                                    setCancelTarget({ id: b.id, name: b.customerName })
+                                    setConfirmTarget({ id: b.id, name: b.customerName })
                                   }
                                 >
-                                  Cancel
+                                  Confirm
                                 </s-button>
-                              ) : null}
-                            </span>
-                            <span className="ef-booking-action-slot2">
-                              <Link to={`/app/bookings/${b.id}`} className="ef-inline-link">
-                                {b.status === "CANCELLED" ? "Edit" : "Details"}
+                              ) : (
+                                <s-button
+                                  variant="secondary"
+                                  icon="check-circle"
+                                  disabled={isSubmitting}
+                                  onClick={() => {
+                                    const fd = new FormData();
+                                    fd.set("intent", "confirmBooking");
+                                    fd.set("bookingId", b.id);
+                                    fetcher.submit(fd, { method: "post" });
+                                  }}
+                                >
+                                  Confirm
+                                </s-button>
+                              )
+                            ) : null}
+                            {b.status === "PENDING" || b.status === "CONFIRMED" ? (
+                              <s-button
+                                variant="tertiary"
+                                tone="critical"
+                                commandFor="quick-cancel-booking-modal"
+                                command="--show"
+                                onClick={() =>
+                                  setCancelTarget({ id: b.id, name: b.customerName })
+                                }
+                              >
+                                Cancel
+                              </s-button>
+                            ) : (
+                              <Link
+                                to={`/app/bookings/${b.id}`}
+                                className="ef-booking-action-edit ef-inline-link"
+                              >
+                                Edit
                               </Link>
-                            </span>
-                            <span className="ef-booking-action-delete">
-                              <DeleteBookingActionButton
-                                bookingId={b.id}
-                                bookingName={b.customerName}
-                                onSelect={setDeleteTarget}
-                              />
-                            </span>
+                            )}
+                            <DeleteBookingActionButton
+                              bookingId={b.id}
+                              bookingName={b.customerName}
+                              onSelect={setDeleteTarget}
+                            />
                           </div>
                         </s-table-cell>
                       </s-table-row>
