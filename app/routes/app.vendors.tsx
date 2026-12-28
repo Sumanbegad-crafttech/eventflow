@@ -31,6 +31,7 @@ import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { CopyContactButton } from "../components/CopyContactButton";
 import { InitialsAvatar, PageHeaderBand, SectionHeader } from "../components/DesignPrimitives";
 import { LimitReachedBanner, LockedInlineCue } from "../components/PlanLock";
 
@@ -778,9 +779,43 @@ export default function VendorsPage() {
                       </s-table-cell>
                       <s-table-cell>
                         <s-stack direction="block" gap="small-100">
-                          <s-link href={`tel:${v.contactNumber}`}>{v.contactNumber}</s-link>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "6px",
+                              flexWrap: "nowrap",
+                            }}
+                          >
+                            <s-text>
+                              <span style={{ userSelect: "text" }}>{v.contactNumber}</span>
+                            </s-text>
+                            <CopyContactButton
+                              value={v.contactNumber}
+                              label="Copy phone"
+                              copiedToast="Phone copied."
+                              variant="tertiary"
+                            />
+                          </div>
                           {v.email ? (
-                            <s-link href={`mailto:${v.email}`}>{v.email}</s-link>
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                flexWrap: "nowrap",
+                              }}
+                            >
+                              <s-text color="subdued">
+                                <span style={{ userSelect: "text" }}>{v.email}</span>
+                              </s-text>
+                              <CopyContactButton
+                                value={v.email}
+                                label="Copy email"
+                                copiedToast="Email copied."
+                                variant="tertiary"
+                              />
+                            </div>
                           ) : null}
                         </s-stack>
                       </s-table-cell>

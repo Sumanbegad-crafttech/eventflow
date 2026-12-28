@@ -68,6 +68,7 @@ import { MoneyDisplay } from "../components/MoneyDisplay";
 import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { CopyContactButton } from "../components/CopyContactButton";
 import {
   HeaderBandIcon,
   InitialsAvatar,
@@ -1532,29 +1533,40 @@ export default function EventDetailPage() {
                   <InitialsAvatar name={event.customer.fullName} />
                   <s-stack direction="block" gap="small-100">
                     <s-heading>{event.customer.fullName}</s-heading>
-                    <s-text color="subdued">{event.customer.email || "No email"}</s-text>
-                    <s-text color="subdued">{event.customer.phone || "No phone"}</s-text>
+                    <s-text color="subdued">
+                      <span style={{ userSelect: "text" }}>
+                        {event.customer.email || "No email"}
+                      </span>
+                    </s-text>
+                    <s-text color="subdued">
+                      <span style={{ userSelect: "text" }}>
+                        {event.customer.phone || "No phone"}
+                      </span>
+                    </s-text>
                   </s-stack>
                 </s-stack>
                 {event.customer.email || event.customer.phone ? (
-                  <s-stack direction="inline" gap="small-200">
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      flexWrap: "nowrap",
+                    }}
+                  >
                     {event.customer.email ? (
-                      <s-button
-                        variant="secondary"
-                        icon="email"
-                        href={`mailto:${event.customer.email}`}
-                      >
-                        Email
-                      </s-button>
+                      <CopyContactButton
+                        value={event.customer.email}
+                        label="Copy email"
+                        copiedToast="Email copied."
+                      />
                     ) : null}
                     {event.customer.phone ? (
-                      <s-button
-                        variant="secondary"
-                        icon="phone"
-                        href={`tel:${event.customer.phone}`}
-                      >
-                        Call
-                      </s-button>
+                      <CopyContactButton
+                        value={event.customer.phone}
+                        label="Copy phone"
+                        copiedToast="Phone copied."
+                      />
                     ) : null}
                     {event.customer.whatsappUrl ? (
                       <s-button
@@ -1568,7 +1580,7 @@ export default function EventDetailPage() {
                     ) : !planContext.features.whatsapp && event.customer.phone ? (
                       <LockedInlineCue label="WhatsApp" requiredPlan="Growth/Pro" />
                     ) : null}
-                  </s-stack>
+                  </div>
                 ) : null}
               </s-stack>
             </div>
@@ -1992,13 +2004,23 @@ export default function EventDetailPage() {
               </div>
 
               <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="small-200">
-                <s-button
-                  variant="secondary"
-                  icon="phone"
-                  href={`tel:${selectedVendor.contactNumber}`}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    flexWrap: "nowrap",
+                  }}
                 >
-                  {selectedVendor.contactNumber}
-                </s-button>
+                  <s-text>
+                    <span style={{ userSelect: "text" }}>{selectedVendor.contactNumber}</span>
+                  </s-text>
+                  <CopyContactButton
+                    value={selectedVendor.contactNumber}
+                    label="Copy phone"
+                    copiedToast="Phone copied."
+                  />
+                </div>
                 {selectedVendor.isFullyPaid ? (
                   <s-badge tone="success" icon="check-circle">
                     Fully paid
