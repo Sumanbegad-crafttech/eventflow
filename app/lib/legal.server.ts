@@ -10,7 +10,7 @@ export function getPublicLegalConfig(): PublicLegalConfig {
   const rawEntity = process.env.LEGAL_ENTITY_NAME?.trim() ?? "";
 
   return {
-    supportEmail: rawEmail || "[SUPPORT_EMAIL — set SUPPORT_EMAIL env var]",
+    supportEmail: rawEmail,
     supportEmailIsPlaceholder: rawEmail.length === 0,
     legalEntityName: rawEntity || "CraftTech Global",
     legalEntityIsPlaceholder: false,

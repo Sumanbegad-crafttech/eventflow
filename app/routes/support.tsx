@@ -21,7 +21,7 @@ export default function SupportPage() {
 
   return (
     <PublicPageLayout
-      title="EventFlow Support & Setup Help (Draft)"
+      title="EventFlow Support & Setup Help"
       subtitle="Setup guide, troubleshooting answers, and merchant contact details for EventFlow."
       activePath="/support"
       entityName={legalEntityName}
@@ -36,7 +36,7 @@ export default function SupportPage() {
         <br />
         <strong>Support Email:</strong>{" "}
         {supportEmailIsPlaceholder ? (
-          <code>{supportEmail}</code>
+          <span>Contact us through the Shopify admin</span>
         ) : (
           <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
         )}

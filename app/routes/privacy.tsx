@@ -20,7 +20,7 @@ export default function PrivacyPolicyPage() {
   } = useLoaderData<typeof loader>();
 
   const contactEmail = supportEmailIsPlaceholder ? (
-    <code>{supportEmail}</code>
+    <span>Contact us through the Shopify admin</span>
   ) : (
     <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
   );

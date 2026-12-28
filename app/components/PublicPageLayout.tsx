@@ -50,13 +50,6 @@ export function PublicPageLayout({
       </header>
 
       <main className="ef-public-main">
-        <div className="ef-public-draft-banner" role="note">
-          <strong>DRAFT DOCUMENT — Legal Review Recommended:</strong> Business details for{" "}
-          <strong>{entityName}</strong> are included below. Set <code>SUPPORT_EMAIL</code> in
-          your environment variables and have legal counsel review final wording before Shopify
-          App Store submission.
-        </div>
-
         <article className="ef-public-card">
           <div className="ef-public-title-block">
             <p className="ef-public-kicker">EventFlow for Shopify · Public Documentation</p>
@@ -74,7 +67,7 @@ export function PublicPageLayout({
           <span>
             Contact:{" "}
             {supportEmailIsPlaceholder ? (
-              <code>{supportEmail}</code>
+              <span>Contact us through the Shopify admin</span>
             ) : (
               <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
             )}

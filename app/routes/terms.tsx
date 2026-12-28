@@ -21,7 +21,7 @@ export default function TermsOfServicePage() {
 
   return (
     <PublicPageLayout
-      title="Terms of Service (Draft)"
+      title="Terms of Service"
       subtitle="Terms governing merchant use of the EventFlow Shopify application and storefront booking extension."
       activePath="/terms"
       entityName={legalEntityName}
@@ -37,7 +37,7 @@ export default function TermsOfServicePage() {
         <br />
         <strong>Support Contact:</strong>{" "}
         {supportEmailIsPlaceholder ? (
-          <code>{supportEmail}</code>
+          <span>Contact us through the Shopify admin</span>
         ) : (
           <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
         )}
@@ -96,8 +96,8 @@ export default function TermsOfServicePage() {
         To the maximum extent permitted by applicable law, EventFlow is provided on an &ldquo;AS
         IS&rdquo; and &ldquo;AS AVAILABLE&rdquo; basis without warranties of uninterrupted
         availability, and {legalEntityName} is not liable for indirect, incidental, or
-        consequential damages arising from store operations. Exact monetary liability caps remain
-        to be confirmed with legal counsel.
+        consequential damages arising from store operations. Liability is limited to the maximum
+        extent permitted by applicable law.
       </p>
 
       <h2>7. Governing Law &amp; Disputes</h2>
