@@ -42,3 +42,6 @@ scripts/setup-db.ps1
 .vercel
 .cursor/
 .gemini/
+
+.cursor/
+.gemini/
