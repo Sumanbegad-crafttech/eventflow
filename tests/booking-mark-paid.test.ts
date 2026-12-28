@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { convertBookingToEvent, markBookingAsPaid } from "../app/models/booking.server";
 import {
   normalizeWebhookOrderPayload,
   processNormalizedOrder,
@@ -216,5 +217,95 @@ describe("Booking Mark as paid (shop-scoped, idempotent, webhook-safe)", () => {
     expect(
       (await prisma.shopifyOrder.findUniqueOrThrow({ where: { id: orderA.id } })).financialStatus,
     ).toBe("PAID");
+  });
+
+  it("records only the remaining balance when an Event already has a partial EventPayment, and creates nothing on repeat", async () => {
+    const shop = await prisma.shop.create({
+      data: {
+        shopDomain: "paid-partial.myshopify.com",
+        name: "Partial Shop",
+        currencyCode: "INR",
+        ianaTimezone: "Asia/Kolkata",
+        subscriptionPlanKey: "free",
+        subscriptionStatus: "FREE",
+      },
+    });
+
+    const customer = await prisma.customer.create({
+      data: {
+        shopId: shop.id,
+        fullName: "Meera Patel",
+        email: "meera@example.com",
+        phone: "+919876543210",
+      },
+    });
+    const order = await prisma.shopifyOrder.create({
+      data: {
+        shopId: shop.id,
+        shopifyOrderId: "gid://shopify/Order/7001",
+        orderName: "#7001",
+        financialStatus: "PENDING",
+        fulfillmentStatus: "UNFULFILLED",
+        totalPrice: "50000.00",
+        currencyCode: "INR",
+      },
+    });
+    const booking = await prisma.booking.create({
+      data: {
+        shopId: shop.id,
+        customerId: customer.id,
+        shopifyOrderDbId: order.id,
+        shopifyLineItemId: "gid://shopify/LineItem/7001",
+        customerName: "Meera Patel",
+        customerEmail: "meera@example.com",
+        customerPhone: "+919876543210",
+        eventType: "Wedding",
+        eventDate: new Date("2027-07-01T00:00:00.000Z"),
+        eventLocation: "Jaipur",
+        guestCount: 150,
+        packageTitle: "Gold Package",
+        bookingAmount: "50000.00",
+        currencyCode: "INR",
+        status: "CONFIRMED",
+      },
+    });
+
+    const converted = await convertBookingToEvent(shop.id, booking.id, undefined, prisma);
+    expect(converted.ok).toBe(true);
+    if (!converted.ok) return;
+
+    // Seed partial payment of 20,000.00
+    await prisma.eventPayment.create({
+      data: {
+        shopId: shop.id,
+        eventId: converted.eventId,
+        amount: "20000.00",
+        receivedDate: new Date("2027-01-10T00:00:00.000Z"),
+        note: "Advance",
+      },
+    });
+
+    // First markBookingAsPaid creates one payment for remaining 30,000.00
+    const first = await markBookingAsPaid(shop.id, booking.id, prisma);
+    expect(first).toEqual({ ok: true, alreadyPaid: false });
+
+    const paymentsAfterFirst = await prisma.eventPayment.findMany({
+      where: { eventId: converted.eventId },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(paymentsAfterFirst).toHaveLength(2);
+    expect(paymentsAfterFirst.map((p) => p.amount.toFixed(2))).toEqual([
+      "20000.00",
+      "30000.00",
+    ]);
+
+    // Second call creates nothing (idempotent)
+    const second = await markBookingAsPaid(shop.id, booking.id, prisma);
+    expect(second).toEqual({ ok: true, alreadyPaid: true });
+
+    const paymentsAfterSecond = await prisma.eventPayment.findMany({
+      where: { eventId: converted.eventId },
+    });
+    expect(paymentsAfterSecond).toHaveLength(2);
   });
 });

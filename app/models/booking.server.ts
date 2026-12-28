@@ -328,15 +328,21 @@ export async function markBookingAsPaid(
     });
 
     if (booking.event && booking.bookingAmount.gt(0)) {
-      const existingPaymentCount = await tx.eventPayment.count({
+      const existingPayments = await tx.eventPayment.findMany({
         where: { shopId, eventId: booking.event.id },
+        select: { amount: true },
       });
-      if (existingPaymentCount === 0) {
+      const paidSoFar = existingPayments.reduce(
+        (sum, payment) => sum.plus(payment.amount),
+        new Prisma.Decimal(0),
+      );
+      const remaining = booking.bookingAmount.minus(paidSoFar);
+      if (remaining.gt(0)) {
         await tx.eventPayment.create({
           data: {
             shopId,
             eventId: booking.event.id,
-            amount: booking.bookingAmount,
+            amount: remaining,
             receivedDate: new Date(),
             note: booking.shopifyOrder.orderName
               ? `Shopify order ${booking.shopifyOrder.orderName} (marked paid in EventFlow)`
