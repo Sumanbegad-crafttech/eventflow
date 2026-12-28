@@ -46,7 +46,7 @@ export default function SupportPage() {
         <strong>Typical Response Time:</strong> Within 2 business days
       </p>
       <p>
-        When emailing support, please include your <code>.myshopify.com</code> store domain, a
+        When emailing support, please include your store name, a
         short description of the issue, and any relevant order number (for example <code>#1001</code>)
         — never include Shopify API secrets or passwords.
       </p>
@@ -60,7 +60,8 @@ export default function SupportPage() {
         <li>
           <strong>Enable the Storefront Booking Form:</strong> Open Online Store &rarr; Themes &rarr;
           Customize &rarr; Default product template, add the{" "}
-          <strong>EventFlow Booking Form</strong> app block, and save.
+          <strong>EventFlow Booking Form</strong> app block, and save. You can also place the
+          block on any page (home, landing) and choose the Product to book in the block settings.
         </li>
         <li>
           <strong>Review &amp; Convert Bookings:</strong> Storefront checkout orders appear

@@ -37,7 +37,7 @@ export default function PrivacyPolicyPage() {
       <p>
         <strong>Effective Date:</strong> 15 December 2026
         <br />
-        <strong>Last updated:</strong> 19 December 2026
+        <strong>Last updated:</strong> 28 December 2026
         <br />
         <strong>Service Operator:</strong> {legalEntityName} (&ldquo;EventFlow&rdquo;,
         &ldquo;we&rdquo;, &ldquo;us&rdquo;)

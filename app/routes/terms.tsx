@@ -49,7 +49,7 @@ export default function TermsOfServicePage() {
       <p>
         By installing or using EventFlow on a Shopify store, you (&ldquo;Merchant&rdquo;) agree to
         these Terms of Service. EventFlow provides embedded booking intake, event scheduling,
-        vendor availability tracking, task checklists, expense and customer payment tracking,
+        vendor management and availability tracking (on eligible plans), task checklists, expense and customer payment tracking,
         printable summaries, and CSV exports.
       </p>
 
@@ -108,8 +108,7 @@ export default function TermsOfServicePage() {
         To the maximum extent permitted by applicable law, EventFlow is provided on an &ldquo;AS
         IS&rdquo; and &ldquo;AS AVAILABLE&rdquo; basis without warranties of uninterrupted
         availability, and {legalEntityName} is not liable for indirect, incidental, or
-        consequential damages arising from store operations. Liability is limited to the maximum
-        extent permitted by applicable law.
+        consequential damages arising from store operations.
       </p>
 
       <h2>8. Governing Law &amp; Disputes</h2>
