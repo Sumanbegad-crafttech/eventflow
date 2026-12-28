@@ -69,6 +69,7 @@ import { EmptyStateCard } from "../components/EmptyStateCard";
 import { FormErrorBanner } from "../components/FormErrorBanner";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { CopyContactButton } from "../components/CopyContactButton";
+import { EventHeaderArt, type EventHeaderTheme } from "../components/EventHeaderArt";
 import {
   HeaderBandIcon,
   InitialsAvatar,
@@ -703,7 +704,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   return Response.json({ ok: false, formError: "Unsupported action." } satisfies ActionResponse, { status: 400 });
 };
 
-function resolveEventHeaderTheme(eventType: string | null | undefined): string {
+function resolveEventHeaderTheme(eventType: string | null | undefined): EventHeaderTheme {
   const normalized = (eventType ?? "").trim().toLowerCase();
   if (
     normalized.includes("wedding") ||
@@ -940,6 +941,8 @@ export default function EventDetailPage() {
     fetcher.submit(fd, { method: "post" });
   };
 
+  const headerTheme = resolveEventHeaderTheme(event.eventType);
+
   return (
     <s-page heading={event.name} inlineSize="large">
       {fetcher.data && !fetcher.data.ok ? (
@@ -953,8 +956,9 @@ export default function EventDetailPage() {
       <s-stack direction="block" gap="base">
         <div
           className="ef-event-hero-theme"
-          data-event-type={resolveEventHeaderTheme(event.eventType)}
+          data-event-type={headerTheme}
         >
+          <EventHeaderArt theme={headerTheme} />
           <PageHeaderBand
             eyebrow={event.eventType}
             title={event.name}

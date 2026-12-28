@@ -177,7 +177,48 @@
 
 /* Event Detail Header Band Themes by Event Type (falls back to default indigo) */
 .ef-event-hero-theme {
+  position: relative;
   width: 100%;
+  overflow: hidden;
+  border-radius: var(--ef-radius-xl);
+  --ef-band-art-color: #ffffff;
+}
+
+.ef-event-hero-theme .ef-header-band {
+  position: relative;
+}
+
+.ef-event-hero-theme .ef-header-band > * {
+  position: relative;
+  z-index: 2;
+}
+
+.ef-event-hero-art {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  bottom: 0;
+  width: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--ef-band-art-color);
+  opacity: 0.2;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ef-event-hero-art svg {
+  width: 100%;
+  height: auto;
+  max-height: 112px;
+  display: block;
+}
+
+@media (max-width: 900px) {
+  .ef-event-hero-art {
+    display: none;
+  }
 }
 
 .ef-event-hero-theme[data-event-type="wedding"] {
