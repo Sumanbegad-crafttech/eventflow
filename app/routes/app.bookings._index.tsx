@@ -7,8 +7,16 @@ import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
 import { getShopEventLimitStatus } from "../models/billing.server";
 import { listBookingsForPage } from "../models/list-queries.server";
-import { deleteBooking, transitionBookingStatus } from "../models/booking.server";
-import { deleteBookingSchema, parseFormWithSchema } from "../lib/validation.server";
+import {
+  deleteBooking,
+  markBookingAsPaid,
+  transitionBookingStatus,
+} from "../models/booking.server";
+import {
+  deleteBookingSchema,
+  markBookingPaidSchema,
+  parseFormWithSchema,
+} from "../lib/validation.server";
 import { syncRecentShopifyOrders } from "../services/orders.server";
 import { BOOKING_STATUS_LABELS } from "../lib/format";
 import { formatEventLimitWarningBody } from "../lib/plans";
@@ -51,6 +59,38 @@ interface ActionResponse {
     existingBookings: number;
   };
   formError?: string;
+}
+
+function MarkPaidActionButton({
+  bookingId,
+  bookingName,
+  onSelect,
+}: {
+  bookingId: string;
+  bookingName: string;
+  onSelect: (target: { id: string; name: string }) => void;
+}) {
+  const buttonRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = buttonRef.current;
+    if (!el) return;
+    const handleClick = () => onSelect({ id: bookingId, name: bookingName });
+    el.addEventListener("click", handleClick);
+    return () => el.removeEventListener("click", handleClick);
+  }, [bookingId, bookingName, onSelect]);
+
+  return (
+    <s-button
+      ref={buttonRef as never}
+      variant="secondary"
+      commandFor="quick-mark-paid-booking-modal"
+      command="--show"
+      onClick={() => onSelect({ id: bookingId, name: bookingName })}
+    >
+      Mark paid
+    </s-button>
+  );
 }
 
 function DeleteBookingActionButton({
@@ -186,6 +226,30 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     } satisfies ActionResponse);
   }
 
+  if (intent === "markPaid") {
+    const parsed = parseFormWithSchema(formData, markBookingPaidSchema);
+    if (!parsed.ok) {
+      return Response.json(
+        { ok: false, intent, formError: parsed.formError } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    const result = await markBookingAsPaid(shop.id, parsed.data.bookingId);
+    if (!result.ok) {
+      return Response.json(
+        { ok: false, intent, formError: result.message } satisfies ActionResponse,
+        { status: result.code === "NOT_FOUND" ? 404 : 400 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: result.alreadyPaid
+        ? "Booking is already marked as paid."
+        : "Booking marked as paid.",
+    } satisfies ActionResponse);
+  }
+
   if (intent === "deleteBooking") {
     const parsed = parseFormWithSchema(formData, deleteBookingSchema);
     if (!parsed.ok) {
@@ -235,6 +299,7 @@ export default function BookingsListPage() {
   const [toFilter, setToFilter] = useState(filters.to);
   const [confirmTarget, setConfirmTarget] = useState<{ id: string; name: string } | null>(null);
   const [cancelTarget, setCancelTarget] = useState<{ id: string; name: string } | null>(null);
+  const [markPaidTarget, setMarkPaidTarget] = useState<{ id: string; name: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
@@ -539,6 +604,14 @@ export default function BookingsListPage() {
                                 </s-button>
                               )
                             ) : null}
+                            {b.status !== "CANCELLED" &&
+                            b.financialStatus?.toUpperCase() === "PENDING" ? (
+                              <MarkPaidActionButton
+                                bookingId={b.id}
+                                bookingName={b.customerName}
+                                onSelect={setMarkPaidTarget}
+                              />
+                            ) : null}
                             {b.status === "PENDING" || b.status === "CONFIRMED" ? (
                               <s-button
                                 variant="tertiary"
@@ -608,6 +681,22 @@ export default function BookingsListPage() {
           const fd = new FormData();
           fd.set("intent", "cancelBooking");
           fd.set("bookingId", cancelTarget.id);
+          fetcher.submit(fd, { method: "post" });
+        }}
+      />
+      <ConfirmModal
+        id="quick-mark-paid-booking-modal"
+        heading="Mark booking as paid?"
+        body="Mark this booking as paid? This only updates EventFlow. The Shopify order is not changed."
+        cancelLabel="Cancel"
+        confirmLabel="Mark as paid"
+        tone="primary"
+        loading={isSubmitting}
+        onConfirm={() => {
+          if (!markPaidTarget) return;
+          const fd = new FormData();
+          fd.set("intent", "markPaid");
+          fd.set("bookingId", markPaidTarget.id);
           fetcher.submit(fd, { method: "post" });
         }}
       />

@@ -356,6 +356,10 @@ export const deleteBookingSchema = z.object({
   bookingId: requiredTrimmedString("Booking ID", 64),
 });
 
+export const markBookingPaidSchema = z.object({
+  bookingId: requiredTrimmedString("Booking ID", 64),
+});
+
 export type ValidationResult<T> =
   | { ok: true; data: T }
   | { ok: false; fieldErrors: Record<string, string>; formError: string };

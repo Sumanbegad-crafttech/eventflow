@@ -497,7 +497,7 @@ export async function processNormalizedOrder(params: {
             shopifyOrderId: params.order.shopifyOrderId,
           },
         },
-        select: { id: true },
+        select: { id: true, financialStatus: true },
       });
 
       if (eligibleLineItems.length === 0 && !existingOrder) {
@@ -507,6 +507,15 @@ export async function processNormalizedOrder(params: {
           existingBookings: 0,
         };
       }
+
+      const existingIsPaid =
+        existingOrder?.financialStatus?.trim().toUpperCase() === "PAID";
+      const incomingStatus = params.order.financialStatus.trim().toUpperCase();
+      // Preserve a manually marked PAID status against stale/re-delivered PENDING webhooks.
+      const nextFinancialStatus =
+        existingIsPaid && incomingStatus === "PENDING"
+          ? "PAID"
+          : params.order.financialStatus;
 
       const orderRecord = await tx.shopifyOrder.upsert({
         where: {
@@ -527,7 +536,7 @@ export async function processNormalizedOrder(params: {
         },
         update: {
           orderName: params.order.orderName,
-          financialStatus: params.order.financialStatus,
+          financialStatus: nextFinancialStatus,
           fulfillmentStatus: params.order.fulfillmentStatus,
           cancelledAt: params.order.cancelledAt,
           totalPrice: new Prisma.Decimal(params.order.totalPrice),

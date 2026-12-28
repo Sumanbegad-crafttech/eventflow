@@ -13,12 +13,14 @@ import {
 import {
   convertBookingToEvent,
   deleteBooking,
+  markBookingAsPaid,
   transitionBookingStatus,
   updateBookingDetails,
 } from "../models/booking.server";
 import {
   bookingDetailsSchema,
   deleteBookingSchema,
+  markBookingPaidSchema,
   parseFormWithSchema,
 } from "../lib/validation.server";
 import { formatDate, formatStartTime } from "../lib/format";
@@ -221,6 +223,32 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     }
 
     return redirect(`/app/events/${result.eventId}`);
+  }
+
+  if (intent === "markPaid") {
+    const paidForm = new FormData();
+    paidForm.set("bookingId", String(formData.get("bookingId") ?? bookingId));
+    const parsed = parseFormWithSchema(paidForm, markBookingPaidSchema);
+    if (!parsed.ok) {
+      return Response.json(
+        { ok: false, intent, formError: parsed.formError } satisfies ActionResponse,
+        { status: 400 },
+      );
+    }
+    const result = await markBookingAsPaid(shop.id, parsed.data.bookingId);
+    if (!result.ok) {
+      return Response.json(
+        { ok: false, intent, formError: result.message } satisfies ActionResponse,
+        { status: result.code === "NOT_FOUND" ? 404 : 400 },
+      );
+    }
+    return Response.json({
+      ok: true,
+      intent,
+      toast: result.alreadyPaid
+        ? "Booking is already marked as paid."
+        : "Booking marked as paid.",
+    } satisfies ActionResponse);
   }
 
   if (intent === "delete") {
@@ -806,6 +834,18 @@ export default function BookingDetailPage() {
                     Open Event: {booking.event.name}
                   </s-button>
                 ) : null}
+                {booking.status !== "CANCELLED" &&
+                booking.shopifyOrder?.financialStatus?.toUpperCase() === "PENDING" ? (
+                  <s-button
+                    variant="secondary"
+                    icon="money"
+                    disabled={isSubmitting}
+                    commandFor="mark-paid-booking-modal"
+                    command="--show"
+                  >
+                    Mark as paid
+                  </s-button>
+                ) : null}
                 {booking.status === "PENDING" || booking.status === "CONFIRMED" ? (
                   <s-button
                     variant="tertiary"
@@ -856,6 +896,16 @@ export default function BookingDetailPage() {
         tone="critical"
         loading={isSubmitting}
         onConfirm={() => submitIntent("cancel")}
+      />
+      <ConfirmModal
+        id="mark-paid-booking-modal"
+        heading="Mark booking as paid?"
+        body="Mark this booking as paid? This only updates EventFlow. The Shopify order is not changed."
+        cancelLabel="Cancel"
+        confirmLabel="Mark as paid"
+        tone="primary"
+        loading={isSubmitting}
+        onConfirm={() => submitIntent("markPaid", { bookingId: booking.id })}
       />
       <ConfirmModal
         id="delete-booking-modal"

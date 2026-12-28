@@ -269,3 +269,83 @@ export async function deleteBooking(
     return { ok: true };
   });
 }
+
+export type MarkBookingPaidResult =
+  | { ok: true; alreadyPaid: boolean }
+  | {
+      ok: false;
+      code: "NOT_FOUND" | "CANCELLED" | "NO_ORDER";
+      message: string;
+    };
+
+/**
+ * Marks a booking's payment status as PAID in EventFlow (shop-scoped, idempotent).
+ * Never calls Shopify APIs or mutates the real Shopify order.
+ * If already converted to an Event with amount > 0 and no EventPayment yet, records one.
+ */
+export async function markBookingAsPaid(
+  shopId: string,
+  bookingId: string,
+  db = prisma,
+): Promise<MarkBookingPaidResult> {
+  return db.$transaction(async (tx) => {
+    const booking = await tx.booking.findFirst({
+      where: { id: bookingId, shopId },
+      include: {
+        shopifyOrder: { select: { id: true, orderName: true, financialStatus: true } },
+        event: { select: { id: true } },
+      },
+    });
+
+    if (!booking) {
+      return { ok: false, code: "NOT_FOUND", message: "Booking not found." };
+    }
+
+    if (booking.status === "CANCELLED") {
+      return {
+        ok: false,
+        code: "CANCELLED",
+        message: "Cancelled bookings cannot be marked as paid.",
+      };
+    }
+
+    if (!booking.shopifyOrder) {
+      return {
+        ok: false,
+        code: "NO_ORDER",
+        message: "This booking has no linked Shopify order payment to mark as paid.",
+      };
+    }
+
+    const currentStatus = booking.shopifyOrder.financialStatus.trim().toUpperCase();
+    if (currentStatus === "PAID") {
+      return { ok: true, alreadyPaid: true };
+    }
+
+    await tx.shopifyOrder.update({
+      where: { id: booking.shopifyOrder.id },
+      data: { financialStatus: "PAID" },
+    });
+
+    if (booking.event && booking.bookingAmount.gt(0)) {
+      const existingPaymentCount = await tx.eventPayment.count({
+        where: { shopId, eventId: booking.event.id },
+      });
+      if (existingPaymentCount === 0) {
+        await tx.eventPayment.create({
+          data: {
+            shopId,
+            eventId: booking.event.id,
+            amount: booking.bookingAmount,
+            receivedDate: new Date(),
+            note: booking.shopifyOrder.orderName
+              ? `Shopify order ${booking.shopifyOrder.orderName} (marked paid in EventFlow)`
+              : "Marked paid in EventFlow",
+          },
+        });
+      }
+    }
+
+    return { ok: true, alreadyPaid: false };
+  });
+}

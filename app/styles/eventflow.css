@@ -1063,8 +1063,8 @@
 
 .ef-bookings-table-wrap s-table-header:last-child,
 .ef-bookings-table-wrap s-table-cell:last-child {
-  min-width: 240px;
-  width: 240px;
+  min-width: 310px;
+  width: 310px;
   text-align: right;
   white-space: nowrap;
 }
