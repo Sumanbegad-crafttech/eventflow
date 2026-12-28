@@ -349,10 +349,10 @@ export default function LandingPage() {
 
           <div className="ef-land-header-cta">
             <a
-              href="https://admin.shopify.com"
+              href="https://admin.shopify.com/apps/eventflow"
               className="ef-land-btn ef-land-btn--secondary ef-land-btn--compact"
             >
-              Open EventFlow in Shopify admin
+              Open EventFlow
             </a>
             <InstallCta installUrl={installUrl} size="compact" />
           </div>
@@ -377,10 +377,10 @@ export default function LandingPage() {
                 <div className="ef-land-hero-actions">
                   <InstallCta installUrl={installUrl} variant="onDark" />
                   <a
-                    href="https://admin.shopify.com"
+                    href="https://admin.shopify.com/apps/eventflow"
                     className="ef-band-btn ef-band-btn--secondary ef-land-hero-sec-btn"
                   >
-                    Open EventFlow in Shopify admin
+                    Open EventFlow
                   </a>
                   <a
                     href="#how-it-works"
