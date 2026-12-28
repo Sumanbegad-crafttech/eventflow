@@ -141,9 +141,9 @@ export default function PrivacyPolicyPage() {
           <strong>
             <code>shop/redact</code> &amp; <code>app/uninstalled</code>:
           </strong>{" "}
-          Marks the shop as uninstalled when the app is removed, and permanently deletes all shop
-          sessions, bookings, events, customers, vendors, tasks, expenses, payments, and billing
-          history when Shopify sends the shop redaction request.
+          On app uninstall we mark the shop as uninstalled. All shop sessions, bookings, events,
+          customers, vendors, tasks, expenses, payments and billing history are permanently deleted
+          when Shopify sends the shop/redact request.
         </li>
       </ul>
 
