@@ -186,6 +186,10 @@
 
 .ef-event-hero-theme .ef-header-band {
   position: relative;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .ef-event-hero-theme .ef-header-band > * {
@@ -195,24 +199,88 @@
 
 .ef-event-hero-art {
   position: absolute;
-  top: 0;
-  right: 12px;
-  bottom: 0;
-  width: 260px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  color: var(--ef-band-art-color);
-  opacity: 0.2;
+  inset: 0;
   pointer-events: none;
   z-index: 1;
+  overflow: hidden;
+  border-radius: var(--ef-radius-xl);
 }
 
-.ef-event-hero-art svg {
+.ef-art-top-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   width: 100%;
-  height: auto;
-  max-height: 112px;
+  height: 28px;
+  opacity: 0.72;
+}
+
+.ef-art-scene {
+  position: absolute;
+  right: 365px;
+  bottom: 0;
+  top: 4px;
+  width: 265px;
+  height: calc(100% - 4px);
+  max-height: 128px;
+  margin: auto 0;
+  opacity: 0.65;
   display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ef-art-float {
+    animation: ef-art-bob 4.6s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .ef-art-float-delay {
+    animation: ef-art-bob 5.4s ease-in-out 1.1s infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .ef-art-twinkle {
+    animation: ef-art-pulse 3.2s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .ef-art-twinkle-delay {
+    animation: ef-art-pulse 3.8s ease-in-out 1.4s infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+@keyframes ef-art-bob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes ef-art-pulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@media (max-width: 1180px) {
+  .ef-art-scene {
+    right: 310px;
+    width: 210px;
+    opacity: 0.45;
+  }
 }
 
 @media (max-width: 900px) {

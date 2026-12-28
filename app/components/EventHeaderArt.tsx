@@ -13,97 +13,198 @@ export function EventHeaderArt({ theme }: { theme: EventHeaderTheme }) {
   return (
     <div className="ef-event-hero-art" aria-hidden="true">
       {theme === "birthday" ? (
-        <svg viewBox="0 0 260 120" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" focusable="false">
-          {/* Confetti dots */}
-          <circle cx="28" cy="24" r="2.5" fill="currentColor" stroke="none" />
-          <circle cx="62" cy="14" r="2" fill="currentColor" stroke="none" />
-          <circle cx="118" cy="18" r="2.5" fill="currentColor" stroke="none" />
-          <circle cx="174" cy="14" r="2" fill="currentColor" stroke="none" />
-          <circle cx="236" cy="26" r="2.5" fill="currentColor" stroke="none" />
-          <circle cx="44" cy="78" r="2" fill="currentColor" stroke="none" />
-          <circle cx="196" cy="92" r="2.5" fill="currentColor" stroke="none" />
-          {/* Balloons */}
-          <ellipse cx="48" cy="40" rx="12" ry="15" />
-          <path d="M48 55c-2 10 2 18 0 28" />
-          <ellipse cx="78" cy="52" rx="10" ry="13" />
-          <path d="M78 65c2 8-2 16 1 24" />
-          <ellipse cx="222" cy="46" rx="13" ry="16" />
-          <path d="M222 62c-3 12 3 22 0 34" />
-          {/* Cake */}
-          <rect x="122" y="64" width="64" height="36" rx="5" />
-          <path d="M122 78c8 7 16 0 24 0s16 7 24 0 10-2 16 0" />
-          <path d="M114 100h80" />
-          {/* Candles & flames */}
-          <line x1="138" y1="64" x2="138" y2="50" />
-          <line x1="154" y1="64" x2="154" y2="46" />
-          <line x1="170" y1="64" x2="170" y2="50" />
-          <path d="M138 42c-3 3-3 6 0 7 3-1 3-4 0-7z" fill="currentColor" stroke="none" />
-          <path d="M154 38c-3 3-3 6 0 7 3-1 3-4 0-7z" fill="currentColor" stroke="none" />
-          <path d="M170 42c-3 3-3 6 0 7 3-1 3-4 0-7z" fill="currentColor" stroke="none" />
-        </svg>
+        <>
+          <svg
+            className="ef-art-top-strip"
+            viewBox="0 0 600 28"
+            fill="none"
+            preserveAspectRatio="xMidYMin slice"
+            focusable="false"
+          >
+            <path
+              d="M0 4 Q75 18 150 4 T300 4 T450 4 T600 4"
+              stroke="rgba(255,255,255,0.4)"
+              strokeWidth="1.4"
+            />
+            <polygon points="34,7 50,10 40,22" fill="#f472b6" opacity="0.72" />
+            <polygon points="74,10 90,9 84,22" fill="#facc15" opacity="0.75" />
+            <polygon points="116,8 132,5 128,19" fill="#38bdf8" opacity="0.72" />
+            <polygon points="178,7 194,10 184,22" fill="#4ade80" opacity="0.72" />
+            <polygon points="222,10 238,8 232,22" fill="#f472b6" opacity="0.72" />
+            <polygon points="264,7 280,5 276,19" fill="#facc15" opacity="0.75" />
+            <polygon points="326,7 342,10 332,22" fill="#38bdf8" opacity="0.72" />
+            <polygon points="368,10 384,9 378,22" fill="#4ade80" opacity="0.72" />
+            <polygon points="410,8 426,5 422,19" fill="#f472b6" opacity="0.72" />
+            <polygon points="476,7 492,10 482,22" fill="#facc15" opacity="0.75" />
+            <polygon points="518,10 534,8 528,22" fill="#38bdf8" opacity="0.72" />
+            <polygon points="558,7 574,5 570,19" fill="#4ade80" opacity="0.72" />
+          </svg>
+          <svg
+            className="ef-art-scene"
+            viewBox="0 0 280 128"
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            focusable="false"
+          >
+            {/* Confetti */}
+            <circle cx="20" cy="30" r="3" fill="#facc15" className="ef-art-twinkle" />
+            <rect x="64" y="18" width="6" height="3.5" rx="1" transform="rotate(24 64 18)" fill="#f472b6" />
+            <circle cx="122" cy="24" r="2.6" fill="#38bdf8" className="ef-art-twinkle-delay" />
+            <rect x="176" y="18" width="6" height="3.5" rx="1" transform="rotate(-22 176 18)" fill="#4ade80" />
+            <circle cx="246" cy="30" r="3" fill="#f472b6" className="ef-art-twinkle" />
+            <circle cx="96" cy="96" r="2.5" fill="#4ade80" />
+            <rect x="206" y="96" width="6" height="3" rx="1" transform="rotate(18 206 96)" fill="#facc15" />
+
+            {/* Balloons */}
+            <g className="ef-art-float">
+              <path d="M40 60c-2 12 2 22 0 36" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
+              <ellipse cx="40" cy="44" rx="14" ry="17" fill="#f472b6" />
+              <ellipse cx="35" cy="38" rx="3.5" ry="5.5" fill="rgba(255,255,255,0.35)" />
+            </g>
+            <g className="ef-art-float-delay">
+              <path d="M74 68c2 10-2 18 1 30" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
+              <ellipse cx="74" cy="54" rx="12" ry="15" fill="#facc15" />
+              <ellipse cx="70" cy="48" rx="3" ry="4.5" fill="rgba(255,255,255,0.4)" />
+            </g>
+            <g className="ef-art-float">
+              <path d="M222 62c-3 14 2 24 0 38" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
+              <ellipse cx="222" cy="46" rx="13" ry="16" fill="#38bdf8" />
+              <ellipse cx="217" cy="40" rx="3.2" ry="5" fill="rgba(255,255,255,0.38)" />
+            </g>
+            <g className="ef-art-float-delay">
+              <path d="M250 74c2 9-2 16 1 26" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
+              <ellipse cx="250" cy="62" rx="10" ry="13" fill="#4ade80" />
+              <ellipse cx="246" cy="57" rx="2.5" ry="4" fill="rgba(255,255,255,0.38)" />
+            </g>
+
+            {/* Cake */}
+            <rect x="118" y="70" width="72" height="38" rx="6" fill="#fde68a" />
+            <path d="M118 76a6 6 0 0 1 6-6h60a6 6 0 0 1 6 6v12c-8 6-14-3-22 2s-14 5-22 0-16 6-28-2V76z" fill="#f472b6" />
+            <line x1="110" y1="108" x2="198" y2="108" stroke="rgba(255,255,255,0.75)" strokeWidth="3" />
+
+            {/* Candles & yellow flames */}
+            <rect x="134" y="54" width="5" height="16" rx="2" fill="#38bdf8" />
+            <rect x="151" y="50" width="5" height="20" rx="2" fill="#ffffff" />
+            <rect x="168" y="54" width="5" height="16" rx="2" fill="#4ade80" />
+            <path className="ef-art-twinkle" d="M136.5 43c-4 4-4 8 0 10 4-2 4-6 0-10z" fill="#facc15" />
+            <path className="ef-art-twinkle-delay" d="M153.5 39c-4 4-4 8 0 10 4-2 4-6 0-10z" fill="#facc15" />
+            <path className="ef-art-twinkle" d="M170.5 43c-4 4-4 8 0 10 4-2 4-6 0-10z" fill="#facc15" />
+          </svg>
+        </>
       ) : null}
 
       {theme === "wedding" ? (
-        <svg viewBox="0 0 260 120" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" focusable="false">
-          {/* Floral swirls */}
-          <path d="M22 92c18-16 32 8 50-8" />
-          <path d="M188 86c16 14 34-12 52 4" />
-          <circle cx="34" cy="78" r="3" fill="currentColor" stroke="none" />
-          <circle cx="226" cy="76" r="3" fill="currentColor" stroke="none" />
-          {/* Interlocked rings */}
-          <circle cx="116" cy="64" r="24" />
-          <circle cx="146" cy="64" r="24" />
-          {/* Small diamond */}
-          <path d="M116 34l-5-7h10l-5 7z" fill="currentColor" stroke="none" />
-          {/* Hearts */}
-          <path d="M84 34c-3-6-12-5-12 2 0 5 12 12 12 12s12-7 12-12c0-7-9-8-12-2z" />
-          <path d="M192 38c-2-5-10-4-10 2 0 4 10 10 10 10s10-6 10-10c0-6-8-7-10-2z" />
-          <circle cx="131" cy="20" r="2" fill="currentColor" stroke="none" />
-          <circle cx="164" cy="28" r="2" fill="currentColor" stroke="none" />
+        <svg
+          className="ef-art-scene"
+          viewBox="0 0 280 128"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          focusable="false"
+        >
+          {/* White floral swirls */}
+          <path d="M18 98c22-18 40 10 62-10" stroke="rgba(255,255,255,0.55)" strokeWidth="2.2" />
+          <path d="M200 94c20 14 40-14 62 4" stroke="rgba(255,255,255,0.55)" strokeWidth="2.2" />
+          <circle cx="28" cy="84" r="3.5" fill="rgba(255,255,255,0.65)" />
+          <circle cx="250" cy="82" r="3.5" fill="rgba(255,255,255,0.65)" />
+          <circle cx="52" cy="96" r="2.6" fill="#fbcfe8" />
+          <circle cx="228" cy="96" r="2.6" fill="#fbcfe8" />
+
+          {/* Gold interlocked rings */}
+          <circle cx="122" cy="68" r="26" stroke="#fbbf24" strokeWidth="6" />
+          <circle cx="158" cy="68" r="26" stroke="#fde047" strokeWidth="6" />
+          {/* Re-draw front overlap arc for true interlock */}
+          <path d="M140 50a26 26 0 0 1 8 18" stroke="#fbbf24" strokeWidth="6" />
+          {/* Diamond */}
+          <polygon points="122,38 114,27 122,22 130,27" fill="#e0f2fe" stroke="#ffffff" strokeWidth="1.2" />
+
+          {/* Soft pink hearts */}
+          <path className="ef-art-float" d="M78 38c-4-8-15-6-15 3 0 6 15 15 15 15s15-9 15-15c0-9-11-11-15-3z" fill="#f9a8d4" />
+          <path className="ef-art-float-delay" d="M208 42c-3-6-12-5-12 2 0 5 12 12 12 12s12-7 12-12c0-7-9-8-12-2z" fill="#fbcfe8" />
+
+          {/* Sparkles */}
+          <path className="ef-art-twinkle" d="M158 18v12M152 24h12" stroke="#fef08a" strokeWidth="2.2" />
+          <path className="ef-art-twinkle-delay" d="M98 22v8M94 26h8" stroke="#ffffff" strokeWidth="1.8" />
+          <path className="ef-art-twinkle" d="M238 26v10M233 31h10" stroke="#fef08a" strokeWidth="2" />
         </svg>
       ) : null}
 
       {theme === "anniversary" ? (
-        <svg viewBox="0 0 260 120" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" focusable="false">
-          {/* Champagne glasses */}
-          <g transform="rotate(-14 114 68)">
-            <path d="M104 34h20l-4 28c-1 5-4 8-6 8s-5-3-6-8l-4-28z" />
-            <line x1="114" y1="70" x2="114" y2="96" />
-            <line x1="104" y1="96" x2="124" y2="96" />
+        <svg
+          className="ef-art-scene"
+          viewBox="0 0 280 128"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          focusable="false"
+        >
+          {/* Gold champagne glasses */}
+          <g transform="rotate(-14 120 72)">
+            <path d="M108 32h24l-5 32c-1 6-4 9-7 9s-6-3-7-9l-5-32z" fill="rgba(251,191,36,0.38)" stroke="#fbbf24" strokeWidth="2.4" />
+            <path d="M111 46h18l-3 17c-1 4-3 6-6 6s-5-2-6-6l-3-17z" fill="#fde047" opacity="0.82" />
+            <line x1="120" y1="73" x2="120" y2="104" stroke="#fbbf24" strokeWidth="2.6" />
+            <line x1="108" y1="104" x2="132" y2="104" stroke="#fbbf24" strokeWidth="3" />
           </g>
-          <g transform="rotate(14 152 68)">
-            <path d="M142 34h20l-4 28c-1 5-4 8-6 8s-5-3-6-8l-4-28z" />
-            <line x1="152" y1="70" x2="152" y2="96" />
-            <line x1="142" y1="96" x2="162" y2="96" />
+          <g transform="rotate(14 162 72)">
+            <path d="M150 32h24l-5 32c-1 6-4 9-7 9s-6-3-7-9l-5-32z" fill="rgba(251,191,36,0.38)" stroke="#fde047" strokeWidth="2.4" />
+            <path d="M153 46h18l-3 17c-1 4-3 6-6 6s-5-2-6-6l-3-17z" fill="#fbbf24" opacity="0.82" />
+            <line x1="162" y1="73" x2="162" y2="104" stroke="#fde047" strokeWidth="2.6" />
+            <line x1="150" y1="104" x2="174" y2="104" stroke="#fde047" strokeWidth="3" />
           </g>
+
+          {/* Champagne bubbles */}
+          <circle cx="136" cy="30" r="2.6" fill="#fef08a" className="ef-art-float" />
+          <circle cx="145" cy="20" r="3.2" fill="#fde047" className="ef-art-float-delay" />
+          <circle cx="152" cy="32" r="2" fill="#ffffff" className="ef-art-float" />
+
           {/* Hearts */}
-          <path d="M72 48c-3-6-11-5-11 2 0 4 11 11 11 11s11-7 11-11c0-7-8-8-11-2z" />
-          <path d="M206 54c-3-5-10-4-10 2 0 4 10 10 10 10s10-6 10-10c0-6-7-7-10-2z" />
+          <path className="ef-art-float" d="M68 50c-4-8-14-6-14 3 0 6 14 14 14 14s14-8 14-14c0-9-10-11-14-3z" fill="#f472b6" />
+          <path className="ef-art-float-delay" d="M220 56c-3-6-12-5-12 2 0 5 12 12 12 12s12-7 12-12c0-7-9-8-12-2z" fill="#fbcfe8" />
+
           {/* Sparkles */}
-          <path d="M133 14v12M127 20h12" />
-          <path d="M188 22v10M183 27h10" />
-          <path d="M90 22v8M86 26h8" />
-          <circle cx="48" cy="84" r="2.2" fill="currentColor" stroke="none" />
-          <circle cx="228" cy="82" r="2.2" fill="currentColor" stroke="none" />
+          <path className="ef-art-twinkle" d="M141 10v10M136 15h10" stroke="#fef08a" strokeWidth="2.2" />
+          <path className="ef-art-twinkle-delay" d="M200 22v12M194 28h12" stroke="#ffffff" strokeWidth="2" />
+          <path className="ef-art-twinkle" d="M84 22v10M79 27h10" stroke="#fef08a" strokeWidth="2" />
+          <circle cx="42" cy="92" r="2.6" fill="#fbcfe8" />
+          <circle cx="248" cy="90" r="2.8" fill="#fef08a" />
         </svg>
       ) : null}
 
       {theme === "corporate" ? (
-        <svg viewBox="0 0 260 120" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" focusable="false">
-          {/* Geometric lines */}
-          <path d="M18 98l48-48 34 26 52-46 40 24 44-34" />
-          <path d="M14 28h72M18 42h44" opacity="0.65" />
+        <svg
+          className="ef-art-scene"
+          viewBox="0 0 280 128"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          focusable="false"
+        >
+          {/* Subtle grid */}
+          <g stroke="rgba(148,163,184,0.38)" strokeWidth="1">
+            <line x1="24" y1="28" x2="256" y2="28" />
+            <line x1="24" y1="54" x2="256" y2="54" />
+            <line x1="24" y1="80" x2="256" y2="80" />
+            <line x1="24" y1="106" x2="256" y2="106" />
+          </g>
+
+          {/* Light blue bar chart */}
+          <rect x="64" y="80" width="22" height="26" rx="3" fill="#38bdf8" opacity="0.52" />
+          <rect x="100" y="66" width="22" height="40" rx="3" fill="#60a5fa" opacity="0.6" />
+          <rect x="136" y="54" width="22" height="52" rx="3" fill="#38bdf8" opacity="0.68" />
+          <rect x="172" y="40" width="22" height="66" rx="3" fill="#7dd3fc" opacity="0.74" />
+          <rect x="208" y="26" width="22" height="80" rx="3" fill="#93c5fd" opacity="0.82" />
+
+          {/* Rising line arrow */}
+          <path d="M40 88 L75 68 L111 72 L147 46 L183 36 L226 16" stroke="#bae6fd" strokeWidth="3" />
+          <polyline points="214,14 227,15 222,27" stroke="#bae6fd" strokeWidth="3" />
+
           {/* Nodes */}
-          <circle cx="66" cy="50" r="3" fill="currentColor" stroke="none" />
-          <circle cx="100" cy="76" r="3" fill="currentColor" stroke="none" />
-          <circle cx="152" cy="30" r="3" fill="currentColor" stroke="none" />
-          <circle cx="192" cy="54" r="3" fill="currentColor" stroke="none" />
-          {/* Bar chart shapes */}
-          <rect x="130" y="74" width="16" height="28" rx="2" fill="currentColor" fillOpacity="0.32" />
-          <rect x="156" y="60" width="16" height="42" rx="2" fill="currentColor" fillOpacity="0.32" />
-          <rect x="182" y="46" width="16" height="56" rx="2" fill="currentColor" fillOpacity="0.32" />
-          <rect x="208" y="34" width="16" height="68" rx="2" fill="currentColor" fillOpacity="0.32" />
-          <line x1="120" y1="102" x2="236" y2="102" />
+          <circle cx="75" cy="68" r="4" fill="#e0f2fe" className="ef-art-twinkle" />
+          <circle cx="111" cy="72" r="4" fill="#e0f2fe" />
+          <circle cx="147" cy="46" r="4" fill="#e0f2fe" className="ef-art-twinkle-delay" />
+          <circle cx="183" cy="36" r="4" fill="#e0f2fe" />
+          <circle cx="226" cy="16" r="4.5" fill="#ffffff" className="ef-art-twinkle" />
         </svg>
       ) : null}
     </div>
