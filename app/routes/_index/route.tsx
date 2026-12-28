@@ -348,6 +348,12 @@ export default function LandingPage() {
           </nav>
 
           <div className="ef-land-header-cta">
+            <a
+              href="https://admin.shopify.com"
+              className="ef-land-btn ef-land-btn--secondary ef-land-btn--compact"
+            >
+              Open EventFlow in Shopify admin
+            </a>
             <InstallCta installUrl={installUrl} size="compact" />
           </div>
         </div>
@@ -371,12 +377,22 @@ export default function LandingPage() {
                 <div className="ef-land-hero-actions">
                   <InstallCta installUrl={installUrl} variant="onDark" />
                   <a
+                    href="https://admin.shopify.com"
+                    className="ef-band-btn ef-band-btn--secondary ef-land-hero-sec-btn"
+                  >
+                    Open EventFlow in Shopify admin
+                  </a>
+                  <a
                     href="#how-it-works"
                     className="ef-band-btn ef-band-btn--secondary ef-land-hero-sec-btn"
                   >
                     See how it works
                   </a>
                 </div>
+
+                <p className="ef-land-helper">
+                  Already installed? Open EventFlow from Apps in your Shopify admin.
+                </p>
 
                 <p className="ef-land-trust">
                   Built for Shopify. Free plan available. {trialDays}-day free

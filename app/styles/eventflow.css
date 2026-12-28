@@ -3147,6 +3147,11 @@ body:has(.ef-public-shell) {
 }
 
 .ef-land-header-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -3279,6 +3284,12 @@ body:has(.ef-public-shell) {
   align-items: center;
   gap: 10px;
   margin-bottom: 14px;
+}
+
+.ef-land-helper {
+  margin: 0 0 8px;
+  font-size: 0.8125rem;
+  color: var(--ef-band-subtext);
 }
 
 .ef-land-trust {
