@@ -48,48 +48,48 @@ export function EventHeaderArt({ theme }: { theme: EventHeaderTheme }) {
             focusable="false"
           >
             {/* Confetti */}
-            <circle cx="20" cy="30" r="3" fill="#facc15" className="ef-art-twinkle" />
-            <rect x="64" y="18" width="6" height="3.5" rx="1" transform="rotate(24 64 18)" fill="#f472b6" />
+            <circle cx="28" cy="34" r="2.8" fill="#facc15" className="ef-art-twinkle" />
+            <rect x="68" y="20" width="6" height="3.5" rx="1" transform="rotate(24 68 20)" fill="#f472b6" />
             <circle cx="122" cy="24" r="2.6" fill="#38bdf8" className="ef-art-twinkle-delay" />
-            <rect x="176" y="18" width="6" height="3.5" rx="1" transform="rotate(-22 176 18)" fill="#4ade80" />
-            <circle cx="246" cy="30" r="3" fill="#f472b6" className="ef-art-twinkle" />
+            <rect x="174" y="20" width="6" height="3.5" rx="1" transform="rotate(-22 174 20)" fill="#4ade80" />
+            <circle cx="236" cy="34" r="2.8" fill="#f472b6" className="ef-art-twinkle" />
             <circle cx="96" cy="96" r="2.5" fill="#4ade80" />
-            <rect x="206" y="96" width="6" height="3" rx="1" transform="rotate(18 206 96)" fill="#facc15" />
+            <rect x="196" y="96" width="6" height="3" rx="1" transform="rotate(18 196 96)" fill="#facc15" />
 
             {/* Balloons */}
             <g className="ef-art-float">
-              <path d="M40 60c-2 12 2 22 0 36" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
-              <ellipse cx="40" cy="44" rx="14" ry="17" fill="#f472b6" />
-              <ellipse cx="35" cy="38" rx="3.5" ry="5.5" fill="rgba(255,255,255,0.35)" />
+              <path d="M50 62c-2 11 2 20 0 33" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
+              <ellipse cx="50" cy="48" rx="12" ry="15" fill="#f472b6" />
+              <ellipse cx="45.5" cy="42.5" rx="3" ry="4.5" fill="rgba(255,255,255,0.35)" />
             </g>
             <g className="ef-art-float-delay">
-              <path d="M74 68c2 10-2 18 1 30" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
-              <ellipse cx="74" cy="54" rx="12" ry="15" fill="#facc15" />
-              <ellipse cx="70" cy="48" rx="3" ry="4.5" fill="rgba(255,255,255,0.4)" />
+              <path d="M78 70c2 9-2 16 1 27" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
+              <ellipse cx="78" cy="57" rx="10.5" ry="13" fill="#facc15" />
+              <ellipse cx="74.5" cy="52" rx="2.5" ry="4" fill="rgba(255,255,255,0.4)" />
             </g>
             <g className="ef-art-float">
-              <path d="M222 62c-3 14 2 24 0 38" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
-              <ellipse cx="222" cy="46" rx="13" ry="16" fill="#38bdf8" />
-              <ellipse cx="217" cy="40" rx="3.2" ry="5" fill="rgba(255,255,255,0.38)" />
+              <path d="M210 64c-2 12 2 21 0 33" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
+              <ellipse cx="210" cy="49" rx="11.5" ry="14" fill="#38bdf8" />
+              <ellipse cx="206" cy="44" rx="2.8" ry="4.2" fill="rgba(255,255,255,0.38)" />
             </g>
             <g className="ef-art-float-delay">
-              <path d="M250 74c2 9-2 16 1 26" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
-              <ellipse cx="250" cy="62" rx="10" ry="13" fill="#4ade80" />
-              <ellipse cx="246" cy="57" rx="2.5" ry="4" fill="rgba(255,255,255,0.38)" />
+              <path d="M236 74c2 8-2 15 1 23" stroke="rgba(255,255,255,0.55)" strokeWidth="1.4" />
+              <ellipse cx="236" cy="62" rx="9" ry="11.5" fill="#4ade80" />
+              <ellipse cx="232.5" cy="57.5" rx="2.2" ry="3.5" fill="rgba(255,255,255,0.38)" />
             </g>
 
             {/* Cake */}
-            <rect x="118" y="70" width="72" height="38" rx="6" fill="#fde68a" />
-            <path d="M118 76a6 6 0 0 1 6-6h60a6 6 0 0 1 6 6v12c-8 6-14-3-22 2s-14 5-22 0-16 6-28-2V76z" fill="#f472b6" />
-            <line x1="110" y1="108" x2="198" y2="108" stroke="rgba(255,255,255,0.75)" strokeWidth="3" />
+            <rect x="112" y="70" width="68" height="38" rx="6" fill="#fde68a" />
+            <path d="M112 76a6 6 0 0 1 6-6h56a6 6 0 0 1 6 6v12c-8 6-13-3-21 2s-13 5-20 0-16 6-27-2V76z" fill="#f472b6" />
+            <line x1="104" y1="108" x2="188" y2="108" stroke="rgba(255,255,255,0.75)" strokeWidth="3" />
 
             {/* Candles & yellow flames */}
-            <rect x="134" y="54" width="5" height="16" rx="2" fill="#38bdf8" />
-            <rect x="151" y="50" width="5" height="20" rx="2" fill="#ffffff" />
-            <rect x="168" y="54" width="5" height="16" rx="2" fill="#4ade80" />
-            <path className="ef-art-twinkle" d="M136.5 43c-4 4-4 8 0 10 4-2 4-6 0-10z" fill="#facc15" />
-            <path className="ef-art-twinkle-delay" d="M153.5 39c-4 4-4 8 0 10 4-2 4-6 0-10z" fill="#facc15" />
-            <path className="ef-art-twinkle" d="M170.5 43c-4 4-4 8 0 10 4-2 4-6 0-10z" fill="#facc15" />
+            <rect x="127" y="54" width="5" height="16" rx="2" fill="#38bdf8" />
+            <rect x="143.5" y="50" width="5" height="20" rx="2" fill="#ffffff" />
+            <rect x="160" y="54" width="5" height="16" rx="2" fill="#4ade80" />
+            <path className="ef-art-twinkle" d="M129.5 43c-4 4-4 8 0 10 4-2 4-6 0-10z" fill="#facc15" />
+            <path className="ef-art-twinkle-delay" d="M146 39c-4 4-4 8 0 10 4-2 4-6 0-10z" fill="#facc15" />
+            <path className="ef-art-twinkle" d="M162.5 43c-4 4-4 8 0 10 4-2 4-6 0-10z" fill="#facc15" />
           </svg>
         </>
       ) : null}
