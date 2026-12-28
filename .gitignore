@@ -45,3 +45,6 @@ scripts/setup-db.ps1
 
 .cursor/
 .gemini/
+
+.cursor/
+.gemini/
