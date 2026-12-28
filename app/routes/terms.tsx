@@ -1,6 +1,7 @@
 import type { LinksFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import eventflowStylesUrl from "../styles/eventflow.css?url";
+import { FOUNDING_DISCOUNT, getPlanTrialDays } from "../lib/plans";
 import { getPublicLegalConfig } from "../lib/legal.server";
 import { PublicPageLayout } from "../components/PublicPageLayout";
 
@@ -18,6 +19,7 @@ export default function TermsOfServicePage() {
     supportEmailIsPlaceholder,
     legalEntityName,
   } = useLoaderData<typeof loader>();
+  const trialDays = getPlanTrialDays("growth", "EVERY_30_DAYS");
 
   return (
     <PublicPageLayout
@@ -83,7 +85,17 @@ export default function TermsOfServicePage() {
         bypass Shopify authentication, or upload malicious formulas/content into exported reports.
       </p>
 
-      <h2>5. Availability, Termination &amp; Data Deletion</h2>
+      <h2>5. Plans and Billing</h2>
+      <p>
+        Available plans and prices are shown on the Plans page and in the Shopify admin. Paid plans
+        are billed through Shopify Billing. A {trialDays}-day free trial applies once per shop on
+        the first paid plan. A Founding offer of {FOUNDING_DISCOUNT.percentLabel}% off applies to
+        the first paid purchase for the first {FOUNDING_DISCOUNT.maxMerchants} shops. You can
+        cancel anytime from the Plans page. Existing data is never deleted when you downgrade; only
+        creating items beyond plan limits is blocked.
+      </p>
+
+      <h2>6. Availability, Termination &amp; Data Deletion</h2>
       <p>
         You may uninstall EventFlow from Shopify Admin at any time. Upon uninstallation and receipt
         of Shopify&apos;s <code>shop/redact</code> compliance webhook, stored merchant and customer
@@ -91,7 +103,7 @@ export default function TermsOfServicePage() {
         <a href="/privacy">Privacy Policy</a>.
       </p>
 
-      <h2>6. Disclaimers &amp; Limitation of Liability</h2>
+      <h2>7. Disclaimers &amp; Limitation of Liability</h2>
       <p>
         To the maximum extent permitted by applicable law, EventFlow is provided on an &ldquo;AS
         IS&rdquo; and &ldquo;AS AVAILABLE&rdquo; basis without warranties of uninterrupted
@@ -100,7 +112,7 @@ export default function TermsOfServicePage() {
         extent permitted by applicable law.
       </p>
 
-      <h2>7. Governing Law &amp; Disputes</h2>
+      <h2>8. Governing Law &amp; Disputes</h2>
       <p>
         These Terms are governed by the laws of India, and the courts of Ajmer shall have
         jurisdiction, without regard to conflict-of-law rules.
