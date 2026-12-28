@@ -40,3 +40,5 @@ scripts/setup-db.ps1
 
 # Vercel build output
 .vercel
+.cursor/
+.gemini/
