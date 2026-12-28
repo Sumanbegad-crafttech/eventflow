@@ -175,6 +175,51 @@
   padding: 16px 22px;
 }
 
+/* Event Detail Header Band Themes by Event Type (falls back to default indigo) */
+.ef-event-hero-theme {
+  width: 100%;
+}
+
+.ef-event-hero-theme[data-event-type="wedding"] {
+  --ef-band-bg: linear-gradient(135deg, #4c0519 0%, #9f1239 100%);
+  --ef-band-border: rgba(253, 164, 175, 0.28);
+}
+
+.ef-event-hero-theme[data-event-type="birthday"] {
+  --ef-band-bg: linear-gradient(135deg, #7c2d12 0%, #b45309 100%);
+  --ef-band-border: rgba(253, 186, 116, 0.3);
+}
+
+.ef-event-hero-theme[data-event-type="anniversary"] {
+  --ef-band-bg: linear-gradient(135deg, #500724 0%, #9d174d 100%);
+  --ef-band-border: rgba(249, 168, 212, 0.28);
+}
+
+.ef-event-hero-theme[data-event-type="corporate"] {
+  --ef-band-bg: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+  --ef-band-border: rgba(148, 163, 184, 0.3);
+}
+
+.ef-event-hero-theme[data-event-type="wedding"] .ef-band-btn--primary,
+.ef-event-hero-theme[data-event-type="wedding"] .ef-band-btn--primary svg {
+  color: #4c0519;
+}
+
+.ef-event-hero-theme[data-event-type="birthday"] .ef-band-btn--primary,
+.ef-event-hero-theme[data-event-type="birthday"] .ef-band-btn--primary svg {
+  color: #7c2d12;
+}
+
+.ef-event-hero-theme[data-event-type="anniversary"] .ef-band-btn--primary,
+.ef-event-hero-theme[data-event-type="anniversary"] .ef-band-btn--primary svg {
+  color: #500724;
+}
+
+.ef-event-hero-theme[data-event-type="corporate"] .ef-band-btn--primary,
+.ef-event-hero-theme[data-event-type="corporate"] .ef-band-btn--primary svg {
+  color: #0f172a;
+}
+
 .ef-header-band--compact .ef-header-band-extra {
   margin-top: 10px;
   padding-top: 10px;

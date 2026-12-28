@@ -703,6 +703,31 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   return Response.json({ ok: false, formError: "Unsupported action." } satisfies ActionResponse, { status: 400 });
 };
 
+function resolveEventHeaderTheme(eventType: string | null | undefined): string {
+  const normalized = (eventType ?? "").trim().toLowerCase();
+  if (
+    normalized.includes("wedding") ||
+    normalized.includes("nikah") ||
+    normalized.includes("shaadi")
+  ) {
+    return "wedding";
+  }
+  if (normalized.includes("birthday")) {
+    return "birthday";
+  }
+  if (normalized.includes("anniversary")) {
+    return "anniversary";
+  }
+  if (
+    normalized.includes("corporate") ||
+    normalized.includes("conference") ||
+    normalized.includes("launch")
+  ) {
+    return "corporate";
+  }
+  return "default";
+}
+
 export default function EventDetailPage() {
   const { shop, planContext, activeEventsUsage, todayYmd, shopVendors, event } =
     useLoaderData<typeof loader>();
@@ -926,55 +951,60 @@ export default function EventDetailPage() {
 
       {/* Hero Header Band */}
       <s-stack direction="block" gap="base">
-        <PageHeaderBand
-          eyebrow={event.eventType}
-          title={event.name}
-          badges={
-            <>
-              <EventStatusBadge status={event.status} />
-              {event.daysUntilLabel ? (
-                <span className="ef-header-band-pill">{event.daysUntilLabel}</span>
-              ) : null}
-            </>
-          }
-          meta={
-            <>
-              <span className="ef-header-band-meta-item">
-                <HeaderBandIcon name="calendar" />
-                <time
-                  className="ef-header-band-meta-time"
-                  dateTime={typeof event.eventDate === "string" ? event.eventDate : undefined}
-                >
-                  {formatDate(event.eventDate, shop.ianaTimezone)}
-                </time>
-                {event.startTimeFormatted ? ` · ${event.startTimeFormatted}` : ""}
-              </span>
-              <span className="ef-header-band-meta-item">
-                <HeaderBandIcon name="location" />
-                <span>{event.eventLocation}</span>
-              </span>
-              <span className="ef-header-band-meta-item">
-                <HeaderBandIcon name="person" />
-                <span>{event.guestCount} guests</span>
-              </span>
-            </>
-          }
-          secondaryActions={[
-            { label: "Back to Events", href: "/app/events", icon: "arrow-left" },
-            {
-              label: planContext.features.printableSummary
-                ? "Print summary"
-                : "Print summary (Pro)",
-              href: `/app/events/${event.id}/print`,
-              icon: "print",
-            },
-          ]}
-          primaryAction={{
-            label: "Edit Event",
-            href: `/app/events/${event.id}/edit`,
-            icon: "edit",
-          }}
-        />
+        <div
+          className="ef-event-hero-theme"
+          data-event-type={resolveEventHeaderTheme(event.eventType)}
+        >
+          <PageHeaderBand
+            eyebrow={event.eventType}
+            title={event.name}
+            badges={
+              <>
+                <EventStatusBadge status={event.status} />
+                {event.daysUntilLabel ? (
+                  <span className="ef-header-band-pill">{event.daysUntilLabel}</span>
+                ) : null}
+              </>
+            }
+            meta={
+              <>
+                <span className="ef-header-band-meta-item">
+                  <HeaderBandIcon name="calendar" />
+                  <time
+                    className="ef-header-band-meta-time"
+                    dateTime={typeof event.eventDate === "string" ? event.eventDate : undefined}
+                  >
+                    {formatDate(event.eventDate, shop.ianaTimezone)}
+                  </time>
+                  {event.startTimeFormatted ? ` · ${event.startTimeFormatted}` : ""}
+                </span>
+                <span className="ef-header-band-meta-item">
+                  <HeaderBandIcon name="location" />
+                  <span>{event.eventLocation}</span>
+                </span>
+                <span className="ef-header-band-meta-item">
+                  <HeaderBandIcon name="person" />
+                  <span>{event.guestCount} guests</span>
+                </span>
+              </>
+            }
+            secondaryActions={[
+              { label: "Back to Events", href: "/app/events", icon: "arrow-left" },
+              {
+                label: planContext.features.printableSummary
+                  ? "Print summary"
+                  : "Print summary (Pro)",
+                href: `/app/events/${event.id}/print`,
+                icon: "print",
+              },
+            ]}
+            primaryAction={{
+              label: "Edit Event",
+              href: `/app/events/${event.id}/edit`,
+              icon: "edit",
+            }}
+          />
+        </div>
 
         <div className="ef-card" style={{ padding: "14px 20px" }}>
           <s-stack direction="block" gap="small-200">
