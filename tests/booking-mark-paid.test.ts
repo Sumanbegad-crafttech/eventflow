@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { convertBookingToEvent, markBookingAsPaid } from "../app/models/booking.server";
+import { createEventPayment, deleteEventPayment } from "../app/models/event-payment.server";
 import {
   normalizeWebhookOrderPayload,
   processNormalizedOrder,
@@ -307,5 +308,136 @@ describe("Booking Mark as paid (shop-scoped, idempotent, webhook-safe)", () => {
       where: { eventId: converted.eventId },
     });
     expect(paymentsAfterSecond).toHaveLength(2);
+  });
+
+  it("auto-marks linked booking PAID on full, partial-sum, or overpaid EventPayment without reverting on delete", async () => {
+    const shop = await prisma.shop.create({
+      data: {
+        shopDomain: "auto-paid.myshopify.com",
+        name: "Auto Paid Shop",
+        currencyCode: "INR",
+        ianaTimezone: "Asia/Kolkata",
+        subscriptionPlanKey: "pro",
+        subscriptionStatus: "ACTIVE",
+      },
+    });
+
+    async function makeConvertedPending(suffix: string, amount: string) {
+      const customer = await prisma.customer.create({
+        data: {
+          shopId: shop.id,
+          fullName: `Client ${suffix}`,
+          email: `auto-${suffix}@example.com`,
+          phone: "+919876543210",
+        },
+      });
+      const order = await prisma.shopifyOrder.create({
+        data: {
+          shopId: shop.id,
+          shopifyOrderId: `gid://shopify/Order/${suffix}`,
+          orderName: `#${suffix}`,
+          financialStatus: "PENDING",
+          fulfillmentStatus: "UNFULFILLED",
+          totalPrice: amount,
+          currencyCode: "INR",
+        },
+      });
+      const booking = await prisma.booking.create({
+        data: {
+          shopId: shop.id,
+          customerId: customer.id,
+          shopifyOrderDbId: order.id,
+          shopifyLineItemId: `gid://shopify/LineItem/${suffix}`,
+          customerName: `Client ${suffix}`,
+          customerEmail: `auto-${suffix}@example.com`,
+          customerPhone: "+919876543210",
+          eventType: "Wedding",
+          eventDate: new Date("2027-08-01T00:00:00.000Z"),
+          eventLocation: "Jaipur",
+          guestCount: 100,
+          packageTitle: "Silver Package",
+          bookingAmount: amount,
+          currencyCode: "INR",
+          status: "CONFIRMED",
+        },
+      });
+      const conv = await convertBookingToEvent(shop.id, booking.id, undefined, prisma);
+      if (!conv.ok) throw new Error("Convert failed");
+      return { order, eventId: conv.eventId };
+    }
+
+    // 1) Full payment in one go
+    const full = await makeConvertedPending("8001", "50000.00");
+    await createEventPayment(
+      shop.id,
+      {
+        eventId: full.eventId,
+        amount: "50000.00",
+        receivedDate: new Date("2027-01-01T00:00:00.000Z"),
+        note: "Full",
+      },
+      prisma,
+    );
+    expect(
+      (await prisma.shopifyOrder.findUniqueOrThrow({ where: { id: full.order.id } }))
+        .financialStatus,
+    ).toBe("PAID");
+
+    // 2) Two partial payments adding up to total
+    const partial = await makeConvertedPending("8002", "50000.00");
+    const p1 = await createEventPayment(
+      shop.id,
+      {
+        eventId: partial.eventId,
+        amount: "20000.00",
+        receivedDate: new Date("2027-01-01T00:00:00.000Z"),
+        note: "Part 1",
+      },
+      prisma,
+    );
+    expect(
+      (await prisma.shopifyOrder.findUniqueOrThrow({ where: { id: partial.order.id } }))
+        .financialStatus,
+    ).toBe("PENDING");
+    await createEventPayment(
+      shop.id,
+      {
+        eventId: partial.eventId,
+        amount: "30000.00",
+        receivedDate: new Date("2027-01-05T00:00:00.000Z"),
+        note: "Part 2",
+      },
+      prisma,
+    );
+    expect(
+      (await prisma.shopifyOrder.findUniqueOrThrow({ where: { id: partial.order.id } }))
+        .financialStatus,
+    ).toBe("PAID");
+
+    // Deleting a payment drops received below bookingAmount, but must NOT revert PAID -> PENDING
+    expect(p1).not.toBeNull();
+    await deleteEventPayment(shop.id, p1!.id, partial.eventId, prisma);
+    expect(
+      (await prisma.shopifyOrder.findUniqueOrThrow({ where: { id: partial.order.id } }))
+        .financialStatus,
+    ).toBe("PAID");
+
+    // 3) Overpayment (> bookingAmount)
+    const over = await makeConvertedPending("8003", "40000.00");
+    await createEventPayment(
+      shop.id,
+      {
+        eventId: over.eventId,
+        amount: "45000.00",
+        receivedDate: new Date("2027-01-01T00:00:00.000Z"),
+        note: "Overpaid",
+      },
+      prisma,
+    );
+    expect(
+      (await prisma.shopifyOrder.findUniqueOrThrow({ where: { id: over.order.id } }))
+        .financialStatus,
+    ).toBe("PAID");
+    expect(await prisma.eventPayment.count({ where: { eventId: over.eventId } })).toBe(1);
   });
 });
