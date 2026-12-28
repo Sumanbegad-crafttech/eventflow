@@ -592,44 +592,32 @@ export default function BookingDetailPage() {
                     </s-text>
                   </s-stack>
                 </s-stack>
-                <s-stack direction="inline" gap="small-200">
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    flexWrap: "nowrap",
+                    flexShrink: 0,
+                  }}
+                >
                   {booking.customerEmail ? (
-                    <>
-                      <s-button
-                        variant="secondary"
-                        icon="email"
-                        href={`mailto:${booking.customerEmail}`}
-                        target="_top"
-                      >
-                        Email
-                      </s-button>
-                      <s-button
-                        variant="tertiary"
-                        icon="clipboard"
-                        onClick={() => void copyContactValue(booking.customerEmail, "email")}
-                      >
-                        {copiedField === "email" ? "Copied" : "Copy email"}
-                      </s-button>
-                    </>
+                    <s-button
+                      variant="secondary"
+                      icon="clipboard"
+                      onClick={() => void copyContactValue(booking.customerEmail, "email")}
+                    >
+                      {copiedField === "email" ? "Copied" : "Copy email"}
+                    </s-button>
                   ) : null}
                   {booking.customerPhone ? (
-                    <>
-                      <s-button
-                        variant="secondary"
-                        icon="phone"
-                        href={`tel:${booking.customerPhone}`}
-                        target="_top"
-                      >
-                        Call
-                      </s-button>
-                      <s-button
-                        variant="tertiary"
-                        icon="clipboard"
-                        onClick={() => void copyContactValue(booking.customerPhone, "phone")}
-                      >
-                        {copiedField === "phone" ? "Copied" : "Copy phone"}
-                      </s-button>
-                    </>
+                    <s-button
+                      variant="secondary"
+                      icon="clipboard"
+                      onClick={() => void copyContactValue(booking.customerPhone, "phone")}
+                    >
+                      {copiedField === "phone" ? "Copied" : "Copy phone"}
+                    </s-button>
                   ) : null}
                   {booking.whatsappUrl ? (
                     <s-button
@@ -643,7 +631,7 @@ export default function BookingDetailPage() {
                   ) : !planContext.features.whatsapp && booking.customerPhone ? (
                     <LockedInlineCue label="WhatsApp" requiredPlan="Growth/Pro" />
                   ) : null}
-                </s-stack>
+                </div>
               </s-stack>
             </s-stack>
           </div>
