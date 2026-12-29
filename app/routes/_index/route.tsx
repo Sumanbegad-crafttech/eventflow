@@ -420,8 +420,7 @@ export default function LandingPage() {
                 </form>
 
                 <p className="ef-land-trust">
-                  Built for Shopify. Free plan available. {trialDays}-day free
-                  trial on paid plans.
+                  Built for Shopify. Designed for event teams and planners.
                 </p>
               </div>
 
@@ -455,7 +454,7 @@ export default function LandingPage() {
 
               <div className="ef-land-mock-usage">
                 <div className="ef-land-mock-usage-left">
-                  <span className="ef-land-mock-usage-plan">Free plan</span>
+                  <span className="ef-land-mock-usage-plan">Event overview</span>
                 </div>
                 <div className="ef-land-mock-usage-meters" aria-hidden="true">
                   <div className="ef-land-mock-meter">
