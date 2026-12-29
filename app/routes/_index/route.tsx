@@ -268,6 +268,9 @@ function LandingIcon({ name }: { name: FeatureItem["icon"] }) {
   }
 }
 
+const SHOPIFY_ADMIN_APP_URL =
+  "https://admin.shopify.com/apps/9d624b5944a07dd860beddf32dd43168";
+
 function InstallCta({
   installUrl,
   size = "default",
@@ -277,43 +280,35 @@ function InstallCta({
   size?: "compact" | "default";
   variant?: "primary" | "onDark" | "pricing";
 }) {
-  if (!installUrl) {
-    return (
-      <span
-        className={`ef-land-pill-soon ${
-          size === "compact" ? "ef-land-pill-soon--compact" : ""
-        } ${variant === "onDark" ? "ef-land-pill-soon--dark" : ""}`}
-        aria-disabled="true"
-      >
-        Coming soon to the Shopify App Store
-      </span>
-    );
-  }
-
-  if (variant === "onDark") {
-    return (
-      <a
-        href={installUrl}
-        rel="noopener"
-        className={`ef-band-btn ef-band-btn--primary ef-land-band-cta ${
+  const openClassName =
+    variant === "onDark"
+      ? `ef-band-btn ef-band-btn--primary ef-land-band-cta ${
           size === "compact" ? "ef-land-btn--compact" : ""
-        }`}
-      >
-        Install EventFlow
-      </a>
-    );
-  }
+        }`
+      : `ef-land-btn ${
+          variant === "pricing" ? "ef-land-btn--dark" : "ef-land-btn--primary"
+        } ${size === "compact" ? "ef-land-btn--compact" : ""}`;
+
+  const installClassName =
+    variant === "onDark"
+      ? `ef-band-btn ef-band-btn--secondary ef-land-hero-sec-btn ${
+          size === "compact" ? "ef-land-btn--compact" : ""
+        }`
+      : `ef-land-btn ef-land-btn--secondary ${
+          size === "compact" ? "ef-land-btn--compact" : ""
+        }`;
 
   return (
-    <a
-      href={installUrl}
-      rel="noopener"
-      className={`ef-land-btn ${
-        variant === "pricing" ? "ef-land-btn--dark" : "ef-land-btn--primary"
-      } ${size === "compact" ? "ef-land-btn--compact" : ""}`}
-    >
-      Install EventFlow
-    </a>
+    <>
+      <a href={SHOPIFY_ADMIN_APP_URL} className={openClassName}>
+        Open EventFlow
+      </a>
+      {installUrl ? (
+        <a href={installUrl} rel="noopener" className={installClassName}>
+          Install from the Shopify App Store
+        </a>
+      ) : null}
+    </>
   );
 }
 
@@ -348,12 +343,6 @@ export default function LandingPage() {
           </nav>
 
           <div className="ef-land-header-cta">
-            <a
-              href="https://admin.shopify.com/apps/eventflow"
-              className="ef-land-btn ef-land-btn--secondary ef-land-btn--compact"
-            >
-              Open EventFlow
-            </a>
             <InstallCta installUrl={installUrl} size="compact" />
           </div>
         </div>
@@ -377,12 +366,6 @@ export default function LandingPage() {
                 <div className="ef-land-hero-actions">
                   <InstallCta installUrl={installUrl} variant="onDark" />
                   <a
-                    href="https://admin.shopify.com/apps/eventflow"
-                    className="ef-band-btn ef-band-btn--secondary ef-land-hero-sec-btn"
-                  >
-                    Open EventFlow
-                  </a>
-                  <a
                     href="#how-it-works"
                     className="ef-band-btn ef-band-btn--secondary ef-land-hero-sec-btn"
                   >
@@ -391,7 +374,7 @@ export default function LandingPage() {
                 </div>
 
                 <p className="ef-land-helper">
-                  Already installed? Open EventFlow from Apps in your Shopify admin.
+                  Opens EventFlow in your Shopify admin.
                 </p>
 
                 <p className="ef-land-trust">
