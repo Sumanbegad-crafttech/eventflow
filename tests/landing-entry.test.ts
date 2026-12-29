@@ -38,7 +38,7 @@ describe("Landing page entry loader", () => {
     const res = thrown as Response;
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe(
-      "https://admin.shopify.com/store/example/apps/9d624b5944a07dd860beddf32dd43168",
+      "https://admin.shopify.com/store/example/oauth/install?client_id=9d624b5944a07dd860beddf32dd43168",
     );
   });
 

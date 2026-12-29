@@ -53,7 +53,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const handle = extractShopHandle(shopParam);
     if (handle) {
       throw redirect(
-        `https://admin.shopify.com/store/${handle}/apps/${SHOPIFY_APP_CLIENT_ID}`,
+        `https://admin.shopify.com/store/${handle}/oauth/install?client_id=${SHOPIFY_APP_CLIENT_ID}`,
       );
     }
   }
