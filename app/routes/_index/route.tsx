@@ -268,8 +268,7 @@ function LandingIcon({ name }: { name: FeatureItem["icon"] }) {
   }
 }
 
-const SHOPIFY_ADMIN_APP_URL =
-  "https://admin.shopify.com/apps/9d624b5944a07dd860beddf32dd43168";
+const SHOPIFY_ADMIN_URL = "https://admin.shopify.com";
 
 function InstallCta({
   installUrl,
@@ -280,6 +279,7 @@ function InstallCta({
   size?: "compact" | "default";
   variant?: "primary" | "onDark" | "pricing";
 }) {
+  const href = installUrl ?? SHOPIFY_ADMIN_URL;
   const openClassName =
     variant === "onDark"
       ? `ef-band-btn ef-band-btn--primary ef-land-band-cta ${
@@ -289,26 +289,10 @@ function InstallCta({
           variant === "pricing" ? "ef-land-btn--dark" : "ef-land-btn--primary"
         } ${size === "compact" ? "ef-land-btn--compact" : ""}`;
 
-  const installClassName =
-    variant === "onDark"
-      ? `ef-band-btn ef-band-btn--secondary ef-land-hero-sec-btn ${
-          size === "compact" ? "ef-land-btn--compact" : ""
-        }`
-      : `ef-land-btn ef-land-btn--secondary ${
-          size === "compact" ? "ef-land-btn--compact" : ""
-        }`;
-
   return (
-    <>
-      <a href={SHOPIFY_ADMIN_APP_URL} className={openClassName}>
-        Open EventFlow
-      </a>
-      {installUrl ? (
-        <a href={installUrl} rel="noopener" className={installClassName}>
-          Install from the Shopify App Store
-        </a>
-      ) : null}
-    </>
+    <a href={href} className={openClassName} rel={installUrl ? "noopener" : undefined}>
+      Open EventFlow
+    </a>
   );
 }
 
@@ -374,7 +358,9 @@ export default function LandingPage() {
                 </div>
 
                 <p className="ef-land-helper">
-                  Opens EventFlow in your Shopify admin.
+                  {installUrl
+                    ? "New here? Add EventFlow from the Shopify App Store. Already installed? It opens in your Shopify admin."
+                    : "Already installed? Open Apps in your Shopify admin and choose EventFlow."}
                 </p>
 
                 <p className="ef-land-trust">
