@@ -3286,6 +3286,101 @@ body:has(.ef-public-shell) {
   margin-bottom: 14px;
 }
 
+.ef-land-shop-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 440px;
+  margin-bottom: 16px;
+}
+
+.ef-land-shop-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.ef-land-shop-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ef-land-shop-icon {
+  position: absolute;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  color: rgba(199, 210, 254, 0.82);
+  pointer-events: none;
+}
+
+.ef-land-shop-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px 0 42px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 16, 46, 0.62);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color var(--ef-transition), box-shadow var(--ef-transition);
+}
+
+.ef-land-shop-input::placeholder {
+  color: rgba(199, 210, 254, 0.56);
+}
+
+.ef-land-shop-input:focus {
+  border-color: #a5b4fc;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.3);
+}
+
+.ef-land-shop-hint {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  color: rgba(224, 231, 255, 0.68);
+}
+
+.ef-land-shop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ef-land-shop-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #8b5cf6 0%, #6366f1 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.32);
+  transition: transform var(--ef-transition), filter var(--ef-transition);
+}
+
+.ef-land-shop-submit:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.ef-land-shop-submit:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
 .ef-land-helper {
   margin: 0 0 8px;
   font-size: 0.8125rem;

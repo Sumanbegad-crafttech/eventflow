@@ -347,21 +347,50 @@ export default function LandingPage() {
                   vendors, tasks and expenses.
                 </p>
 
-                <div className="ef-land-hero-actions">
-                  <InstallCta installUrl={installUrl} variant="onDark" />
-                  <a
-                    href="#how-it-works"
-                    className="ef-band-btn ef-band-btn--secondary ef-land-hero-sec-btn"
-                  >
-                    See how it works
-                  </a>
-                </div>
-
-                <p className="ef-land-helper">
-                  {installUrl
-                    ? "New here? Add EventFlow from the Shopify App Store. Already installed? It opens in your Shopify admin."
-                    : "Already installed? Open Apps in your Shopify admin and choose EventFlow."}
-                </p>
+                <form method="get" action="/" className="ef-land-shop-form">
+                  <label htmlFor="ef-land-shop-input" className="ef-land-shop-label">
+                    Shop domain
+                  </label>
+                  <div className="ef-land-shop-input-wrap">
+                    <svg
+                      className="ef-land-shop-icon"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 8.5L4.5 3.5h11L17 8.5" />
+                      <path d="M3 8.5a2.2 2.2 0 0 0 4.4 0 2.2 2.2 0 0 0 4.4 0 2.2 2.2 0 0 0 5.2 0" />
+                      <path d="M4.5 10.5V16.5h11v-6" />
+                      <path d="M8.5 16.5v-4h3v4" />
+                    </svg>
+                    <input
+                      id="ef-land-shop-input"
+                      name="shop"
+                      type="text"
+                      required
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="your-store.myshopify.com"
+                      className="ef-land-shop-input"
+                    />
+                  </div>
+                  <p className="ef-land-shop-hint">e.g. your-store.myshopify.com</p>
+                  <div className="ef-land-shop-actions">
+                    <button type="submit" className="ef-land-shop-submit">
+                      Open in Shopify Admin <span aria-hidden="true">→</span>
+                    </button>
+                    <a
+                      href="#how-it-works"
+                      className="ef-band-btn ef-band-btn--secondary ef-land-hero-sec-btn"
+                    >
+                      See how it works
+                    </a>
+                  </div>
+                </form>
 
                 <p className="ef-land-trust">
                   Built for Shopify. Free plan available. {trialDays}-day free
