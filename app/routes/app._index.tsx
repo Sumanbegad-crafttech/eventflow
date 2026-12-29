@@ -8,17 +8,11 @@ import {
   getDashboardData,
   type BookingMonthlyHistory,
 } from "../models/dashboard.server";
-import { updateShopSetupChecklist } from "../models/shop-setup.server";
 import { shouldRevealProfit } from "../lib/finance.server";
 import {
   mergeDashboardTasks,
   type DashboardTaskOverride,
 } from "../lib/display-helpers";
-import {
-  parseFormWithSchema,
-  setupChecklistDismissSchema,
-  setupChecklistStepSchema,
-} from "../lib/validation.server";
 import { formatDate, formatMoney } from "../lib/format";
 import { SummaryCard } from "../components/SummaryCard";
 import {
@@ -64,47 +58,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop } = await requireAuthenticatedShop(request);
-  const formData = await request.formData();
-  const intent = String(formData.get("intent") ?? "");
-
-  if (intent === "dismissChecklist") {
-    const parsed = parseFormWithSchema(formData, setupChecklistDismissSchema);
-    if (!parsed.ok) {
-      return Response.json(
-        { ok: false, formError: parsed.formError },
-        { status: 400 },
-      );
-    }
-    await updateShopSetupChecklist(shop.id, {
-      intent: "dismissChecklist",
-      dismissed: parsed.data.dismissed,
-    });
-    return Response.json({
-      ok: true,
-      toast: parsed.data.dismissed ? "Setup checklist hidden." : "Setup checklist restored.",
-    });
-  }
-
-  if (intent === "toggleChecklistStep") {
-    const parsed = parseFormWithSchema(formData, setupChecklistStepSchema);
-    if (!parsed.ok) {
-      return Response.json(
-        { ok: false, formError: parsed.formError },
-        { status: 400 },
-      );
-    }
-    await updateShopSetupChecklist(shop.id, {
-      intent: "toggleChecklistStep",
-      step: parsed.data.step,
-      done: parsed.data.done,
-    });
-    return Response.json({
-      ok: true,
-      toast: parsed.data.done ? "Step marked complete." : "Step marked incomplete.",
-    });
-  }
-
+  await requireAuthenticatedShop(request);
   return Response.json({ ok: false, formError: "Unsupported action." }, { status: 400 });
 };
 
@@ -233,7 +187,6 @@ export default function DashboardPage() {
   const {
     shop,
     greeting,
-    setupChecklist,
     planUsage,
     attention,
     includeProfit,
@@ -247,7 +200,6 @@ export default function DashboardPage() {
     pendingTasks,
     recentExpenses,
   } = useLoaderData<typeof loader>();
-  const fetcher = useFetcher<{ ok: boolean; toast?: string; formError?: string }>();
   const historyFetcher = useFetcher<BookingMonthlyHistory>();
   const [taskRowError, setTaskRowError] = useState<string | null>(null);
   const [taskOverrides, setTaskOverrides] = useState<
@@ -255,7 +207,6 @@ export default function DashboardPage() {
   >({});
   const [showPendingPopup, setShowPendingPopup] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const shopify = useAppBridge();
   const pendingPopupStorageKey = `ef_pending_booking_popup_seen:${shop.id}`;
 
   useEffect(() => {
@@ -323,19 +274,6 @@ export default function DashboardPage() {
   }, []);
 
   const displayedPendingTasks = mergeDashboardTasks(pendingTasks, taskOverrides);
-
-  useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data?.ok && fetcher.data.toast) {
-      shopify.toast.show(fetcher.data.toast);
-    }
-  }, [fetcher.state, fetcher.data, shopify]);
-
-  const submitSetup = (entries: Record<string, string>) => {
-    const fd = new FormData();
-    for (const [k, v] of Object.entries(entries)) fd.set(k, v);
-    fetcher.submit(fd, { method: "post" });
-  };
-  const isUpdatingSetup = fetcher.state !== "idle";
 
   return (
     <s-page heading="EventFlow Dashboard" inlineSize="large">
@@ -425,91 +363,6 @@ export default function DashboardPage() {
           />
         </div>
       </PageHeaderBand>
-
-      {!setupChecklist.dismissed ? (
-        <section className="ef-card">
-          <s-stack direction="block" gap="base">
-            <s-stack direction="inline" justifyContent="space-between" alignItems="start" gap="base">
-              <SectionHeader
-                title="Get started with EventFlow"
-                subtitle="Complete these 4 quick steps to accept bookings from your Shopify storefront"
-                icon="check-circle"
-              />
-              <s-button
-                variant="tertiary"
-                disabled={isUpdatingSetup}
-                onClick={() =>
-                  submitSetup({ intent: "dismissChecklist", dismissed: "true" })
-                }
-              >
-                Dismiss
-              </s-button>
-            </s-stack>
-
-            <ProgressBar
-              value={setupChecklist.completedCount}
-              max={setupChecklist.totalCount}
-              label={`${setupChecklist.completedCount} of ${setupChecklist.totalCount} steps complete`}
-              tone={setupChecklist.allDone ? "success" : "accent"}
-            />
-
-            <s-stack direction="block" gap="small-200">
-              {setupChecklist.steps.map((step, idx) => (
-                <div key={step.id} className="ef-list-card">
-                  <s-stack
-                    direction="inline"
-                    justifyContent="space-between"
-                    alignItems="center"
-                    gap="base"
-                  >
-                    <s-stack direction="block" gap="small-100">
-                      <s-stack direction="inline" alignItems="center" gap="small-200">
-                        <s-badge
-                          tone={step.done ? "success" : "warning"}
-                          icon={step.done ? "check-circle" : "clock"}
-                        >
-                          {step.done
-                            ? step.autoDetected
-                              ? "Auto-detected"
-                              : "Done"
-                            : `Step ${idx + 1}`}
-                        </s-badge>
-                        <s-heading>{step.title}</s-heading>
-                      </s-stack>
-                      <s-text color="subdued">{step.description}</s-text>
-                    </s-stack>
-
-                    <s-stack direction="inline" alignItems="center" gap="small-200">
-                      <s-button
-                        variant="secondary"
-                        href={step.actionHref}
-                        {...(step.isExternal ? { target: "_blank" } : {})}
-                      >
-                        {step.actionLabel}
-                      </s-button>
-                      {step.canManualToggle ? (
-                        <s-button
-                          variant={step.done ? "tertiary" : "primary"}
-                          disabled={isUpdatingSetup}
-                          onClick={() =>
-                            submitSetup({
-                              intent: "toggleChecklistStep",
-                              step: step.id,
-                              done: step.done ? "false" : "true",
-                            })
-                          }
-                        >
-                          {step.done ? "Mark undone" : "Mark as done"}
-                        </s-button>
-                      ) : null}
-                    </s-stack>
-                  </s-stack>
-                </div>
-              ))}
-            </s-stack>
-          </s-stack>
-        </section>
-      ) : null}
 
       {planUsage ? (
         <section className="ef-card ef-usage-strip" aria-label="Plan usage">
@@ -1224,17 +1077,6 @@ export default function DashboardPage() {
               subtitle="Quick store setup guide (works with read_orders and read_products only)"
               icon="info"
             />
-            {setupChecklist.dismissed ? (
-              <s-button
-                variant="secondary"
-                disabled={isUpdatingSetup}
-                onClick={() =>
-                  submitSetup({ intent: "dismissChecklist", dismissed: "false" })
-                }
-              >
-                Show Get Started Checklist
-              </s-button>
-            ) : null}
           </s-stack>
           <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
             <div className="ef-muted-panel">

@@ -6,7 +6,6 @@ import {
   getUsageProgress,
   resolveEffectivePlanKey,
 } from "../lib/plans";
-import { buildSetupChecklist } from "./shop-setup.server";
 import {
   calculateDashboardProfitSummary,
   calculateDashboardPublicFinanceSummary,
@@ -219,10 +218,6 @@ export async function getDashboardData(
       where: { id: shopId },
       select: {
         shopDomain: true,
-        setupDismissed: true,
-        setupThemeBlockDone: true,
-        setupProductTaggedDone: true,
-        setupTestOrderDone: true,
         subscriptionPlanKey: true,
         subscriptionStatus: true,
         subscriptionInterval: true,
@@ -612,17 +607,6 @@ export async function getDashboardData(
     colorVar: EVENT_STATUS_CHART_COLORS[statusKey] ?? "var(--ef-neutral)",
   }));
 
-  const setupChecklist = buildSetupChecklist(
-    shopRow ?? {
-      shopDomain: "",
-      setupDismissed: false,
-      setupThemeBlockDone: false,
-      setupProductTaggedDone: false,
-      setupTestOrderDone: false,
-    },
-    { totalBookings, reviewedBookingsCount, totalEvents },
-  );
-
   const effectivePlanKey = resolveEffectivePlanKey(
     shopRow?.subscriptionPlanKey,
     shopRow?.subscriptionStatus,
@@ -642,7 +626,6 @@ export async function getDashboardData(
   return {
     todayIso: todayStart.toISOString(),
     greeting: getGreeting(ianaTimezone, now),
-    setupChecklist,
     planUsage: {
       planKey: effectivePlanKey,
       planName: planDef.name,
