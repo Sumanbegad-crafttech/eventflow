@@ -5,6 +5,7 @@ import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { logPersonalDataAccess } from "../lib/access-log.server";
 import { buildShopPlanContext, getShopActiveUsage } from "../models/billing.server";
 import {
   buildEventLimitStatus,
@@ -70,6 +71,12 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   if (!booking) {
     throw new Response("Booking not found", { status: 404 });
   }
+
+  logPersonalDataAccess({
+    route: "/app/bookings/:id",
+    shopId: shop.id,
+    recordCount: 1,
+  });
 
   const whatsappUrl = planContext.features.whatsapp
     ? buildWhatsAppUrl({

@@ -5,6 +5,7 @@ import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { requireAuthenticatedShop } from "../models/shop.server";
+import { logPersonalDataAccess } from "../lib/access-log.server";
 import { getShopEventLimitStatus } from "../models/billing.server";
 import { listBookingsForPage } from "../models/list-queries.server";
 import {
@@ -153,6 +154,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ),
     getShopEventLimitStatus(shop, prisma),
   ]);
+
+  logPersonalDataAccess({
+    route: "/app/bookings",
+    shopId: shop.id,
+    recordCount: bookings.length,
+  });
 
   return {
     shop,
