@@ -42,20 +42,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const shopParam = url.searchParams.get("shop");
 
   if (shopParam) {
-    const isEmbeddedLaunch =
-      url.searchParams.has("host") ||
-      url.searchParams.has("embedded") ||
-      url.searchParams.has("id_token") ||
-      url.searchParams.has("hmac");
-    if (isEmbeddedLaunch) {
-      throw redirect(`/app?${url.searchParams.toString()}`);
+    const isManualForm = url.searchParams.get("manual") === "1";
+    if (isManualForm) {
+      const handle = extractShopHandle(shopParam);
+      if (handle) {
+        throw redirect(
+          `https://admin.shopify.com/store/${handle}/oauth/install?client_id=${SHOPIFY_APP_CLIENT_ID}`,
+        );
+      }
     }
-    const handle = extractShopHandle(shopParam);
-    if (handle) {
-      throw redirect(
-        `https://admin.shopify.com/store/${handle}/oauth/install?client_id=${SHOPIFY_APP_CLIENT_ID}`,
-      );
-    }
+    throw redirect(`/app?${url.searchParams.toString()}`);
   }
 
   return {
@@ -375,6 +371,7 @@ export default function LandingPage() {
                 </p>
 
                 <form method="get" action="/" className="ef-land-shop-form">
+                  <input type="hidden" name="manual" value="1" />
                   <label htmlFor="ef-land-shop-input" className="ef-land-shop-label">
                     Shop domain
                   </label>

@@ -22,9 +22,9 @@ describe("Landing page entry loader", () => {
     );
   });
 
-  it("redirects manual shop domain input straight into Shopify Admin", async () => {
+  it("redirects manual shop domain form submit straight into Shopify oauth/install", async () => {
     const request = new Request(
-      "https://eventflow.example/?shop=example.myshopify.com",
+      "https://eventflow.example/?manual=1&shop=example.myshopify.com",
     );
 
     let thrown: unknown;
