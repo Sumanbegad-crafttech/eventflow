@@ -22,6 +22,26 @@ describe("Landing page entry loader", () => {
     );
   });
 
+  it("redirects manual shop domain input straight into Shopify Admin", async () => {
+    const request = new Request(
+      "https://eventflow.example/?shop=example.myshopify.com",
+    );
+
+    let thrown: unknown;
+    try {
+      await loader({ request, params: {}, context: {} } as never);
+    } catch (err) {
+      thrown = err;
+    }
+
+    expect(thrown).toBeInstanceOf(Response);
+    const res = thrown as Response;
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe(
+      "https://admin.shopify.com/store/example/apps/9d624b5944a07dd860beddf32dd43168",
+    );
+  });
+
   it("renders landing page data when no shop param is present", async () => {
     const prev = process.env.APP_INSTALL_URL;
     try {

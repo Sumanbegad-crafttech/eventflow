@@ -24,11 +24,38 @@ function resolveHttpsInstallUrl(raw: string | undefined): string | null {
   }
 }
 
+const SHOPIFY_APP_CLIENT_ID = "9d624b5944a07dd860beddf32dd43168";
+
+function extractShopHandle(raw: string): string | null {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "")
+    .replace(/\.myshopify\.com$/, "");
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(cleaned)) return null;
+  return cleaned;
+}
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
+  const shopParam = url.searchParams.get("shop");
 
-  if (url.searchParams.get("shop")) {
-    throw redirect(`/app?${url.searchParams.toString()}`);
+  if (shopParam) {
+    const isEmbeddedLaunch =
+      url.searchParams.has("host") ||
+      url.searchParams.has("embedded") ||
+      url.searchParams.has("id_token") ||
+      url.searchParams.has("hmac");
+    if (isEmbeddedLaunch) {
+      throw redirect(`/app?${url.searchParams.toString()}`);
+    }
+    const handle = extractShopHandle(shopParam);
+    if (handle) {
+      throw redirect(
+        `https://admin.shopify.com/store/${handle}/apps/${SHOPIFY_APP_CLIENT_ID}`,
+      );
+    }
   }
 
   return {
