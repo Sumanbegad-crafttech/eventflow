@@ -266,16 +266,22 @@ export default function PlansPage() {
     billing.planKey !== "free" && billing.subscriptionTrialEndsAt
       ? `Trial ends ${formatDate(billing.subscriptionTrialEndsAt, shop.ianaTimezone)}`
       : null;
+  const isCancelledFree =
+    billing.planKey === "free" && billing.subscriptionStatus === "CANCELLED";
   const planStatusChipLabel = trialEndsChipLabel
     ? trialEndsChipLabel
-    : billing.planKey === "free"
-      ? "Free"
-      : "Active";
+    : isCancelledFree
+      ? "Cancelled"
+      : billing.planKey === "free"
+        ? "Free"
+        : "Active";
   const planStatusChipTone: "info" | "neutral" | "success" = trialEndsChipLabel
     ? "info"
-    : billing.planKey === "free"
-      ? "neutral"
-      : "success";
+    : isCancelledFree
+      ? "info"
+      : billing.planKey === "free"
+        ? "neutral"
+        : "success";
   const statusTooltip = `Subscription status: ${billing.subscriptionStatus}${
     billing.subscriptionTrialEndsAt
       ? ` · Trial ends ${formatDate(billing.subscriptionTrialEndsAt, shop.ianaTimezone)}`
@@ -372,6 +378,12 @@ export default function PlansPage() {
           subtitle={`Current plan: ${currentPlan.name}`}
           secondaryActions={[{ label: "Back to Dashboard", href: "/app", icon: "home" }]}
         />
+
+        {isCancelledFree ? (
+          <s-banner tone="info" heading="Previous subscription cancelled">
+            Your previous paid plan was cancelled (including automatically on uninstall). You are currently on the Free plan — choose a plan below to approve a new subscription.
+          </s-banner>
+        ) : null}
 
         {discountEligible ? (
           <div className="ef-founding-ribbon" role="status">

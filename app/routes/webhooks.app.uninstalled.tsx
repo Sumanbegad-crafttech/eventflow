@@ -13,7 +13,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     await tx.shop.updateMany({
       where: { shopDomain: shop },
-      data: { uninstalledAt: new Date() },
+      data: {
+        uninstalledAt: new Date(),
+        subscriptionId: null,
+        subscriptionPlanKey: "free",
+        subscriptionStatus: "CANCELLED",
+        subscriptionInterval: null,
+        subscriptionTrialEndsAt: null,
+        subscriptionCheckedAt: null,
+        hideStorefrontBadge: false,
+      },
     });
   });
 

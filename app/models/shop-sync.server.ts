@@ -91,7 +91,10 @@ export async function syncShopMetadata(
     if (existing.uninstalledAt !== null) {
       return db.shop.update({
         where: { id: existing.id },
-        data: { uninstalledAt: null },
+        data: {
+          uninstalledAt: null,
+          subscriptionCheckedAt: null,
+        },
         select: {
           id: true,
           shopDomain: true,
