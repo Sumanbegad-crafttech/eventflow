@@ -8,24 +8,28 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   console.log(`Received ${topic} webhook for ${shop}`);
 
-  await db.$transaction(async (tx) => {
-    if (session) {
-      await tx.session.deleteMany({ where: { shop } });
-    }
-    await tx.shop.updateMany({
-      where: { shopDomain: shop },
-      data: {
-        uninstalledAt: new Date(),
-        subscriptionId: null,
-        subscriptionPlanKey: "free",
-        subscriptionStatus: "CANCELLED",
-        subscriptionInterval: null,
-        subscriptionTrialEndsAt: null,
-        subscriptionCheckedAt: null,
-        hideStorefrontBadge: false,
-      },
+  try {
+    await db.$transaction(async (tx) => {
+      if (session) {
+        await tx.session.deleteMany({ where: { shop } });
+      }
+      await tx.shop.updateMany({
+        where: { shopDomain: shop },
+        data: {
+          uninstalledAt: new Date(),
+          subscriptionId: null,
+          subscriptionPlanKey: "free",
+          subscriptionStatus: "CANCELLED",
+          subscriptionInterval: null,
+          subscriptionTrialEndsAt: null,
+          subscriptionCheckedAt: null,
+          hideStorefrontBadge: false,
+        },
+      });
     });
-  });
+  } catch (error) {
+    console.error(`[EventFlow] Failed to mark ${shop} uninstalled in DB:`, error);
+  }
 
   invalidateShopMetadataCache(shop);
 
