@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { LinksFunction, LoaderFunctionArgs } from "react-router";
 import { Link, redirect, useLoaderData } from "react-router";
 import eventflowStylesUrl from "../../styles/eventflow.css?url";
@@ -40,18 +41,28 @@ function extractShopHandle(raw: string): string | null {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   const shopParam = url.searchParams.get("shop");
+  const isManualForm = url.searchParams.get("manual") === "1";
 
-  if (shopParam) {
-    const isManualForm = url.searchParams.get("manual") === "1";
-    if (isManualForm) {
-      const handle = extractShopHandle(shopParam);
-      if (handle) {
-        throw redirect(
-          `https://admin.shopify.com/store/${handle}/oauth/install?client_id=${SHOPIFY_APP_CLIENT_ID}`,
-        );
-      }
+  if (shopParam && isManualForm) {
+    const handle = extractShopHandle(shopParam);
+    if (handle) {
+      throw redirect(
+        `https://admin.shopify.com/store/${handle}/oauth/install?client_id=${SHOPIFY_APP_CLIENT_ID}`,
+      );
     }
-    throw redirect(`/app?${url.searchParams.toString()}`);
+  }
+
+  const isShopifyLaunch =
+    Boolean(shopParam) ||
+    url.searchParams.has("host") ||
+    url.searchParams.has("embedded") ||
+    url.searchParams.has("id_token") ||
+    url.searchParams.has("hmac") ||
+    request.headers.get("Sec-Fetch-Dest") === "iframe";
+
+  if (isShopifyLaunch) {
+    const qs = url.searchParams.toString();
+    throw redirect(qs ? `/app?${qs}` : "/app");
   }
 
   return {
@@ -322,6 +333,12 @@ function InstallCta({
 export default function LandingPage() {
   const { installUrl } = useLoaderData<typeof loader>();
   const trialDays = getPlanTrialDays("growth", "EVERY_30_DAYS");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.top && window.top !== window.self) {
+      window.location.replace(`/app${window.location.search}`);
+    }
+  }, []);
 
   return (
     <div className="ef-public-shell ef-land-shell">
