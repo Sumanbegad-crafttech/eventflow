@@ -41,12 +41,8 @@
 
   function validateBookingFields(fields, options) {
     var opts = options || {};
-    var requirePhone = Boolean(opts.requirePhone);
     var todayYmd = opts.todayYmd || getTodayLocalYmd();
 
-    var fullName = String((fields && fields.fullName) || "").trim();
-    var email = String((fields && fields.email) || "").trim();
-    var phone = String((fields && fields.phone) || "").trim();
     var eventType = String((fields && fields.eventType) || "").trim();
     var eventDate = String((fields && fields.eventDate) || "").trim();
     var eventLocation = String((fields && fields.eventLocation) || "").trim();
@@ -55,20 +51,6 @@
     var errors = {};
     var valid = true;
 
-    if (!fullName) {
-      errors.full_name = "Please enter your full name.";
-      valid = false;
-    }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      errors.email =
-        "Please enter a valid email address so we can send confirmation.";
-      valid = false;
-    }
-    if (requirePhone && !phone) {
-      errors.phone =
-        "Please enter a phone number so our team can reach you.";
-      valid = false;
-    }
     if (!eventType) {
       errors.event_type = "Please choose your event type.";
       valid = false;
@@ -105,9 +87,6 @@
       Guests: String(fields && fields.guestsNum),
       _eventflow: "1",
       _ef_version: "1",
-      _ef_name: String((fields && fields.fullName) || "").trim(),
-      _ef_email: String((fields && fields.email) || "").trim(),
-      _ef_phone: String((fields && fields.phone) || "").trim(),
       _ef_start_time: String((fields && fields.startTime) || "").trim(),
       _ef_requirements: String((fields && fields.requirements) || "").trim(),
     };
@@ -564,9 +543,6 @@
       if (isSubmitting) return;
       clearErrors(container);
 
-      var fullName = String(form.full_name.value || "").trim();
-      var email = String(form.email.value || "").trim();
-      var phone = String(form.phone.value || "").trim();
       var eventType = String(form.event_type.value || "").trim();
       var eventDate = String(form.event_date.value || "").trim();
       var startTime = form.start_time ? String(form.start_time.value || "").trim() : "";
@@ -576,15 +552,12 @@
 
       var validation = validateBookingFields(
         {
-          fullName: fullName,
-          email: email,
-          phone: phone,
           eventType: eventType,
           eventDate: eventDate,
           eventLocation: eventLocation,
           guestsRaw: guestsRaw,
         },
-        { requirePhone: requirePhone, todayYmd: getTodayLocalYmd() },
+        { todayYmd: getTodayLocalYmd() },
       );
 
       if (!validation.valid) {
@@ -639,9 +612,6 @@
                   id: Number(variantId),
                   quantity: 1,
                   properties: buildBookingProperties({
-                    fullName: fullName,
-                    email: email,
-                    phone: phone,
                     eventType: eventType,
                     eventDate: eventDate,
                     startTime: startTime,

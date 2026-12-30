@@ -61,66 +61,6 @@
       <fieldset class="ef-step-group">
         <legend class="ef-step-legend">
           <span class="ef-step-badge" aria-hidden="true">1</span>
-          <span>Your details</span>
-        </legend>
-
-        <div class="ef-grid">
-          <div class="ef-field">
-            <label class="ef-label" for="ef-name-{{ ef_id }}">
-              Full Name <span class="ef-req" aria-hidden="true">*</span>
-            </label>
-            <input
-              class="ef-input"
-              id="ef-name-{{ ef_id }}"
-              name="full_name"
-              type="text"
-              autocomplete="name"
-              maxlength="120"
-              placeholder="e.g. Priya Sharma"
-              required
-            >
-            <p class="ef-error" data-ef-error="full_name" hidden></p>
-          </div>
-
-          <div class="ef-field">
-            <label class="ef-label" for="ef-email-{{ ef_id }}">
-              Email <span class="ef-req" aria-hidden="true">*</span>
-            </label>
-            <input
-              class="ef-input"
-              id="ef-email-{{ ef_id }}"
-              name="email"
-              type="email"
-              autocomplete="email"
-              maxlength="160"
-              placeholder="you@example.com"
-              required
-            >
-            <p class="ef-error" data-ef-error="email" hidden></p>
-          </div>
-
-          <div class="ef-field ef-field-span-2">
-            <label class="ef-label" for="ef-phone-{{ ef_id }}">
-              Phone Number{% if ef_require_phone %} <span class="ef-req" aria-hidden="true">*</span>{% endif %}
-            </label>
-            <input
-              class="ef-input"
-              id="ef-phone-{{ ef_id }}"
-              name="phone"
-              type="tel"
-              autocomplete="tel"
-              maxlength="40"
-              placeholder="+91 98765 43210"
-              {% if ef_require_phone %}required{% endif %}
-            >
-            <p class="ef-error" data-ef-error="phone" hidden></p>
-          </div>
-        </div>
-      </fieldset>
-
-      <fieldset class="ef-step-group">
-        <legend class="ef-step-legend">
-          <span class="ef-step-badge" aria-hidden="true">2</span>
           <span>Event details</span>
         </legend>
 
@@ -191,7 +131,7 @@
 
           <div class="ef-field">
             <label class="ef-label" for="ef-location-{{ ef_id }}">
-              Event Location <span class="ef-req" aria-hidden="true">*</span>
+              Event Venue / Location <span class="ef-req" aria-hidden="true">*</span>
             </label>
             <input
               class="ef-input"
@@ -210,7 +150,7 @@
 
       <fieldset class="ef-step-group">
         <legend class="ef-step-legend">
-          <span class="ef-step-badge" aria-hidden="true">3</span>
+          <span class="ef-step-badge" aria-hidden="true">2</span>
           <span>Requirements</span>
         </legend>
 
@@ -230,6 +170,10 @@
           <p class="ef-error" data-ef-error="additional_requirements" hidden></p>
         </div>
       </fieldset>
+
+      <p class="ef-powered-by">
+        Your contact details and payment are collected securely at Shopify Checkout.
+      </p>
 
       <button type="submit" class="ef-submit-btn" data-ef-submit>
         <span class="ef-submit-spinner" aria-hidden="true"></span>

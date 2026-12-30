@@ -85,68 +85,53 @@ describe("Storefront booking popup helpers and Liquid contract", () => {
     expect(helpers.findVariantInfo(null, "101")).toBeNull();
   });
 
-  it("validates booking fields identically to the form contract", () => {
+  it("validates event booking fields without collecting buyer contact details outside Checkout", () => {
     const ok = helpers.validateBookingFields(
       {
-        fullName: "Priya Sharma",
-        email: "priya@example.com",
-        phone: "+91 98765 43210",
         eventType: "Wedding",
         eventDate: "2027-01-15",
         eventLocation: "Jaipur Palace",
         guestsRaw: "150",
       },
-      { requirePhone: true, todayYmd: "2026-12-19" },
+      { todayYmd: "2026-12-19" },
     );
     expect(ok).toEqual({ valid: true, errors: {}, guestsNum: 150 });
 
-    const optionalPhoneOk = helpers.validateBookingFields(
+    const todayOk = helpers.validateBookingFields(
       {
-        fullName: "Priya Sharma",
-        email: "priya@example.com",
-        phone: "",
         eventType: "Wedding",
         eventDate: "2026-12-19",
         eventLocation: "Jaipur",
         guestsRaw: "50",
       },
-      { requirePhone: false, todayYmd: "2026-12-19" },
+      { todayYmd: "2026-12-19" },
     );
-    expect(optionalPhoneOk.valid).toBe(true);
+    expect(todayOk.valid).toBe(true);
 
     const bad = helpers.validateBookingFields(
       {
-        fullName: "",
-        email: "invalid-email",
-        phone: "",
         eventType: "",
         eventDate: "2026-12-18",
         eventLocation: "",
         guestsRaw: "0",
       },
-      { requirePhone: true, todayYmd: "2026-12-19" },
+      { todayYmd: "2026-12-19" },
     );
     expect(bad.valid).toBe(false);
     expect(Object.keys(bad.errors).sort()).toEqual([
-      "email",
       "event_date",
       "event_location",
       "event_type",
-      "full_name",
       "guests",
-      "phone",
     ]);
   });
 
-  it("preserves exact cart line item properties and redirect URLs", () => {
+  it("preserves event cart line item properties and omits buyer contact fields", () => {
     const props = helpers.buildBookingProperties({
       eventType: "Wedding",
       eventDate: "2027-01-15",
       eventLocation: "Jaipur",
       guestsNum: 150,
-      fullName: "Priya Sharma",
-      email: "priya@example.com",
-      phone: "+91 98765 43210",
       startTime: "18:30",
       requirements: "Floral stage",
     });
@@ -158,9 +143,6 @@ describe("Storefront booking popup helpers and Liquid contract", () => {
       Guests: "150",
       _eventflow: "1",
       _ef_version: "1",
-      _ef_name: "Priya Sharma",
-      _ef_email: "priya@example.com",
-      _ef_phone: "+91 98765 43210",
       _ef_start_time: "18:30",
       _ef_requirements: "Floral stage",
     });
