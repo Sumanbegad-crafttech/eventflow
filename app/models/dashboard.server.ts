@@ -189,7 +189,6 @@ export async function getDashboardData(
     shopRow,
     totalBookings,
     pendingBookings,
-    reviewedBookingsCount,
     totalEvents,
     upcomingEventsCount,
     completedEventsCount,
@@ -226,7 +225,6 @@ export async function getDashboardData(
     }),
     db.booking.count({ where: { shopId } }),
     db.booking.count({ where: { shopId, status: "PENDING" } }),
-    db.booking.count({ where: { shopId, status: { not: "PENDING" } } }),
     db.event.count({ where: { shopId } }),
     db.event.count({
       where: {

@@ -408,7 +408,6 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   const { shop, redirect } = await requireAuthenticatedShop(request);
-  const planContext = buildShopPlanContext(shop);
   const eventId = params.id;
   if (!eventId) {
     throw new Response("Event not found", { status: 404 });
