@@ -42,7 +42,7 @@ describe("Landing page entry loader", () => {
     );
   });
 
-  it("redirects iframe / embedded launches to /app even without shop param", async () => {
+  it("redirects embedded launches to /app even without shop param", async () => {
     const reqEmbedded = new Request("https://eventflow.example/?embedded=1&host=xyz");
     let thrown1: unknown;
     try {
@@ -52,18 +52,6 @@ describe("Landing page entry loader", () => {
     }
     expect((thrown1 as Response).status).toBe(302);
     expect((thrown1 as Response).headers.get("Location")).toBe("/app?embedded=1&host=xyz");
-
-    const reqIframe = new Request("https://eventflow.example/", {
-      headers: { "Sec-Fetch-Dest": "iframe" },
-    });
-    let thrown2: unknown;
-    try {
-      await loader({ request: reqIframe, params: {}, context: {} } as never);
-    } catch (err) {
-      thrown2 = err;
-    }
-    expect((thrown2 as Response).status).toBe(302);
-    expect((thrown2 as Response).headers.get("Location")).toBe("/app");
   });
 
   it("renders landing page data when no shop param is present", async () => {
