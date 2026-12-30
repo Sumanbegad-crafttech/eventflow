@@ -155,7 +155,7 @@ function BandActionButton({ action }: { action: HeaderBandAction }) {
   if (action.href && !action.disabled) {
     if (action.target !== "_blank" && action.href.startsWith("/")) {
       return (
-        <Link to={action.href} className={`ef-band-btn ${variantClass}`}>
+        <Link to={action.href} prefetch="intent" className={`ef-band-btn ${variantClass}`}>
           {content}
         </Link>
       );
