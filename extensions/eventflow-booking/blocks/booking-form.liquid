@@ -27,7 +27,6 @@
     ef_corner_radius: block.settings.corner_radius,
     ef_submit_label: block.settings.button_label,
     ef_event_types: block.settings.event_types,
-    ef_require_phone: block.settings.require_phone,
     ef_redirect_target: block.settings.post_add_redirect
   %}
 {% elsif request.design_mode %}
@@ -134,12 +133,6 @@
       "id": "event_types",
       "label": "Event types (comma-separated)",
       "default": "Wedding, Birthday, Anniversary, Corporate, Other"
-    },
-    {
-      "type": "checkbox",
-      "id": "require_phone",
-      "label": "Require phone number",
-      "default": true
     },
     {
       "type": "select",

@@ -319,7 +319,6 @@
     var variantsData = parseVariantsData(container);
 
     var initialVariantId = container.dataset.initialVariantId || "";
-    var requirePhone = container.dataset.requirePhone === "true";
     var redirectTarget = container.dataset.redirectTarget || "cart";
     var isSubmitting = false;
     var lastTriggerEl = null;

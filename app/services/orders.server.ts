@@ -119,7 +119,6 @@ export function extractValidatedBookingData(
     120,
   );
   const customerName = rawName || "Customer";
-  if (!rawName) hasMissingDetails = true;
 
   const rawEmail = clampString(
     props[EVENTFLOW_PROPERTY_KEYS.CUSTOMER_EMAIL] || orderCustomer.email || "",

@@ -202,7 +202,7 @@ describe("Storefront booking popup helpers and Liquid contract", () => {
       "checkout",
     ]);
 
-    // Existing settings stay intact
+    // Existing settings stay intact (require_phone removed for 1.1.2 Checkout compliance)
     for (const existingId of [
       "heading",
       "subtitle",
@@ -210,11 +210,11 @@ describe("Storefront booking popup helpers and Liquid contract", () => {
       "corner_radius",
       "button_label",
       "event_types",
-      "require_phone",
       "post_add_redirect",
     ]) {
       expect(byId.has(existingId)).toBe(true);
     }
+    expect(byId.has("require_phone")).toBe(false);
 
     // Merchant-only hint off product pages when no product picked
     expect(blockLiquid).toContain("elsif request.design_mode");

@@ -23,7 +23,6 @@
   data-use-page-product="{% if ef_use_page_product %}true{% else %}false{% endif %}"
   data-display-mode="{{ ef_mode | escape }}"
   data-initial-variant-id="{{ ef_variant.id }}"
-  data-require-phone="{% if ef_require_phone %}true{% else %}false{% endif %}"
   data-redirect-target="{{ ef_redirect_target | default: 'cart' }}"
   style="--ef-accent-custom: {{ ef_accent_color | default: '#4f46e5' }}; --ef-radius-custom: {{ ef_corner_radius | default: 12 }}px;"
 >
