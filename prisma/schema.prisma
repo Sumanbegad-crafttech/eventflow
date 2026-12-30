@@ -207,6 +207,7 @@ model Booking {
   @@unique([shopId, shopifyOrderDbId, shopifyLineItemId])
   @@index([shopId])
   @@index([shopId, status])
+  @@index([shopId, status, createdAt])
   @@index([shopId, eventDate])
   @@index([shopId, createdAt])
   @@index([customerId])
@@ -243,6 +244,7 @@ model Event {
 
   @@index([shopId])
   @@index([shopId, status])
+  @@index([shopId, status, eventDate])
   @@index([shopId, eventDate])
   @@index([shopId, createdAt])
   @@index([customerId])
@@ -310,6 +312,7 @@ model Task {
 
   @@index([shopId])
   @@index([shopId, status])
+  @@index([shopId, status, dueDate])
   @@index([shopId, dueDate])
   @@index([eventId])
 }

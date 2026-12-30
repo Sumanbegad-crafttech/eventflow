@@ -24,6 +24,21 @@ const SHOP_METADATA_QUERY = `#graphql
 `;
 
 const METADATA_STALE_MS = 24 * 60 * 60 * 1000;
+const METADATA_MEMORY_CACHE_TTL_MS = 60 * 1000;
+
+interface CachedShopMetadata {
+  shop: AuthenticatedShop;
+  expiresAt: number;
+}
+
+const shopMetadataCache = new Map<string, CachedShopMetadata>();
+
+/**
+ * Clears cached shop metadata for a shop domain (call on uninstall or manual refresh).
+ */
+export function invalidateShopMetadataCache(shopDomain: string): void {
+  shopMetadataCache.delete(shopDomain);
+}
 
 interface ShopGraphqlResponse {
   data?: {
@@ -68,6 +83,13 @@ export async function syncShopMetadata(
   admin: AdminGraphqlClient,
   db = prisma,
 ): Promise<AuthenticatedShop> {
+  if (db === prisma) {
+    const cached = shopMetadataCache.get(shopDomain);
+    if (cached && Date.now() < cached.expiresAt) {
+      return cached.shop;
+    }
+  }
+
   const existing = await db.shop.findUnique({
     where: { shopDomain },
     select: {
@@ -105,7 +127,7 @@ export async function syncShopMetadata(
         },
       });
     }
-    return {
+    const result = {
       id: existing.id,
       shopDomain: existing.shopDomain,
       name: existing.name,
@@ -113,6 +135,13 @@ export async function syncShopMetadata(
       ianaTimezone: existing.ianaTimezone,
       metadataSyncedAt: existing.metadataSyncedAt,
     };
+    if (db === prisma) {
+      shopMetadataCache.set(shopDomain, {
+        shop: result,
+        expiresAt: Date.now() + METADATA_MEMORY_CACHE_TTL_MS,
+      });
+    }
+    return result;
   }
 
   try {
