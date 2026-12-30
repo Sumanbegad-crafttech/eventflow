@@ -64,6 +64,15 @@ function getDateCalendarStartUtc(
 ): Date | null {
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return null;
+  if (
+    (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) ||
+    (date.getUTCHours() === 0 &&
+      date.getUTCMinutes() === 0 &&
+      date.getUTCSeconds() === 0 &&
+      date.getUTCMilliseconds() === 0)
+  ) {
+    return new Date(`${date.toISOString().slice(0, 10)}T00:00:00.000Z`);
+  }
   return getShopTodayStartUtc(ianaTimezone, date);
 }
 
