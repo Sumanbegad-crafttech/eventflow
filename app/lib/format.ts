@@ -53,6 +53,18 @@ export function formatStartTime(
   }).format(wallInstant);
 }
 
+function isCalendarDateOnly(value: string | Date, date: Date): boolean {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    return true;
+  }
+  return (
+    date.getUTCHours() === 0 &&
+    date.getUTCMinutes() === 0 &&
+    date.getUTCSeconds() === 0 &&
+    date.getUTCMilliseconds() === 0
+  );
+}
+
 export function formatDate(
   value: string | Date | null | undefined,
   ianaTimezone: string | null | undefined,
@@ -60,14 +72,15 @@ export function formatDate(
   if (!value) return "Not set";
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "Invalid date";
-  if (!ianaTimezone) return date.toISOString().slice(0, 10);
+  const tz = isCalendarDateOnly(value, date) ? "UTC" : ianaTimezone;
+  if (!tz) return date.toISOString().slice(0, 10);
 
   try {
     return new Intl.DateTimeFormat("en-US", {
       year: "numeric",
       month: "short",
       day: "numeric",
-      timeZone: ianaTimezone,
+      timeZone: tz,
     }).format(date);
   } catch {
     return date.toISOString().slice(0, 10);
@@ -75,8 +88,9 @@ export function formatDate(
 }
 
 /**
- * Formats calendar date block parts (`"Dec, 26"` + `"17"`) in the shop's timezone
- * using the shared formatter so every date badge matches across pages.
+ * Formats calendar date block parts (`"Dec, 26"` + `"17"`) in UTC for
+ * midnight-UTC calendar dates (like `eventDate`) and in the shop's timezone
+ * for true timestamps.
  */
 export function formatDateBlockParts(
   value: Date | string | null | undefined,
@@ -85,7 +99,7 @@ export function formatDateBlockParts(
   if (!value) return null;
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return null;
-  const tz = ianaTimezone || "UTC";
+  const tz = isCalendarDateOnly(value, date) ? "UTC" : ianaTimezone || "UTC";
   try {
     const shortMonth = new Intl.DateTimeFormat("en-US", {
       month: "short",
