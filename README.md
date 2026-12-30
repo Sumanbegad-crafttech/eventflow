@@ -14,7 +14,7 @@ It helps Shopify merchants sell event packages on their storefront, capture cust
 4. **Vendors (`/app/vendors`)**: Manage reusable service vendors (`PHOTOGRAPHER`, `DECORATOR`, `CATERER`, `DJ`, `FLORIST`, `MAKEUP_ARTIST`, `TRANSPORTATION`, `OTHER`). Prevents deleting a vendor while still assigned to events.
 5. **Tasks (`/app/tasks`)**: Create/edit/complete tasks linked to events, filter by status/priority/event, and automatically flag overdue tasks using the shop's IANA timezone (`shop.ianaTimezone`).
 6. **Expenses (`/app/expenses`)**: Track categorized expenses linked to events with shop-currency formatting.
-17. **Storefront Theme App Extension (`extensions/eventflow-booking`)**: App Block (`EventFlow Booking Form`) that defaults to **Button with popup** (or **Inline form**), opens the 3-step booking form in an accessible `<dialog>` modal (also triggerable via `[data-eventflow-open]` or `#eventflow-book`), and collects `Event Type`, `Event Date`, `Event Location`, `Guests`, contact details (`_ef_name`, `_ef_email`, `_ef_phone`), start time (`_ef_start_time`), and notes (`_ef_requirements`) as cart line item properties without hiding visible checkout fields in cart.
+17. **Storefront Theme App Extension (`extensions/eventflow-booking`)**: App Block (`EventFlow Booking Form`) that defaults to **Button with popup** (or **Inline form**), opens the 2-step event customisation form in an accessible `<dialog>` modal (also triggerable via `[data-eventflow-open]` or `#eventflow-book`), and collects only event details (`Event Type`, `Event Date`, `Event Location`, `Guests`, `_ef_start_time`, `_ef_requirements`) as cart line item properties. Customer identity, contact info (name, email, phone), and payment are collected securely in Shopify Checkout.
 
 ---
 
@@ -68,7 +68,8 @@ It helps Shopify merchants sell event packages on their storefront, capture cust
     4. Optionally set **After adding to cart** to **Checkout (skip cart)** to send customers straight to checkout.
     5. To show a floating button site-wide, go to **Theme settings → App embeds → Floating booking button**, enable it, pick **Custom Event Request**, and choose label, corner, and accent colour (automatically hidden on cart and checkout; reuses any section popup on the same page).
     6. Under **Settings → Payments → Manual payment methods**, add a **"Pay later"** method so customers can submit booking requests without paying upfront.
-    7. In EventFlow Admin, zero-total orders display a **No amount set** badge instead of **Paid**, are not counted as received money, can be confirmed & converted to events normally, and let merchants enter the real **Booking Amount** / **Selling Amount** after quoting.
+    7. Under **Settings → Checkout → Customer information**, set **Shipping address phone number** to **Required** so buyers provide their phone number securely during Shopify Checkout (the EventFlow storefront block never collects buyer contact details outside Checkout).
+    8. In EventFlow Admin, zero-total orders display a **No amount set** badge instead of **Paid**, are not counted as received money, can be confirmed & converted to events normally, and let merchants enter the real **Booking Amount** / **Selling Amount** after quoting.
 
 ---
 
