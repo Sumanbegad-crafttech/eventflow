@@ -232,9 +232,19 @@ export type DeleteBookingResult =
   | { ok: true }
   | { ok: false; code: "NOT_FOUND" | "LINKED_TO_EVENT"; message: string };
 
+export function deletedBookingTombstoneId(
+  shopId: string,
+  shopifyOrderDbId: string,
+  shopifyLineItemId: string,
+): string {
+  return `deleted-booking:${shopId}:${shopifyOrderDbId}:${shopifyLineItemId}`;
+}
+
 /**
- * Permanently deletes a booking (shop-scoped) without touching Shopify orders
- * or ProcessedWebhook idempotency records. Blocks deletion if linked to an Event.
+ * Permanently deletes a booking (shop-scoped) without touching Shopify orders.
+ * Records a ProcessedWebhook tombstone for Shopify-linked line items so
+ * Sync Shopify orders and redelivered webhooks never recreate the deleted booking.
+ * Blocks deletion if linked to an Event.
  */
 export async function deleteBooking(
   shopId: string,
@@ -246,6 +256,10 @@ export async function deleteBooking(
       where: { id: bookingId, shopId },
       select: {
         id: true,
+        shopifyOrderDbId: true,
+        shopifyLineItemId: true,
+        customerName: true,
+        shop: { select: { shopDomain: true } },
         event: { select: { id: true } },
       },
     });
@@ -260,6 +274,28 @@ export async function deleteBooking(
         code: "LINKED_TO_EVENT",
         message: "This booking is linked to an event. Delete the event first.",
       };
+    }
+
+    if (existing.shopifyOrderDbId && existing.shopifyLineItemId) {
+      const tombstoneId = deletedBookingTombstoneId(
+        shopId,
+        existing.shopifyOrderDbId,
+        existing.shopifyLineItemId,
+      );
+      await tx.processedWebhook.upsert({
+        where: { webhookId: tombstoneId },
+        create: {
+          shopDomain: existing.shop.shopDomain,
+          webhookId: tombstoneId,
+          topic: "booking/deleted",
+          status: "PROCESSED",
+          notes: existing.customerName.slice(0, 200),
+        },
+        update: {
+          status: "PROCESSED",
+          notes: existing.customerName.slice(0, 200),
+        },
+      });
     }
 
     await tx.booking.delete({

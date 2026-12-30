@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { convertBookingToEvent } from "../app/models/booking.server";
+import { convertBookingToEvent, deletedBookingTombstoneId } from "../app/models/booking.server";
+import { processNormalizedOrder } from "../app/services/orders.server";
 import { resolveTestDatabaseUrl } from "./globalSetup";
 
 const mockState = vi.hoisted(() => ({
@@ -201,5 +202,58 @@ describe("Booking delete (shop-scoped & linked-event protection)", () => {
     expect(
       await prisma.processedWebhook.findUnique({ where: { webhookId: "wh-delete-keep-1001" } }),
     ).not.toBeNull();
+
+    // 4) Tombstone is stored so re-syncing the Shopify order never recreates the deleted booking
+    expect(
+      await prisma.processedWebhook.findUnique({
+        where: {
+          webhookId: deletedBookingTombstoneId(shopA.id, orderA.id, pendingA.shopifyLineItemId),
+        },
+      }),
+    ).not.toBeNull();
+
+    const resync = await processNormalizedOrder({
+      shopDomain: shopA.shopDomain,
+      mode: "create_or_sync",
+      db: prisma,
+      order: {
+        shopifyOrderId: orderA.shopifyOrderId,
+        orderName: orderA.orderName,
+        financialStatus: "PAID",
+        fulfillmentStatus: "UNFULFILLED",
+        cancelledAt: null,
+        totalPrice: "50000.00",
+        currencyCode: "INR",
+        customer: {
+          shopifyCustomerId: null,
+          fullName: "Customer 1001",
+          email: "cust-1001@example.com",
+          phone: "+919876543210",
+        },
+        lineItems: [
+          {
+            shopifyLineItemId: pendingA.shopifyLineItemId,
+            productId: null,
+            variantId: null,
+            title: "Gold Package",
+            variantTitle: null,
+            quantity: 1,
+            discountedLineTotal: "50000.00",
+            taxAmount: "0.00",
+            productTags: ["eventflow-package"],
+            properties: {
+              _eventflow: "1",
+              "Event Type": "Wedding",
+              "Event Date": "2027-04-10",
+              "Event Location": "Jaipur",
+              Guests: "120",
+            },
+          },
+        ],
+      },
+    });
+    expect(resync.createdBookings).toBe(0);
+    expect(resync.existingBookings).toBe(1);
+    expect(await prisma.booking.findUnique({ where: { id: pendingA.id } })).toBeNull();
   });
 });

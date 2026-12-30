@@ -6,6 +6,7 @@ import {
   EVENTFLOW_PROPERTY_KEYS,
 } from "../lib/booking-properties";
 import { normalizeStartTime } from "../lib/format";
+import { deletedBookingTombstoneId } from "../models/booking.server";
 import type { AdminGraphqlClient } from "../models/shop-sync.server";
 
 export interface RawProperty {
@@ -582,6 +583,22 @@ export async function processNormalizedOrder(params: {
         });
 
         if (duplicateBooking) {
+          existingBookings += 1;
+          continue;
+        }
+
+        const deletedTombstone = await tx.processedWebhook.findUnique({
+          where: {
+            webhookId: deletedBookingTombstoneId(
+              shop.id,
+              orderRecord.id,
+              item.shopifyLineItemId,
+            ),
+          },
+          select: { id: true },
+        });
+
+        if (deletedTombstone) {
           existingBookings += 1;
           continue;
         }
