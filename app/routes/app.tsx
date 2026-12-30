@@ -29,6 +29,9 @@ export default function App() {
   return (
     <AppProvider apiKey={apiKey}>
       <s-app-nav>
+        <s-link href="/app" {...({ rel: "home" } as Record<string, string>)}>
+          Home
+        </s-link>
         <s-link href="/app">Dashboard</s-link>
         <s-link href="/app/bookings">Bookings</s-link>
         <s-link href="/app/events">Events</s-link>
