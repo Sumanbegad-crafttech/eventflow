@@ -5,7 +5,7 @@
 # (do NOT reuse the Dev client_id, or `shopify app dev` will overwrite production URLs).
 
 client_id = "9d624b5944a07dd860beddf32dd43168"
-application_url = "https://eventflow-gamma-five.vercel.app/app"
+application_url = "https://eventflow-gamma-five.vercel.app"
 embedded = true
 name = "EventFlow"
 
