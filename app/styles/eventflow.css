@@ -5203,6 +5203,46 @@ body:has(.ef-public-shell) {
   outline-offset: 2px;
 }
 
+@media (max-width: 768px) {
+  .ef-shell {
+    overflow-x: clip;
+  }
+
+  .ef-band-btn,
+  .ef-tab-btn,
+  .ef-filter-toggle-btn,
+  .ef-modal-primary-link,
+  .ef-land-shop-submit {
+    min-height: 40px;
+  }
+
+  .ef-land-shop-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ef-land-shop-submit,
+  .ef-land-hero-sec-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .ef-header-band {
+    padding: 16px;
+  }
+
+  .ef-band-actions {
+    width: 100%;
+  }
+
+  .ef-band-actions .ef-band-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ef-kpi-card,
   .ef-chip-link-wrap,
