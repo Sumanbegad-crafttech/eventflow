@@ -262,8 +262,17 @@ export default function PlansPage() {
       usage.activeEvents > usage.activeEventsProgress.limit) ||
     (usage.vendorsProgress.limit !== null &&
       usage.vendors > usage.vendorsProgress.limit);
+  const trialEndsDate = billing.subscriptionTrialEndsAt
+    ? new Date(billing.subscriptionTrialEndsAt)
+    : null;
+  const isTrialActive =
+    billing.planKey !== "free" &&
+    billing.subscriptionStatus === "ACTIVE" &&
+    trialEndsDate !== null &&
+    !Number.isNaN(trialEndsDate.getTime()) &&
+    trialEndsDate.getTime() > Date.now();
   const trialEndsChipLabel =
-    billing.planKey !== "free" && billing.subscriptionTrialEndsAt
+    isTrialActive && billing.subscriptionTrialEndsAt
       ? `Trial ends ${formatDate(billing.subscriptionTrialEndsAt, shop.ianaTimezone)}`
       : null;
   const isCancelledFree =
