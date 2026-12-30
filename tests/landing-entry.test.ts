@@ -22,9 +22,9 @@ describe("Landing page entry loader", () => {
     );
   });
 
-  it("redirects manual shop domain form submit straight into Shopify oauth/install", async () => {
+  it("redirects plain ?shop= param straight to /app", async () => {
     const request = new Request(
-      "https://eventflow.example/?manual=1&shop=example.myshopify.com",
+      "https://eventflow.example/?shop=example.myshopify.com",
     );
 
     let thrown: unknown;
@@ -37,9 +37,7 @@ describe("Landing page entry loader", () => {
     expect(thrown).toBeInstanceOf(Response);
     const res = thrown as Response;
     expect(res.status).toBe(302);
-    expect(res.headers.get("Location")).toBe(
-      "https://admin.shopify.com/store/example/oauth/install?client_id=9d624b5944a07dd860beddf32dd43168",
-    );
+    expect(res.headers.get("Location")).toBe("/app?shop=example.myshopify.com");
   });
 
   it("redirects embedded launches to /app even without shop param", async () => {
