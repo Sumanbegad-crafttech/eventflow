@@ -13,13 +13,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (session) {
         await tx.session.deleteMany({ where: { shop } });
       }
+      const existing = await tx.shop.findUnique({
+        where: { shopDomain: shop },
+        select: { subscriptionPlanKey: true, subscriptionId: true },
+      });
+      const hadPaidSubscription =
+        existing !== null &&
+        (existing.subscriptionPlanKey !== "free" || existing.subscriptionId !== null);
       await tx.shop.updateMany({
         where: { shopDomain: shop },
         data: {
           uninstalledAt: new Date(),
           subscriptionId: null,
           subscriptionPlanKey: "free",
-          subscriptionStatus: "CANCELLED",
+          subscriptionStatus: hadPaidSubscription ? "CANCELLED" : "FREE",
           subscriptionInterval: null,
           subscriptionTrialEndsAt: null,
           subscriptionCheckedAt: null,

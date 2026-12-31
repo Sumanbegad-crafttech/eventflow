@@ -1181,3 +1181,245 @@ describe("Part B: Once-per-shop free trial, 1st-interval Founding 30% discount, 
     }
   });
 });
+
+describe("Uninstall/reinstall cancelled banner status logic", () => {
+  const proDomain = "cancelled-banner-pro.myshopify.com";
+  const missedDomain = "cancelled-banner-missed.myshopify.com";
+  const freeDomain = "cancelled-banner-free.myshopify.com";
+
+  const emptyActiveSubsAdmin = {
+    graphql: vi.fn(async () => ({
+      json: async () => ({
+        data: {
+          currentAppInstallation: {
+            id: "gid://shopify/AppInstallation/1",
+            metafield: { value: "false" },
+            activeSubscriptions: [],
+          },
+        },
+      }),
+    })),
+  };
+
+  const activeProAdmin = {
+    graphql: vi.fn(async () => ({
+      json: async () => ({
+        data: {
+          currentAppInstallation: {
+            id: "gid://shopify/AppInstallation/1",
+            metafield: { value: "false" },
+            activeSubscriptions: [
+              {
+                id: "gid://shopify/AppSubscription/9999",
+                name: "EventFlow Pro (Monthly)",
+                status: "ACTIVE",
+                test: true,
+                trialDays: 0,
+                createdAt: new Date().toISOString(),
+                lineItems: [
+                  {
+                    plan: {
+                      pricingDetails: {
+                        __typename: "AppRecurringPricing",
+                        interval: "EVERY_30_DAYS",
+                      },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+    })),
+  };
+
+  const isCancelledBannerShown = (billing: { planKey: string; subscriptionStatus: string }) =>
+    billing.planKey === "free" && billing.subscriptionStatus === "CANCELLED";
+
+  beforeAll(async () => {
+    await prisma.$connect();
+  });
+
+  beforeEach(async () => {
+    await cleanDatabase();
+    emptyActiveSubsAdmin.graphql.mockClear();
+    activeProAdmin.graphql.mockClear();
+  });
+
+  afterAll(async () => {
+    await cleanDatabase();
+    await prisma.$disconnect();
+  });
+
+  async function postUninstalledWebhook(shopDomain: string) {
+    const { action: uninstalledAction } = await import(
+      "../app/routes/webhooks.app.uninstalled"
+    );
+    const body = JSON.stringify({ id: 12345, domain: shopDomain });
+    const hmac = signWebhookBody(body, TEST_WEBHOOK_SECRET);
+    const request = new Request("https://eventflow-test.example.com/webhooks/app/uninstalled", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Shopify-Topic": "app/uninstalled",
+        "X-Shopify-Shop-Domain": shopDomain,
+        "X-Shopify-Api-Version": "2027-01",
+        "X-Shopify-Hmac-Sha256": hmac,
+        "X-Shopify-Webhook-Id": `wh-uninstall-${shopDomain}-${Date.now()}`,
+      },
+      body,
+    });
+    return uninstalledAction({
+      request,
+      params: {},
+      context: {},
+      url: new URL(request.url),
+      pattern: "/webhooks/app/uninstalled",
+    });
+  }
+
+  it("(a) Pro active, uninstall webhook, reinstall => free + CANCELLED + banner true", async () => {
+    await prisma.shop.create({
+      data: {
+        shopDomain: proDomain,
+        name: "Pro Shop",
+        currencyCode: "USD",
+        ianaTimezone: "UTC",
+        metadataSyncedAt: new Date(),
+        subscriptionId: "gid://shopify/AppSubscription/8001",
+        subscriptionPlanKey: "pro",
+        subscriptionStatus: "ACTIVE",
+        subscriptionInterval: "EVERY_30_DAYS",
+        subscriptionCheckedAt: new Date(),
+      },
+    });
+    await prisma.session.create({
+      data: {
+        id: `offline_${proDomain}`,
+        shop: proDomain,
+        state: "state-1",
+        isOnline: false,
+        accessToken: "token-1",
+      },
+    });
+
+    const res = await postUninstalledWebhook(proDomain);
+    expect(res.status).toBe(200);
+
+    const afterUninstall = await prisma.shop.findUniqueOrThrow({
+      where: { shopDomain: proDomain },
+    });
+    expect(afterUninstall.subscriptionPlanKey).toBe("free");
+    expect(afterUninstall.subscriptionStatus).toBe("CANCELLED");
+    expect(afterUninstall.subscriptionId).toBeNull();
+    expect(afterUninstall.subscriptionCheckedAt).toBeNull();
+    expect(afterUninstall.uninstalledAt).not.toBeNull();
+
+    const billing = await syncShopSubscriptionState(proDomain, emptyActiveSubsAdmin, prisma);
+    expect(billing.planKey).toBe("free");
+    expect(billing.subscriptionStatus).toBe("CANCELLED");
+    expect(isCancelledBannerShown(billing)).toBe(true);
+  });
+
+  it("(b) Pro active, uninstall webhook missed, reinstall sync => CANCELLED + banner true", async () => {
+    await prisma.shop.create({
+      data: {
+        shopDomain: missedDomain,
+        name: "Missed Webhook Pro Shop",
+        currencyCode: "USD",
+        ianaTimezone: "UTC",
+        metadataSyncedAt: new Date(),
+        subscriptionId: "gid://shopify/AppSubscription/8002",
+        subscriptionPlanKey: "pro",
+        subscriptionStatus: "ACTIVE",
+        subscriptionInterval: "EVERY_30_DAYS",
+        subscriptionCheckedAt: null,
+      },
+    });
+
+    const billing = await syncShopSubscriptionState(missedDomain, emptyActiveSubsAdmin, prisma, {
+      force: true,
+    });
+    expect(billing.planKey).toBe("free");
+    expect(billing.subscriptionStatus).toBe("CANCELLED");
+    expect(isCancelledBannerShown(billing)).toBe(true);
+
+    const persisted = await prisma.shop.findUniqueOrThrow({
+      where: { shopDomain: missedDomain },
+    });
+    expect(persisted.subscriptionPlanKey).toBe("free");
+    expect(persisted.subscriptionStatus).toBe("CANCELLED");
+  });
+
+  it("(c) Free-only shop uninstall and reinstall => FREE + banner false", async () => {
+    await prisma.shop.create({
+      data: {
+        shopDomain: freeDomain,
+        name: "Free Shop",
+        currencyCode: "USD",
+        ianaTimezone: "UTC",
+        metadataSyncedAt: new Date(),
+        subscriptionId: null,
+        subscriptionPlanKey: "free",
+        subscriptionStatus: "FREE",
+        subscriptionCheckedAt: new Date(),
+      },
+    });
+    await prisma.session.create({
+      data: {
+        id: `offline_${freeDomain}`,
+        shop: freeDomain,
+        state: "state-2",
+        isOnline: false,
+        accessToken: "token-2",
+      },
+    });
+
+    const res = await postUninstalledWebhook(freeDomain);
+    expect(res.status).toBe(200);
+
+    const afterUninstall = await prisma.shop.findUniqueOrThrow({
+      where: { shopDomain: freeDomain },
+    });
+    expect(afterUninstall.subscriptionPlanKey).toBe("free");
+    expect(afterUninstall.subscriptionStatus).toBe("FREE");
+    expect(afterUninstall.uninstalledAt).not.toBeNull();
+
+    const billing = await syncShopSubscriptionState(freeDomain, emptyActiveSubsAdmin, prisma);
+    expect(billing.planKey).toBe("free");
+    expect(billing.subscriptionStatus).toBe("FREE");
+    expect(isCancelledBannerShown(billing)).toBe(false);
+  });
+
+  it("(d) CANCELLED shop subscribes again => banner disappears", async () => {
+    await prisma.shop.create({
+      data: {
+        shopDomain: proDomain,
+        name: "Resubscribed Shop",
+        currencyCode: "USD",
+        ianaTimezone: "UTC",
+        metadataSyncedAt: new Date(),
+        subscriptionId: null,
+        subscriptionPlanKey: "free",
+        subscriptionStatus: "CANCELLED",
+        subscriptionCheckedAt: null,
+      },
+    });
+
+    const billing = await syncShopSubscriptionState(proDomain, activeProAdmin, prisma, {
+      force: true,
+    });
+    expect(billing.planKey).toBe("pro");
+    expect(billing.subscriptionStatus).toBe("ACTIVE");
+    expect(isCancelledBannerShown(billing)).toBe(false);
+  });
+
+  it("(e) cached Pro with non-ACTIVE status never unlocks CSV export", () => {
+    for (const status of ["CANCELLED", "FREE", "FROZEN", "DECLINED", "EXPIRED", "PENDING"]) {
+      const effectivePlan = resolveEffectivePlanKey("pro", status);
+      expect(effectivePlan).toBe("free");
+      expect(hasPlanFeature(effectivePlan, "csvExport")).toBe(false);
+    }
+  });
+});

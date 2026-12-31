@@ -480,12 +480,16 @@ export async function syncShopSubscriptionState(
 
     const now = new Date();
     if (!activeSub) {
-      const preservedNonActiveStatus =
-        existing?.subscriptionStatus &&
-        ["CANCELLED", "FROZEN", "DECLINED", "EXPIRED"].includes(
-          existing.subscriptionStatus.toUpperCase(),
-        )
-          ? existing.subscriptionStatus.toUpperCase()
+      const existingStatusUpper = existing?.subscriptionStatus?.toUpperCase() ?? "";
+      const hadActivePaidPlan =
+        existingStatusUpper === "ACTIVE" &&
+        existing?.subscriptionPlanKey !== "free";
+      const preservedNonActiveStatus = hadActivePaidPlan
+        ? "CANCELLED"
+        : ["CANCELLED", "FROZEN", "DECLINED", "EXPIRED"].includes(
+              existingStatusUpper,
+            )
+          ? existingStatusUpper
           : "FREE";
 
       await syncStorefrontBadgeMetafield(admin, "free", {
